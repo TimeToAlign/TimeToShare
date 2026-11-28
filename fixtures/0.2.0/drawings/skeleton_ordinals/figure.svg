@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="544.1663" height="200.8828" viewBox="0 0 544.1663 200.8828" font-family="DejaVu Sans, Noto Music" text-rendering="geometricPrecision" style="font-kerning:none;font-variant-ligatures:none">
+<g transform="translate(16 16)">
+<rect x="0" y="0" width="512.1663" height="168.8828" rx="10" fill="#F3F4F6"/>
+<rect data-id="skeleton" data-part="card" x="10" y="10" width="494.1663" height="150.8828" rx="5" fill="#B8BEC8"/>
+<rect data-id="skeleton" data-part="card" x="8" y="8" width="494.1663" height="150.8828" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<path data-id="region_1" d="M71.9585 132.4062Q71.9585 135.4062 74.9585 135.4062L168.9585 135.4062Q171.9585 135.4062 171.9585 138.4062Q171.9585 135.4062 174.9585 135.4062L268.9585 135.4062Q271.9585 135.4062 271.9585 132.4062" fill="none" stroke="#000000" stroke-width="1"/>
+<path data-id="region_2" d="M271.9585 132.4062Q271.9585 135.4062 274.9585 135.4062L277.2918 135.4062Q280.2918 135.4062 280.2918 138.4062Q280.2918 135.4062 283.2918 135.4062L285.6252 135.4062Q288.6252 135.4062 288.6252 132.4062" fill="none" stroke="#595959" stroke-width="1"/>
+<path data-id="region_3" d="M288.6252 132.4062Q288.6252 135.4062 291.6252 135.4062L310.6252 135.4062Q313.6252 135.4062 313.6252 138.4062Q313.6252 135.4062 316.6252 135.4062L335.6252 135.4062Q338.6252 135.4062 338.6252 132.4062" fill="none" stroke="#000000" stroke-width="1"/>
+<line data-id="skeleton" x1="71.9585" y1="101.4297" x2="471.9585" y2="101.4297" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="skeleton" cx="71.9585" cy="101.4297" r="3" fill="#00CC00"/>
+<polygon data-id="skeleton" points="480.9585,101.4297 471.9585,96.9297 471.9585,105.9297" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="page_1" x1="71.9585" y1="68.9531" x2="267.4585" y2="68.9531" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="page_1" cx="71.9585" cy="68.9531" r="3" fill="#00CC00"/>
+<polygon data-id="page_1" points="267.4585,68.9531 271.9585,65.3531 276.4585,68.9531 271.9585,72.5531" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="page_1_accolade_1" x1="71.9585" y1="36.4766" x2="167.4585" y2="36.4766" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="page_1_accolade_1" cx="71.9585" cy="36.4766" r="3" fill="#00CC00"/>
+<polygon data-id="page_1_accolade_1" points="167.4585,36.4766 171.9585,32.8766 176.4585,36.4766 171.9585,40.0766" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="page_1_accolade_2" x1="171.9585" y1="36.4766" x2="267.4585" y2="36.4766" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="page_1_accolade_2" cx="171.9585" cy="36.4766" r="3" fill="#00CC00"/>
+<polygon data-id="page_1_accolade_2" points="267.4585,36.4766 271.9585,32.8766 276.4585,36.4766 271.9585,40.0766" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="page_2" x1="271.9585" y1="68.9531" x2="467.4585" y2="68.9531" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="page_2" cx="271.9585" cy="68.9531" r="3" fill="#00CC00"/>
+<polygon data-id="page_2" points="467.4585,68.9531 471.9585,65.3531 476.4585,68.9531 471.9585,72.5531" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="page_2_accolade_1" x1="271.9585" y1="36.4766" x2="467.4585" y2="36.4766" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="page_2_accolade_1" cx="271.9585" cy="36.4766" r="3" fill="#00CC00"/>
+<polygon data-id="page_2_accolade_1" points="467.4585,36.4766 471.9585,32.8766 476.4585,36.4766 471.9585,40.0766" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="measure_2" data-part="start" x1="88.6252" y1="28.4766" x2="88.6252" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_3" data-part="start" x1="105.2918" y1="28.4766" x2="105.2918" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_4" data-part="start" x1="121.9585" y1="28.4766" x2="121.9585" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_5" data-part="start" x1="138.6252" y1="28.4766" x2="138.6252" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_6" data-part="start" x1="155.2918" y1="28.4766" x2="155.2918" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="page_1_accolade_2" data-part="start" x1="171.9585" y1="60.9531" x2="171.9585" y2="76.9531" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_8" data-part="start" x1="191.9585" y1="28.4766" x2="191.9585" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_9" data-part="start" x1="211.9585" y1="28.4766" x2="211.9585" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_10" data-part="start" x1="231.9585" y1="28.4766" x2="231.9585" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_11" data-part="start" x1="251.9585" y1="28.4766" x2="251.9585" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="page_2" data-part="start" x1="271.9585" y1="93.4297" x2="271.9585" y2="109.4297" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_13" data-part="start" x1="288.6252" y1="28.4766" x2="288.6252" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_14" data-part="start" x1="305.2918" y1="28.4766" x2="305.2918" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_15" data-part="start" x1="321.9585" y1="28.4766" x2="321.9585" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_16" data-part="start" x1="338.6252" y1="28.4766" x2="338.6252" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_17" data-part="start" x1="355.2918" y1="28.4766" x2="355.2918" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_18" data-part="start" x1="371.9585" y1="28.4766" x2="371.9585" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_19" data-part="start" x1="388.6252" y1="28.4766" x2="388.6252" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_20" data-part="start" x1="405.2918" y1="28.4766" x2="405.2918" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_21" data-part="start" x1="421.9585" y1="28.4766" x2="421.9585" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_22" data-part="start" x1="438.6252" y1="28.4766" x2="438.6252" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<line data-id="measure_23" data-part="start" x1="455.2918" y1="28.4766" x2="455.2918" y2="44.4766" stroke="#000000" stroke-width="1"/>
+<polygon data-id="timestamp_1" points="71.9585,102.9297 68.9585,115.9297 74.9585,115.9297" fill="#000000"/>
+<polygon data-id="timestamp_2" points="471.9585,102.9297 468.9585,115.9297 474.9585,115.9297" fill="#000000"/>
+<text data-id="skeleton" data-part="name" x="16" y="105.2378" text-anchor="start" font-size="11" fill="#000000">Skeleton</text>
+<text data-id="timestamp_1" data-part="coordinate" x="71.9585" y="126.2837" text-anchor="middle" font-size="9" fill="#000000">0 ordinals</text>
+<text data-id="timestamp_2" data-part="coordinate" x="471.9585" y="126.2837" text-anchor="middle" font-size="9" fill="#000000">2 ordinals</text>
+<text data-id="page_1" data-part="label" x="171.9585" y="89.3071" text-anchor="middle" font-size="9" fill="#000000">1</text>
+<text data-id="page_1_accolade_1" data-part="label" x="121.9585" y="56.8306" text-anchor="middle" font-size="9" fill="#000000">1</text>
+<text data-id="measure_1" data-part="label" x="80.2918" y="24.354" text-anchor="middle" font-size="9" fill="#000000">1</text>
+<text data-id="measure_2" data-part="label" x="96.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">2</text>
+<text data-id="measure_3" data-part="label" x="113.6252" y="24.354" text-anchor="middle" font-size="9" fill="#000000">3</text>
+<text data-id="measure_4" data-part="label" x="130.2918" y="24.354" text-anchor="middle" font-size="9" fill="#000000">4</text>
+<text data-id="measure_5" data-part="label" x="146.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">5</text>
+<text data-id="measure_6" data-part="label" x="163.6252" y="24.354" text-anchor="middle" font-size="9" fill="#000000">6</text>
+<text data-id="page_1_accolade_2" data-part="label" x="221.9585" y="56.8306" text-anchor="middle" font-size="9" fill="#000000">2</text>
+<text data-id="measure_7" data-part="label" x="181.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">7</text>
+<text data-id="measure_8" data-part="label" x="201.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">8</text>
+<text data-id="measure_9" data-part="label" x="221.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">9</text>
+<text data-id="measure_10" data-part="label" x="241.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">10</text>
+<text data-id="measure_11" data-part="label" x="261.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">11</text>
+<text data-id="page_2" data-part="label" x="371.9585" y="89.3071" text-anchor="middle" font-size="9" fill="#000000">2</text>
+<text data-id="page_2_accolade_1" data-part="label" x="371.9585" y="56.8306" text-anchor="middle" font-size="9" fill="#000000">1</text>
+<text data-id="measure_12" data-part="label" x="280.2918" y="24.354" text-anchor="middle" font-size="9" fill="#000000">12</text>
+<text data-id="measure_13" data-part="label" x="296.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">13</text>
+<text data-id="measure_14" data-part="label" x="313.6252" y="24.354" text-anchor="middle" font-size="9" fill="#000000">14</text>
+<text data-id="measure_15" data-part="label" x="330.2918" y="24.354" text-anchor="middle" font-size="9" fill="#000000">15</text>
+<text data-id="measure_16" data-part="label" x="346.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">16</text>
+<text data-id="measure_17" data-part="label" x="363.6252" y="24.354" text-anchor="middle" font-size="9" fill="#000000">17</text>
+<text data-id="measure_18" data-part="label" x="380.2918" y="24.354" text-anchor="middle" font-size="9" fill="#000000">18</text>
+<text data-id="measure_19" data-part="label" x="396.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">19</text>
+<text data-id="measure_20" data-part="label" x="413.6252" y="24.354" text-anchor="middle" font-size="9" fill="#000000">20</text>
+<text data-id="measure_21" data-part="label" x="430.2918" y="24.354" text-anchor="middle" font-size="9" fill="#000000">21</text>
+<text data-id="measure_22" data-part="label" x="446.9585" y="24.354" text-anchor="middle" font-size="9" fill="#000000">22</text>
+<text data-id="measure_23" data-part="label" x="463.6252" y="24.354" text-anchor="middle" font-size="9" fill="#000000">23</text>
+<text data-id="region_1" data-part="label" x="171.9585" y="148.7603" text-anchor="middle" font-size="9" fill="#000000">Chorale 1</text>
+<text data-id="region_3" data-part="label" x="313.6252" y="148.7603" text-anchor="middle" font-size="9" fill="#000000">Chorale 3</text>
+</g>
+</svg>

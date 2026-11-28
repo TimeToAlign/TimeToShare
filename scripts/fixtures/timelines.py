@@ -613,6 +613,58 @@ def mixed_pages_timeline() -> Timeline:
     return pages
 
 
+def skeleton_ordinals_timeline() -> Timeline:
+    """Build the skeleton of a small edition: a nested segment line in ordinals.
+
+    The root ``skeleton`` ("Skeleton", 2 ordinals, number type fraction) holds
+    the pages ``page_1`` and ``page_2`` (1 each), named "1" and "2"; ``page_1``
+    holds the accolades ``page_1_accolade_1`` and ``page_1_accolade_2`` (1/2
+    each), named "1" and "2", of 6 and 5 measures, and ``page_2`` the one
+    accolade ``page_2_accolade_1`` (1), named "1", of 12 measures. The
+    measures ``measure_1`` to ``measure_23`` are named "1" to "23" and
+    numbered on across the accolades, so the first accolade holds 1 to 6 (1/12
+    each), the second 7 to 11 (1/10 each) and page 2's 12 to 23 (1/12 each).
+    Three pieces are regions of the root: ``region_1`` "Chorale 1" over page 1
+    (0 to 1), ``region_2`` "Chorale 2" over measure 12 (1 to 13/12) and
+    ``region_3`` "Chorale 3" over measures 13 to 15 (13/12 to 4/3).
+    """
+    line = SegmentLine[ContinuousLogicalTimeline]
+    measures = iter(range(1, 24))
+
+    def segment_line(uid: str, name: str) -> Timeline:
+        return line(length=Fraction(0), unit="ordinals", uid=uid, name=name)
+
+    def accolade(uid: str, name: str, count: int, length: Fraction) -> Timeline:
+        result = segment_line(uid, name)
+        for _ in range(count):
+            number = next(measures)
+            result.append_segment(
+                ContinuousLogicalTimeline(
+                    length=length / count,
+                    unit="ordinals",
+                    uid=f"measure_{number}",
+                    name=str(number),
+                )
+            )
+        return result
+
+    skeleton = segment_line("skeleton", "Skeleton")
+    page_1 = segment_line("page_1", "1")
+    page_1.append_segment(accolade("page_1_accolade_1", "1", 6, Fraction(1, 2)))
+    page_1.append_segment(accolade("page_1_accolade_2", "2", 5, Fraction(1, 2)))
+    page_2 = segment_line("page_2", "2")
+    page_2.append_segment(accolade("page_2_accolade_1", "1", 12, Fraction(1)))
+    skeleton.append_segment(page_1)
+    skeleton.append_segment(page_2)
+    for uid, name, start, end in (
+        ("region_1", "Chorale 1", Fraction(0), Fraction(1)),
+        ("region_2", "Chorale 2", Fraction(1), Fraction(13, 12)),
+        ("region_3", "Chorale 3", Fraction(13, 12), Fraction(4, 3)),
+    ):
+        skeleton.create_region(start, end, id=uid, name=name)
+    return skeleton
+
+
 def segment_children_timeline() -> Timeline:
     """Build an unlocked root of quarters whose three children are segment lines.
 

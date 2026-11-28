@@ -1,0 +1,509 @@
+"@context":
+  "@version": 1.1
+  actor:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#actor"
+    "@type": "@id"
+  basis:
+    "@id": "http://www.w3.org/ns/prov#hadPrimarySource"
+    "@type": "@id"
+  belief:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#belief"
+    "@type": "@vocab"
+  beliefs: "https://timetoalign.github.io/timetoshare/ns#beliefs"
+  broad: "http://www.w3.org/2004/02/skos/core#broadMatch"
+  children: "@included"
+  close: "http://www.w3.org/2004/02/skos/core#closeMatch"
+  date:
+    "@id": "http://purl.org/dc/terms/date"
+    "@type": "http://www.w3.org/2001/XMLSchema#date"
+  exact: "http://www.w3.org/2004/02/skos/core#exactMatch"
+  "false": "https://timetoalign.github.io/timetoshare/ns#False"
+  groups: "@included"
+  id: "@id"
+  imported: "https://timetoalign.github.io/timetoshare/ns#Imported"
+  inferred: "https://timetoalign.github.io/timetoshare/ns#Inferred"
+  label: "http://www.w3.org/2000/01/rdf-schema#label"
+  list: "@list"
+  manual: "https://timetoalign.github.io/timetoshare/ns#Manual"
+  match:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#match"
+    "@type": "@vocab"
+  method:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#method"
+    "@type": "@vocab"
+  narrow: "http://www.w3.org/2004/02/skos/core#narrowMatch"
+  note: "http://www.w3.org/2000/01/rdf-schema#comment"
+  property:
+    "@id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate"
+    "@type": "@vocab"
+  provenance:
+    "@reverse": "http://www.w3.org/1999/02/22-rdf-syntax-ns#subject"
+  reconciled: "https://timetoalign.github.io/timetoshare/ns#Reconciled"
+  regions: "@included"
+  related: "http://www.w3.org/2004/02/skos/core#relatedMatch"
+  service:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#service"
+    "@type": "@id"
+  stated_by:
+    "@id": "http://www.w3.org/ns/prov#wasAttributedTo"
+    "@type": "@id"
+  statements: "@nest"
+  timelines: "@included"
+  "true": "https://timetoalign.github.io/timetoshare/ns#True"
+  type: "@type"
+  unlikely: "https://timetoalign.github.io/timetoshare/ns#Unlikely"
+  value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#object"
+graphical:
+  elisions: []
+  matchstamps: []
+  order: {}
+  rules: []
+  styles: {}
+  timestamps:
+    -
+      coordinate: [0, 1]
+      display: [wedge, coordinate]
+      groupstamp: false
+      id: "#timestamp_1"
+      matchstamp: false
+      name: origin
+      timeline: "#skeleton"
+    -
+      coordinate: [2, 1]
+      display: [wedge, coordinate]
+      groupstamp: false
+      id: "#timestamp_2"
+      matchstamp: false
+      name: length
+      timeline: "#skeleton"
+groups: []
+measure_maps: []
+meta:
+  generator: "timetoalign 1.2.0 (17aab6c5)"
+name: null
+resources: []
+timelines:
+  -
+    children:
+      -
+        children:
+          -
+            children:
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_1"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "1"
+                number_type: fraction
+                offset: [0, 1]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_2"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "2"
+                number_type: fraction
+                offset: [1, 12]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_3"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "3"
+                number_type: fraction
+                offset: [1, 6]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_4"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "4"
+                number_type: fraction
+                offset: [1, 4]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_5"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "5"
+                number_type: fraction
+                offset: [1, 3]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_6"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "6"
+                number_type: fraction
+                offset: [5, 12]
+                regions: []
+                unit: ordinals
+            conversion_maps: []
+            flow_control: []
+            id: "#page_1_accolade_1"
+            is_segment_line: true
+            length: [1, 2]
+            locked: true
+            meta: {}
+            name: "1"
+            number_type: fraction
+            offset: [0, 1]
+            regions: []
+            unit: ordinals
+          -
+            children:
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_7"
+                is_segment_line: false
+                length: [1, 10]
+                locked: false
+                meta: {}
+                name: "7"
+                number_type: fraction
+                offset: [0, 1]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_8"
+                is_segment_line: false
+                length: [1, 10]
+                locked: false
+                meta: {}
+                name: "8"
+                number_type: fraction
+                offset: [1, 10]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_9"
+                is_segment_line: false
+                length: [1, 10]
+                locked: false
+                meta: {}
+                name: "9"
+                number_type: fraction
+                offset: [1, 5]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_10"
+                is_segment_line: false
+                length: [1, 10]
+                locked: false
+                meta: {}
+                name: "10"
+                number_type: fraction
+                offset: [3, 10]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_11"
+                is_segment_line: false
+                length: [1, 10]
+                locked: false
+                meta: {}
+                name: "11"
+                number_type: fraction
+                offset: [2, 5]
+                regions: []
+                unit: ordinals
+            conversion_maps: []
+            flow_control: []
+            id: "#page_1_accolade_2"
+            is_segment_line: true
+            length: [1, 2]
+            locked: true
+            meta: {}
+            name: "2"
+            number_type: fraction
+            offset: [1, 2]
+            regions: []
+            unit: ordinals
+        conversion_maps: []
+        flow_control: []
+        id: "#page_1"
+        is_segment_line: true
+        length: [1, 1]
+        locked: true
+        meta: {}
+        name: "1"
+        number_type: fraction
+        offset: [0, 1]
+        regions: []
+        unit: ordinals
+      -
+        children:
+          -
+            children:
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_12"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "12"
+                number_type: fraction
+                offset: [0, 1]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_13"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "13"
+                number_type: fraction
+                offset: [1, 12]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_14"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "14"
+                number_type: fraction
+                offset: [1, 6]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_15"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "15"
+                number_type: fraction
+                offset: [1, 4]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_16"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "16"
+                number_type: fraction
+                offset: [1, 3]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_17"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "17"
+                number_type: fraction
+                offset: [5, 12]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_18"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "18"
+                number_type: fraction
+                offset: [1, 2]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_19"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "19"
+                number_type: fraction
+                offset: [7, 12]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_20"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "20"
+                number_type: fraction
+                offset: [2, 3]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_21"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "21"
+                number_type: fraction
+                offset: [3, 4]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_22"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "22"
+                number_type: fraction
+                offset: [5, 6]
+                regions: []
+                unit: ordinals
+              -
+                children: []
+                conversion_maps: []
+                flow_control: []
+                id: "#measure_23"
+                is_segment_line: false
+                length: [1, 12]
+                locked: false
+                meta: {}
+                name: "23"
+                number_type: fraction
+                offset: [11, 12]
+                regions: []
+                unit: ordinals
+            conversion_maps: []
+            flow_control: []
+            id: "#page_2_accolade_1"
+            is_segment_line: true
+            length: [1, 1]
+            locked: true
+            meta: {}
+            name: "1"
+            number_type: fraction
+            offset: [0, 1]
+            regions: []
+            unit: ordinals
+        conversion_maps: []
+        flow_control: []
+        id: "#page_2"
+        is_segment_line: true
+        length: [1, 1]
+        locked: true
+        meta: {}
+        name: "2"
+        number_type: fraction
+        offset: [1, 1]
+        regions: []
+        unit: ordinals
+    conversion_maps: []
+    flow_control: []
+    id: "#skeleton"
+    is_segment_line: true
+    length: [2, 1]
+    locked: false
+    meta: {}
+    name: Skeleton
+    number_type: fraction
+    regions:
+      -
+        end: [1, 1]
+        id: "#region_1"
+        meta: {}
+        name: "Chorale 1"
+        start: [0, 1]
+      -
+        end: [13, 12]
+        id: "#region_2"
+        meta: {}
+        name: "Chorale 2"
+        start: [1, 1]
+      -
+        end: [4, 3]
+        id: "#region_3"
+        meta: {}
+        name: "Chorale 3"
+        start: [13, 12]
+    unit: ordinals
+timetoshare: "0.2.0"

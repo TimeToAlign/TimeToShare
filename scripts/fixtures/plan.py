@@ -152,6 +152,7 @@ CATALOGUE = (
     _root("segment_pages_accolades", timelines.accolade_pages_timeline),
     _root("segment_pages_mixed", timelines.mixed_pages_timeline),
     _root("segment_children", timelines.segment_children_timeline),
+    _root("skeleton_ordinals", timelines.skeleton_ordinals_timeline),
     _root(
         "corpus_score_ms3", timelines.corpus_score_ms3_timeline, origin_and_length=False
     ),

@@ -24,9 +24,9 @@ The directories sort the manifests by content only:
 - under `flow/`, manifests of flow control, FlowMaps and virtual timelines
   ([Flow fixtures and expected flows](#flow-fixtures-and-expected-flows)).
 
-Version 0.2.0 has 53 manifests directly under `fixtures/0.2.0/`, 19 under
+Version 0.2.0 has 54 manifests directly under `fixtures/0.2.0/`, 19 under
 `groups/`, 20 under `bundles/`, 4 under `statements/` and 12 under
-`flow/`, 108 in all, each with its minimal twin, so 216 files. Beside them
+`flow/`, 109 in all, each with its minimal twin, so 218 files. Beside them
 lie the expected RDF of the 4 statement fixtures under
 `fixtures/rdf/0.2.0/`, the expected flows of 10 flow fixtures under
 `fixtures/flows/0.2.0/`, the table fixture under `fixtures/tables/0.2.0/`
@@ -195,6 +195,7 @@ The structural fixtures add focused examples:
 | `segment_pages_accolades.yaml` | an unlocked segment line of four pages, each a segment line of four accolades of 400, 450, 452 and 452 pixels |
 | `segment_pages_mixed.yaml` | an unlocked segment line of three pages of 1754 pixels: the first and the last each a segment line of four accolades of 400, 450, 452 and 452 pixels, the middle one a page without accolades, a plain timeline without children |
 | `segment_children.yaml` | an unlocked root of 32 quarters whose three children are segment lines, two of them overlapping |
+| `skeleton_ordinals.yaml` | the skeleton of a small edition in `ordinals` (fraction): the root `skeleton` ("Skeleton", 2) of the pages "1" and "2" (1 each), page 1 a segment line of two accolades of 1/2, of 6 and 5 measures, page 2 of one accolade of 12 measures, the measures named "1" to "23" across the accolades; and three pieces as regions of the root, "Chorale 1" over page 1, "Chorale 2" over measure 12 and "Chorale 3" over measures 13 to 15, whose labels, in one tier, leave out "Chorale 2" at the default length (drawing specification, section 6.3) |
 | `timestamps.yaml` | named timestamps: a root `clt_1` of 8 quarters with the child `clt_2` (4 at 2), the timestamps `Downbeat` at 3/2 and `Climax` at 6 on the root and `Entry` at 1 on the child; `Downbeat` draws the default `display` (wedge, name, cross-section line), `Climax` `["wedge", "name"]`, and `Entry` all five, its name, ID and coordinate stacked |
 | `timestamp_wedge_rotation.yaml` | turned wedges: a root `melody` ("Melody", 16 quarters) with the child `phrase` ("Phrase", 12 at 1), whose band order lays its markers band against its line above it; each named timestamp is named after its wedge's `rotation`. On the root, at quarters 2, 4, 6, 8, 10 and 12, rules naming each wedge's address turn it -135, -45, 0, 45, 135 and 180 (0 written); on the child, at its quarters 2 and 6, addressed rules turn the wedges -45 and 45, mirrored above the line, and at its quarter 10 only the rule `{"element": "wedge", "within": "phrase"}`, which the addressed rules outrank, turns it 90; each turned wedge carries its name label round to its thick end, upright and centred on the wedge's axis, without moving any other label; the root's `origin` and `length` keep the unturned wedge. Every timestamp but `origin` and `length` draws its cross-section line across the whole card, from border to border, cut only where its own wedge's body or its own label lies across it: the line of the wedge at 0, from its tip to the end of its label, and that of the wedge at 180, from the label carried across the line to the tip; every other line runs uncut |
 
@@ -334,8 +335,8 @@ so that each case below occurs in one of them at least.
 a region. The table also names where each side of a child member's
 ancestor band occurs (drawing specification, section 8.3). The segment lines of the single-timeline fixtures but
 `map_row_subslots` (`segment_line`, `segment_pages`, `segment_pages_locked`,
-`segment_pages_accolades`, `segment_pages_mixed`, `segment_children` and
-`unknown_length_segments`) and their segments carry no conversion map;
+`segment_pages_accolades`, `segment_pages_mixed`, `segment_children`,
+`skeleton_ordinals` and `unknown_length_segments`) and their segments carry no conversion map;
 among the constructed fixtures, segment lines with maps occur only in
 `bundle_shared_parent` and `bundle_ungrouped`, and a segment that is not a
 segment line carries a map only in `bundle_shared_parent`.
@@ -807,7 +808,7 @@ Among the drawings at the default placement, `group__virtual_member`
 draws a virtual timeline as a group member and `group__switched_frame` a
 frame switched by its member's card, the other member carried through
 the group onto the FlowMap's axis (drawing specification, section 8.10).
-114 drawings lie here.
+115 drawings lie here.
 `bundle__bundle_shared_member` draws the timeline `t`, a member of both
 `g1` and `g2`, once in each frame, in two cards that both carry the
 address `{"id": "t", "part": ["card"]}`, every element of its two drawings

@@ -2459,7 +2459,7 @@ included (section "Flow"; `test_fixtures.py`). For every fixture: `validate` acc
 it, `unknown_keys` and `manifest_warnings` list nothing (every fixture
 states the format's `@context`), `dumps` reproduces it, and the two round
 trips of `complete` and `minimal` hold. The folders are `.`, `bundles`,
-`flow`, `groups` and `statements`, 214 files (`test_files.py`); the four statement
+`flow`, `groups` and `statements`, 218 files (`test_files.py`); the four statement
 fixtures `op106_work`, `layerit_recording`, `djset_segment` and
 `nielsen_record` with their twins are read to RDF as the section "The RDF
 of the statements" says. `fixture_paths()` lists every

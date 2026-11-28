@@ -1678,6 +1678,24 @@ element, `wi` the width of its widest label, `[L × u + 3 − 1, L × u + 3 +
 wi + 1]`, each end computed left to right. Every band fills its own
 rows.
 
+**Labels in one tier.** The segment labels of a line, and the region
+labels of a regions band, whose timeline is in the unit `ordinals` (an
+edition's skeleton, whose lines may hold thousands of measures and
+pieces) take **one tier** only: they are taken in their **priority
+order** (section 6.4, Segment lines and Regions), each placed in tier 1
+when its extent conflicts with no label already placed there, and
+otherwise **not drawn**. A label not drawn takes no room, has no leader
+and adds nothing to any extent (section 6.4, Children; section 6.7); its
+segment or region is drawn as ever. Which labels are drawn depends on
+extents alone, so on the drawn length `L` (section 3.2): a longer card
+draws more of them, while a scale, which enlarges the text with the
+drawing, changes none. A first fit that takes labels of
+both kinds, those of a row of one band order (section 6.4) whose lines
+are in several units, first places the others, in their own order, as
+above, and then the labels in one tier, in their priority order, each
+into tier 1 when it conflicts with no label there. The labels of every
+other line and band fill as many tiers as their first fit needs.
+
 ### 6.4 Levels and bands
 
 **Every timeline's bands.** Every timeline drawn with a line of its own,
@@ -2021,7 +2039,21 @@ chunk's boundary, where section 8.10 draws one, is a boundary of the
 line, and each chunk's label (section 8.10) is a segment label of it,
 centred on `x` of the midpoint of the chunk's drawn span, the labels of
 the chunks taken in the order of the FlowMap's entries before those of
-the line's own segments that a switched card unfolds. Tier
+the line's own segments that a switched card unfolds. On a line in
+`ordinals` they lie in one tier (section 6.3, Labels in one tier), taken
+in this **priority order**: first the labels of segments that are the
+first of their segment line in canonical order, and the label of the
+chunk of the FlowMap's first entry; then
+by the **roundness** of the integer `n` their text starts with, the
+longest leading run of the digits `0` to `9` (U+0030 to U+0039), ranked
+1 when `n` is a multiple of 100, 2 of 50, 3 of 10, 4 of 5, 5 of 2, 6
+otherwise, and 7 when the text starts with no digit; then by `L × u` of
+their centre, smaller first; and last in the order above. In a row of
+one band order (Rows of one band order, below) the labels of all its
+lines are taken together in one priority order, so the first measure of
+every accolade of every page comes before every other measure on the
+row of the accolades' lines, and the first accolade of every page before
+the other accolades on the row of the pages' lines. Tier
 `n` has its baseline at `y − (m + 2 + (n − 1) × h(9)) − d(9)`, `y` the
 line's ordinate and `m` the largest of the reach `e` of the line's stack
 above, the width of its markers band when that band lies at level 1, and,
@@ -2164,8 +2196,9 @@ deepest timelines up, before any first fit of its parent's band:
   and the extent of every item that a first fit of its own drawing places
   at any depth (its segment labels, the stacks of named timestamps'
   labels, the regions and region labels of its bands, each at its own
-  extent whichever tier it lies in, and the whole extents of its own
-  children; a child draws no flow control, section 6.4, Gathering), a
+  extent whichever tier it lies in, a label in one tier only where it is
+  drawn (section 6.3), and the whole extents of its own children; a child
+  draws no flow control, section 6.4, Gathering), a
   stack where its wedge carries it, its extent's centre moved by its
   carry `vx` (section 6.6, Labels of named timestamps): `[(L × u + vx) −
   wi / 2 − 1, (L × u + vx) + wi / 2 + 1]`, and the extent `[L × u + a, L
@@ -2266,12 +2299,17 @@ the row keeps apart:
   that order, by one first fit into one set of rows, and the drawn labels
   of each row by one first fit into that row's label tiers (Regions), so
   that `Tk`, `prk` and `ak` are the same for all of them; a label in tier
-  `j ≥ 2` is joined to its brace by a leader.
+  `j ≥ 2` is joined to its brace by a leader. The labels of the bands in
+  `ordinals` lie in one tier, taken in one priority order across the
+  row's lines (Regions; section 6.3, Labels in one tier).
 - The segment labels of the row's segment lines are placed, line after
   line in that order, by one first fit into one set of segment-label
   tiers, at one `m`, the largest of their lines' `m` (Segment lines), so
   that every line of the row reaches as far above; a label in tier `n ≥
-  2` is joined to its segment by a leader (section 6.6, Leaders).
+  2` is joined to its segment by a leader (section 6.6, Leaders). The
+  labels of the lines in `ordinals` lie in one tier, taken in one
+  priority order across the row's lines (Segment lines; section 6.3,
+  Labels in one tier).
 
 Their children bands and conversion maps bands are laid out together as
 every row's are (above; Conversion maps). The root's row holds the root
@@ -2326,7 +2364,12 @@ labels of each row, in the order of their regions, are placed by one
 first fit of that row, each with the extent of a label centred on `Xm`
 (section 6.6, Regions), into the row's **label tiers**: tier 1 is where
 the label lies beside its brace, and tier `j` lies `(j − 1) × h(9)`
-further out. Row `k`, whose labels fill `Tk` tiers, or `Tk = 1` when it
+further out. In a regions band whose timeline is in `ordinals` the
+labels of each row lie in one tier (section 6.3, Labels in one tier),
+taken in this **priority order**: the longer region first, by the length
+of the span it is drawn over on the root's axis, compared by exact value;
+then by `L × u` of the label's centre, smaller first; and last in the
+order above. Row `k`, whose labels fill `Tk` tiers, or `Tk = 1` when it
 has no drawn label, has the pitch `prk = 6 + 2 + Tk × h(9) + S` (section
 6.2), so that a row without a label that needs a second tier is as high
 as it has always been. Row `k` has its brace's arms at `ak = r0 + (pr1 +
