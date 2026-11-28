@@ -1142,7 +1142,9 @@ card drawn whole, and an element that is not drawn because it lies in a
 gap keeps its room; only the label stacks of elisions (section 6.4,
 Markers) are added to the card's markers bands, each as high as the
 lines it reaches in its drawn tier, which the gaps' x set (section 6.6,
-Elisions).
+Elisions), and the labels in one tier (section 6.3) are fitted at their
+drawn positions, so that which of them are drawn, and the room they take,
+follow the gaps.
 
 **Seams.** An ancestor card's axis may also jump where it leaves nothing
 out. A **seam** at a position `m` of the root's axis parts two runs: the
@@ -1648,13 +1650,14 @@ together whose row it is, at any depth, and the root's name size and `p0`
 for the root's row; so all rows of children bands laid out together have
 one pitch. Wherever `h(9)`, `a(9)` or `d(9)`
 appears in section 3.3, anywhere in section 6 or in section 8, 9 stands
-for the largest font size of the drawn labels of the band in question, and
-is 9 when the band draws no label; every line at level 0 (section 6.4)
+for the largest font size of the displayed labels of the band in question,
+a label in one tier that its fit leaves out (section 6.3) counting for
+none, and is 9 when no label counts; every line at level 0 (section 6.4)
 counts as a band of its own, whose labels are its segment labels. So a
-regions band whose regions have no drawn label still keeps the label room
+regions band whose regions have no displayed label still keeps the label room
 `2 + h(9)` in each row pitch `prk`, and is as wide as one with labels of size
 9. The labels of a flow
-control band are the drawn labels of its arcs and of its stacks
+control band are the displayed labels of its arcs and of its stacks
 together, so its jump rows and flow label tiers share one size; a
 fork's text is no label and counts for no `h(9)`, its row taking
 `h(zf)` instead.
@@ -1681,20 +1684,44 @@ rows.
 **Labels in one tier.** The segment labels of a line, and the region
 labels of a regions band, whose timeline is in the unit `ordinals` (an
 edition's skeleton, whose lines may hold thousands of measures and
-pieces) take **one tier** only: they are taken in their **priority
-order** (section 6.4, Segment lines and Regions), each placed in tier 1
-when its extent conflicts with no label already placed there, and
-otherwise **not drawn**. A label not drawn takes no room, has no leader
-and adds nothing to any extent (section 6.4, Children; section 6.7); its
-segment or region is drawn as ever. Which labels are drawn depends on
-extents alone, so on the drawn length `L` (section 3.2): a longer card
-draws more of them, while a scale, which enlarges the text with the
-drawing, changes none. A first fit that takes labels of
-both kinds, those of a row of one band order (section 6.4) whose lines
-are in several units, first places the others, in their own order, as
-above, and then the labels in one tier, in their priority order, each
-into tier 1 when it conflicts with no label there. The labels of every
-other line and band fill as many tiers as their first fit needs.
+pieces) take **one tier** only; a region label follows the unit of its
+own region's timeline, so a regions band whose sources lie in several
+units (section 6.4, Segments without a line) holds labels of both kinds.
+The extent of such a label is `[left − g, right + g]`, `g` the advance
+width of the digit `0` (U+0030) at the label's font size `s`, `w(0, s) =
+1303 × s / 2048` (section 5.1; 5.72607421875 at 9), so that two of them
+lie at least the width of two digits apart; it adds to its timeline's
+extent at `L × u`, as every extent does (section 6.4, Children). Their
+fit alone measures each extent at the label's **drawn position**, the
+distance of its x from `x0`: `L × u − D` on a card with gaps (sections
+3.2 and 8.9), `L × u` without; a label whose element is not drawn because
+its position lies in a gap (a segment label whose centre lies in one, the
+label of a region that is not drawn; section 6.6, Elisions) takes no
+part. The others are taken in their **priority order** (section 6.4,
+Segment lines and Regions), each placed in tier 1 when its extent
+conflicts with no label already placed there, and otherwise **left
+out**. The segment labels of the **first rank** (section 6.4, Segment
+lines) are placed all or none: when one of them conflicts with a label
+placed before it, every segment label in one tier of its line, or of its
+row of one band order, whose labels are taken together, is left out, so
+that a line never shows a sparse sample of a count that restarts on
+every line. Region labels have no such rule. A label left out is not
+drawn, has no leader, adds nothing to any extent (section 6.4, Children;
+section 6.7) and counts for no `h(9)` (section 6.2); its segment or region
+is drawn as ever. A line whose segment labels in one tier are all left
+out fills no tier with them; a row of a regions band keeps `Tk = 1`
+(section 6.4, Regions). Which labels are drawn depends on drawn positions
+alone, so on the drawn length `L` (section 3.2) and the card's gaps: a
+longer card draws more of them, while a scale, which enlarges the text
+with the drawing, changes none. A first fit that takes labels of both
+kinds, those of a row of one band order (section 6.4) whose lines are in
+several units or those of a regions band whose sources are, first places
+the others, in their own order, as above, and then the labels in one
+tier, in their priority order, each into tier 1 when it conflicts with no
+label there; the labels the others placed in tier 1 count with their own
+extents at their drawn positions, one whose element lies in a gap
+counting for none. The labels of every other line and band fill as many
+tiers as their first fit needs.
 
 ### 6.4 Levels and bands
 
@@ -2041,14 +2068,18 @@ centred on `x` of the midpoint of the chunk's drawn span, the labels of
 the chunks taken in the order of the FlowMap's entries before those of
 the line's own segments that a switched card unfolds. On a line in
 `ordinals` they lie in one tier (section 6.3, Labels in one tier), taken
-in this **priority order**: first the labels of segments that are the
-first of their segment line in canonical order, and the label of the
-chunk of the FlowMap's first entry; then
-by the **roundness** of the integer `n` their text starts with, the
-longest leading run of the digits `0` to `9` (U+0030 to U+0039), ranked
-1 when `n` is a multiple of 100, 2 of 50, 3 of 10, 4 of 5, 5 of 2, 6
-otherwise, and 7 when the text starts with no digit; then by `L × u` of
-their centre, smaller first; and last in the order above. In a row of
+in this **priority order**: first the **first rank**, the labels of
+segments that are the first of their segment line in canonical order
+(on a switched card that unfolds a segment line in several pieces, every
+drawing of its first segment) and the label of the chunk of the
+FlowMap's first entry; then by the **roundness** of the integer `n`
+their text starts with, the longest leading run of the digits `0` to `9`
+(U+0030 to U+0039) of the text as written (the segment's name or the
+chunk's text, before any `max-width` cut): for `n ≥ 1`, ranked 1 when `n`
+is a multiple of 100, 2 of 50, 3 of 10, 4 of 5, 5 of 2, and 6 otherwise;
+6 when `n` is 0, since an anacrusis numbered 0 is no round number; and 7
+when the text starts with no digit; then by `L × u` of their centre,
+smaller first; and last in the order above. In a row of
 one band order (Rows of one band order, below) the labels of all its
 lines are taken together in one priority order, so the first measure of
 every accolade of every page comes before every other measure on the
@@ -2196,8 +2227,9 @@ deepest timelines up, before any first fit of its parent's band:
   and the extent of every item that a first fit of its own drawing places
   at any depth (its segment labels, the stacks of named timestamps'
   labels, the regions and region labels of its bands, each at its own
-  extent whichever tier it lies in, a label in one tier only where it is
-  drawn (section 6.3), and the whole extents of its own children; a child
+  extent whichever tier it lies in, a label in one tier only where its
+  fit does not leave it out (section 6.3), and the whole extents of its
+  own children; a child
   draws no flow control, section 6.4, Gathering), a
   stack where its wedge carries it, its extent's centre moved by its
   carry `vx` (section 6.6, Labels of named timestamps): `[(L × u + vx) −
@@ -2296,8 +2328,8 @@ the row keeps apart:
   order its own band takes them (Markers), by one first fit into one set
   of tiers.
 - The regions bands place the regions of all of them, line after line in
-  that order, by one first fit into one set of rows, and the drawn labels
-  of each row by one first fit into that row's label tiers (Regions), so
+  that order, by one first fit into one set of rows, and the displayed
+  labels of each row by one first fit into that row's label tiers (Regions), so
   that `Tk`, `prk` and `ak` are the same for all of them; a label in tier
   `j ≥ 2` is joined to its brace by a leader. The labels of the bands in
   `ordinals` lie in one tier, taken in one priority order across the
@@ -2359,7 +2391,7 @@ one row never overlap and lie in the order of the lower ends of their
 extents, no two at one point (section 6.3); in that order they are the
 first, second, third, … of their row, which the selector member
 `alternate` reads (section 2.3), and in a row of one band order the
-regions of the shared rows are counted so across the row's lines. Then the drawn
+regions of the shared rows are counted so across the row's lines. Then the displayed
 labels of each row, in the order of their regions, are placed by one
 first fit of that row, each with the extent of a label centred on `Xm`
 (section 6.6, Regions), into the row's **label tiers**: tier 1 is where
@@ -2369,8 +2401,9 @@ labels of each row lie in one tier (section 6.3, Labels in one tier),
 taken in this **priority order**: the longer region first, by the length
 of the span it is drawn over on the root's axis, compared by exact value;
 then by `L × u` of the label's centre, smaller first; and last in the
-order above. Row `k`, whose labels fill `Tk` tiers, or `Tk = 1` when it
-has no drawn label, has the pitch `prk = 6 + 2 + Tk × h(9) + S` (section
+order above. Row `k`, whose labels fill `Tk` tiers, or `Tk = 1` when they
+fill none (it has no displayed label, or its labels in one tier are all
+left out), has the pitch `prk = 6 + 2 + Tk × h(9) + S` (section
 6.2), so that a row without a label that needs a second tier is as high
 as it has always been. Row `k` has its brace's arms at `ak = r0 + (pr1 +
 … + pr(k − 1))` from the timeline's line, the pitches summed first and
@@ -2565,7 +2598,7 @@ larger of their from and to, never widened by their labels, into `K`
 **jump rows**. Row `k` reaches its **apex** at the distance `fk' = f1 +
 (4 + S) + (pj1 + … + pj(k − 1))` from the root's line, the pitches
 summed first, `4 + S` the first jump depth, so an arc that encloses
-another lies further out. Then the drawn labels of each row's arcs, in
+another lies further out. Then the displayed labels of each row's arcs, in
 the order of those arcs, are placed by one first fit of that row, each
 with the extent of a label centred on `x` of the midpoint of its from
 and to, into the row's **label tiers**: tier 1 starts 2 beyond the apex,

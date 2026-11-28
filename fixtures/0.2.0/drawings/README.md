@@ -655,7 +655,10 @@ measures), the measures `measure_1` to `measure_23` ("1" to "23"), and
 the regions `region_1` "Chorale 1" (0 to 1), `region_2` "Chorale 2" (1 to
 13/12) and `region_3` "Chorale 3" (13/12 to 4/3) on the root. Every line
 is in `ordinals`, so every segment label and region label lies in one
-tier (§6.3, Labels in one tier). `L × u` = 200 × the position, so below
+tier (§6.3, Labels in one tier), its extent `g` = w(`0`, 9) = 1303 × 9 /
+2048 = 5.72607421875 beyond its text on either side, measured at its
+drawn position, here `L × u` (the card has no gap). `L × u` = 200 × the
+position, so below
 `p` stands for that distance from `x0`. A row of segment lines has no
 name, so `Skeleton` is the only one.
 
@@ -684,42 +687,54 @@ name, so `Skeleton` is the only one.
   the accolades' at 28.4765625 (each + 8 → 101.4297, 68.9531, 36.4766 as
   drawn).
 - Segment labels, each `w1` = 1303 × 9 / 2048 = 5.72607421875 wide for one
-  digit and `w2` = 11.4521484375 for two, so an extent `w / 2 + 1` =
-  3.863037109375 or 6.72607421875 to either side of its centre:
+  digit and `w2` = 11.4521484375 for two, so an extent `w / 2 + g` =
+  8.589111328125 or 11.4521484375 to either side of its centre:
   - the root's line: `1` at `p` = 100 and `2` at 300, baseline `y_root −
-    (8 + 2) − d(9)` = 81.30712890625;
+    (8 + 2) − d(9)` = 81.30712890625; `1`, first of the pages, is placed
+    first, `2` (rank 5, `2` a multiple of 2) conflicts with nothing;
   - the pages' row: the accolades `1` (`page_1`) at 50, `1` (`page_2`) at
-    300, both first of their pages and so taken first, then `2` at 150
-    (rank 5, `2` a multiple of 2), baseline 60.953125 − 10 − d(9) =
-    48.83056640625;
+    300, both first of their pages and so the first rank, placed first and
+    apart, then `2` at 150 (rank 5), `[141.41…, 158.58…]`, apart from both,
+    baseline 60.953125 − 10 − d(9) = 48.83056640625;
   - the accolades' row: the measures `1` to `6` at `25 × (2j − 1) / 3`
     (8.333…, 25, 41.666…, 58.333…, 75, 91.666…, `j` = 1 to 6), `7` to `11`
     at 110, 130, 150, 170, 190 and `12` to `23` at `200 + 25 × (2j − 1) /
     3` (`j` = 1 to 12, 208.333… to 391.666…), baseline 28.4765625 − 10 −
-    d(9) = 16.35400390625. The first measures of the accolades, `1`, `7`
-    and `12`, come first, then `10` and `20` (rank 3), `2`, `4`, `6`, `8`,
-    `14`, `16`, `18`, `22` (rank 5), and the rest; the order changes
-    nothing here: the closest centres, 16.666… apart, leave 16.666… − 2 ×
-    6.72607421875 > 0 between two-digit extents, and `11` and `12`, 18.333…
-    apart, 4.88… between theirs, so no two extents conflict and all 23 are
-    drawn, each in tier 1.
+    d(9) = 16.35400390625. The first rank, the first measures of the
+    accolades, is taken first: `12` (rank 5) at `[196.88…, 219.78…]`, then
+    `1` and `7` (rank 6, left to right) at `[−0.25…, 16.92…]` and `[101.41…,
+    118.58…]`; none conflicts, so the row draws its labels. Then rank 3:
+    `10` `[158.5478515625, 181.4521484375]` and `20` `[330.21…, 353.11…]`,
+    placed; rank 4: `5` `[66.41…, 83.58…]` and `15` `[246.88…, 269.78…]`,
+    placed; rank 5: `2` `[16.41…, 33.58…]` (before `1`'s end 16.92…), `4`
+    `[49.74…, 66.92…]` (past `5`'s start), `6` `[83.07…, 100.25…]` (before
+    `5`'s end 83.58…), `14` and `16` (by `15`) left out, `8` `[121.41…,
+    138.58…]`, `18` `[296.88…, 319.78…]` and `22` `[363.54…, 386.45…]`
+    placed; rank 6, left to right: `3` `[33.07…, 50.25…]` placed, `9`
+    `[141.41…, 158.589111328125]` (past `10`'s start 158.5478515625), `11`
+    and `13` (by `10` and `12`), `17` (by `18`), `19` and `21` (by `20`)
+    and `23` (by `22`) left out. Eleven measure labels are drawn, `1 3 5 7
+    8 10 12 15 18 20 22`, each in tier 1 at its centre; the twelve left
+    out take no room, so the row fills one tier, as before.
 - Regions (§6.4, Regions): the braces `[0, 200]`, `[200, 216.666…]` and
   `[216.666…, 266.666…]` meet only end to start and share row 1, `region_2`
   second in it and so toned `#595959` (§2.3, §4). Each label is
   `C h o r a l e` + space + digit = 1430 + 1298 + 1253 + 842 + 1255 + 569 +
-  1260 + 651 + 1303 = 9861, 43.33447265625 wide, its extent 22.667236328125
-  to either side of its centre at 100, 208.333… and 241.666…: `[77.33…,
-  122.66…]`, `[185.66…, 231.00…]` and `[218.99…, 264.33…]`. Taken longest
-  first, `region_1` (1), `region_3` (1/4), `region_2` (1/12): `Chorale 1`
-  and `Chorale 3` lie in tier 1, and `Chorale 2` conflicts with `Chorale
-  3` and is **not drawn**, without a leader. Below the root its markers
+  1260 + 651 + 1303 = 9861, 43.33447265625 wide, its extent 21.667236328125
+  + `g` = 27.393310546875 to either side of its centre at 100, 208.333…
+  and 241.666…: `[72.60…, 127.39…]`, `[180.94…, 235.72…]` and `[214.27…,
+  269.05…]`. Taken longest first, `region_1` (1), `region_3` (1/4),
+  `region_2` (1/12): `Chorale 1` and `Chorale 3` lie in tier 1, and
+  `Chorale 2` conflicts with `Chorale 3` and is **left out**, without a
+  leader. Below the root its markers
   band (26.9765625, Shared quantities) lies at level −1, the regions band from 30.9765625,
   18.4765625 wide with `T1` = 1: arms at 93.4296875 + 30.9765625 =
   124.40625, tips at 130.40625, the labels' baseline at 130.40625 + 2 +
   a(9) = 140.76025390625 (+ 8 → 148.7603), `Eb` = 49.453125.
 - `R` = the label `2 ordinals` of `length` at 471.95849609375 +
   22.207763671875 = 494.166259765625, beyond the arrowhead tip
-  480.95849609375 and the last measure label's end 463.625… + 2.863….
+  480.95849609375 and the last drawn measure label's end, `22`'s at
+  446.958… + 5.726….
 - `Hm` = 93.4296875 + 49.453125 + 8 = 150.8828125.
 - `W` = 8 + (10 + 494.166259765625) = 512.166259765625; `H` = 8 + (10 +
   150.8828125) = 168.8828125.
