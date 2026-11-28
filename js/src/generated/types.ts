@@ -1716,7 +1716,7 @@ export interface Selector {
    */
   facet?: Facet;
   /**
-   * A timeline ID or a virtual timeline ID: the element must belong to that timeline or to one of its descendants; a virtual timeline also matches every drawing that the windows of its chunks show.
+   * A timeline ID, a virtual timeline ID or a group ID: for a timeline, the element must belong to that timeline or to one of its descendants; for a virtual timeline, the element must belong to it or be a drawing that the windows of its chunks show; for a group, the element must be held, at any depth, by that group's frame in the drawing's element tree.
    */
   within?: Id;
   /**
