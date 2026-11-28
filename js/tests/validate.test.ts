@@ -256,7 +256,6 @@ const REJECTIONS = [
   "segment_line_gap",
   "segment_line_gap_in_later_root",
   "segment_line_not_from_zero",
-  "segment_line_segment_flag",
   "segment_line_short_of_length",
   "statement_key_bare_word",
   "statement_key_keyword",

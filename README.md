@@ -214,9 +214,9 @@ optional keys are `name`, `number_type`, `offset`, `locked`,
 - `is_segment_line` marks a **segment line**, a timeline containing only
   contiguous segments: its children are its segments, contiguous from 0 in
   offset order to its length, each starting where the one before it ends
-  (a child's end, as above), all sharing its unit and number type as every child does,
-  and all with one `is_segment_line` value. Segments that are segment lines
-  themselves make a nested segment line.
+  (a child's end, as above), all sharing its unit and number type as every child does.
+  Each segment may itself be a segment line or not, independently of its
+  siblings; where it is one, the line is a nested segment line.
 - `conversion_maps`, `regions` and `flow_control` hold the timeline's
   conversion maps ([Conversion maps and
   MeasureMaps](#conversion-maps-and-measuremaps)), regions (`{id, name?, start,
@@ -1277,7 +1277,6 @@ stable code:
 | A child's number type, the declared one or its unit's default, is not its parent's | `child_number_type` | the child's `number_type`, or its `unit` where it states none | `child '<id>' has the number type '<type>', its parent '<id>' has '<type>'` |
 | A child's `offset` lies beyond its parent's known length | `child_offset` | the child's `offset` | `offset <offset> of '<id>' is beyond the length <length> of its parent '<id>'` |
 | A child ends beyond its parent's known length, its own end known | `child_end` | the child's `length` | `child '<id>' ends at <end>, beyond the length <length> of its parent '<id>'` |
-| A segment's `is_segment_line` differs from the first segment's | `segment_line` | the segment's `is_segment_line`, or the segment when it leaves the key out | `segment '<id>' of segment line '<id>' differs from segment '<first id>' in is_segment_line` |
 | A segment does not start where the one before it ends, or the first at 0 | `segment_line` | the segment's `offset` | `segment '<id>' of segment line '<id>' does not start where the one before it ends` (`… does not start at 0`) |
 | The last segment does not end at the segment line's length, both known | `segment_line` | the segment line's `length` | `the segments of segment line '<id>' do not end at its length` |
 | An ID of a root's tree repeats an ID of an earlier root's tree | `duplicate_id` | the later occurrence | `'<id>' is not unique in the manifest, first at <pointer>` |

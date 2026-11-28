@@ -574,6 +574,45 @@ def accolade_pages_timeline() -> Timeline:
     return pages
 
 
+def mixed_pages_timeline() -> Timeline:
+    """Build an unlocked segment line of pixel pages of either kind.
+
+    The root ``pages`` ("Pages", 5262 pixels) holds the segments ``page_1``
+    ("Page 1") to ``page_3`` ("Page 3"), each 1754 pixels: ``page_1`` and
+    ``page_3`` are segment lines of the accolades ``page_<N>_accolade_1`` to
+    ``page_<N>_accolade_4``, named "1" to "4", of 400, 450, 452 and 452
+    pixels, while ``page_2``, a page without accolades, is a plain timeline
+    without children.
+    """
+    line = SegmentLine[DiscreteGraphicalTimeline]
+    pages = line(length=Fraction(0), unit="pixels", uid="pages", name="Pages")
+    for number in range(1, 4):
+        if number == 2:
+            pages.append_segment(
+                DiscreteGraphicalTimeline(
+                    length=Fraction(1754), unit="pixels", uid="page_2", name="Page 2"
+                )
+            )
+            continue
+        page = line(
+            length=Fraction(0),
+            unit="pixels",
+            uid=f"page_{number}",
+            name=f"Page {number}",
+        )
+        for accolade, length in enumerate((400, 450, 452, 452), start=1):
+            page.append_segment(
+                DiscreteGraphicalTimeline(
+                    length=Fraction(length),
+                    unit="pixels",
+                    uid=f"page_{number}_accolade_{accolade}",
+                    name=str(accolade),
+                )
+            )
+        pages.append_segment(page)
+    return pages
+
+
 def segment_children_timeline() -> Timeline:
     """Build an unlocked root of quarters whose three children are segment lines.
 

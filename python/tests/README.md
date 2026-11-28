@@ -599,7 +599,7 @@ package words it as this package does.
 | `child_number_type` | then, a child has its parent's number type, each the declared one or its unit's default | its `number_type`, its `unit` where it declares none | `child 'verse' has the number type 'float', its parent 'score' has 'fraction'` |
 | `child_offset` | a child starts within the parent's known length | its `offset` | `offset 75.0 of 'take' is beyond the length 60.0 of its parent 'recording'` |
 | `child_end` | else, it ends within it | its `length` | `child 'coda' ends at [12, 1], beyond the length [10, 1] of its parent 'score'` |
-| `segment_line` | segments contiguous from 0 to the length, one flag | the segment's flag or offset, the line's `length` | `segment 'b' of segment line 'line' does not start where the one before it ends` |
+| `segment_line` | segments contiguous from 0 to the length | the segment's offset, the line's `length` | `segment 'b' of segment line 'line' does not start where the one before it ends` |
 | `duplicate_id` | every ID unique across the manifest: each root's tree, in the order above, against the earlier roots' (an ID repeated inside one root counts once), then each group ID, then each MeasureMap ID, then each named timestamp's ID, then each elision's ID, then each MatchStamp's and its anchors', each resource's, each FlowMap's and each virtual timeline's, against every ID before it | the later ID | as above |
 | `manifest_id` | the manifest ID is no other ID of the manifest | `id` | `'g2' is not unique in the manifest, first at #/groups/1/id` |
 | `group_member` | a member names a timeline or a virtual timeline, and neither contains nor lies inside another member of its group (a virtual timeline does neither) | the member | `'ghost' names no timeline or virtual timeline of this manifest`, `member 'b' lies inside member 'a' of the same group` |
@@ -667,7 +667,7 @@ section "Statements").
 ## What proves the rules
 
 **The shared rejection cases are the oracle the two packages share.** Each of
-the 259 cases of `fixtures/rejections/0.2.0/` breaks one rule and stores the
+the 258 cases of `fixtures/rejections/0.2.0/` breaks one rule and stores the
 path, the code and the message (`test_validate.py`); `validate` raises
 `SchemaValidationError` with exactly all three, and the JavaScript suite
 holds its validator to the same three, so the two packages refuse every
@@ -884,10 +884,17 @@ documents that bound each rule from the other side:
   integer as a representation problem). A segment of unknown length ends where its
   successor starts; the end check is skipped where the last segment's or the
   line's length is unknown, contiguity is not; a line without segments has
-  one problem at a length of 8, none at 0 or null; a flag differing from the
-  first segment's is reported at its `is_segment_line`, or at the segment
-  where the key is absent; a descendant segment line is checked at its own
-  path, a timeline whose `is_segment_line` is false never.
+  one problem at a length of 8, none at 0 or null; a descendant segment
+  line is checked at its own path, a timeline whose `is_segment_line` is
+  false never. Each segment may be a segment line or a plain timeline
+  whatever its siblings are: a plain segment followed by a segment line,
+  a segment line followed by a plain one, a plain segment between two
+  segment lines, and a line of a plain segment and a segment line that is
+  itself the first segment of a line before a plain one each validate with
+  no problem; a gap or an overlap between such mixed segments (a plain
+  segment at 4 or at 2 after a segment line ending at 3, a segment line at
+  3 after a plain segment ending at 2 inside the nested line) is still one
+  problem, at the later segment's offset, with the contiguity message.
 - **Conversion maps.** A `TableMap` with three x values and two y values is
   one problem at its `y_values`, with x values `[0, 1]`, `[2, 1]`, `2.0` one
   at the third (values compare exactly, `2.0` equals `[2, 1]`), and with

@@ -83,6 +83,81 @@ def test_valid_segment_lines(value: dict) -> None:
     assert _problems(value) == []
 
 
+def _sub_line(identifier: str, offset: Any, length: Any, *segments: dict) -> dict:
+    return _segment(
+        identifier, offset, length, is_segment_line=True, children=list(segments)
+    )
+
+
+MIXED = {
+    "plain, then line": _line(
+        _segment("a", (0, 1), (3, 1)),
+        _sub_line("b", (3, 1), (5, 1), _segment("b1", (0, 1), (5, 1))),
+    ),
+    "line, then plain": _line(
+        _sub_line(
+            "a",
+            (0, 1),
+            (3, 1),
+            _segment("a1", (0, 1), (1, 1)),
+            _segment("a2", (1, 1), (2, 1)),
+        ),
+        _segment("b", (3, 1), (5, 1)),
+    ),
+    "plain between two lines": _line(
+        _sub_line("a", (0, 1), (3, 1), _segment("a1", (0, 1), (3, 1))),
+        _segment("b", (3, 1), (1, 1)),
+        _sub_line("c", (4, 1), (4, 1), _segment("c1", (0, 1), (4, 1))),
+    ),
+    "mixed line as a segment": _line(
+        _sub_line(
+            "a",
+            (0, 1),
+            (6, 1),
+            _segment("a1", (0, 1), (2, 1)),
+            _sub_line("a2", (2, 1), (4, 1), _segment("a21", (0, 1), (4, 1))),
+        ),
+        _segment("b", (6, 1), (2, 1)),
+    ),
+}
+
+
+@pytest.mark.parametrize("value", list(MIXED.values()), ids=list(MIXED))
+def test_segments_of_either_kind_side_by_side(value: dict) -> None:
+    assert _problems(value) == []
+
+
+def test_mixed_segments_keep_contiguity() -> None:
+    for offset in ((4, 1), (2, 1)):
+        value = _line(
+            _sub_line("a", (0, 1), (3, 1), _segment("a1", (0, 1), (3, 1))),
+            _segment("b", offset, (8 - offset[0], 1)),
+        )
+        assert _problems(value) == [
+            (
+                (*AT, "children", 1, "offset"),
+                f"segment 'b' of {ID} does not start where the one before it ends",
+            )
+        ]
+    value = _line(
+        _sub_line(
+            "a",
+            (0, 1),
+            (6, 1),
+            _segment("a1", (0, 1), (2, 1)),
+            _sub_line("a2", (3, 1), (3, 1), _segment("a21", (0, 1), (3, 1))),
+        ),
+        _segment("b", (6, 1), (2, 1)),
+    )
+    assert _problems(value) == [
+        (
+            (*AT, "children", 0, "children", 1, "offset"),
+            "segment 'a2' of segment line 'a' does not start where the one before "
+            "it ends",
+        )
+    ]
+
+
 def test_each_rule_one_problem() -> None:
     value = _line(_segment("a", (0, 1), (3, 1)), _segment("b", (3, 1), 5, "ticks"))
     assert _problems(value) == [
@@ -95,28 +170,6 @@ def test_each_rule_one_problem() -> None:
             "child 'b' has the number type 'int', its parent 'line' has 'fraction'",
         ),
     ]
-    value = _line(
-        _segment("a", (0, 1), (3, 1)),
-        _segment("b", (3, 1), (5, 1), is_segment_line=True),
-    )
-    assert _problems(value) == [
-        (
-            (*AT, "children", 1, "is_segment_line"),
-            f"segment 'b' of {ID} differs from segment 'a' in is_segment_line",
-        ),
-        (
-            (*AT, "children", 1, "length"),
-            "the segments of segment line 'b' do not end at its length",
-        ),
-    ]
-    value = _line(
-        _segment("a", (0, 1), (3, 1), is_segment_line=True),
-        _segment("b", (3, 1), (5, 1)),
-    )
-    assert _problems(value)[0] == (
-        (*AT, "children", 1),
-        f"segment 'b' of {ID} differs from segment 'a' in is_segment_line",
-    )
     value = _line(_segment("a", (1, 1), (7, 1)))
     assert _problems(value) == [
         ((*AT, "children", 0, "offset"), f"segment 'a' of {ID} does not start at 0")
@@ -302,14 +355,6 @@ def test_order_and_scope() -> None:
         (
             (*AT, "children", 1, "unit"),
             "child 'b' has the number type 'int', its parent 'line' has 'fraction'",
-        ),
-        (
-            (*AT, "children", 2, "is_segment_line"),
-            f"segment 'c' of {ID} differs from segment 'a' in is_segment_line",
-        ),
-        (
-            (*AT, "children", 3, "is_segment_line"),
-            f"segment 'd' of {ID} differs from segment 'a' in is_segment_line",
         ),
         ((*AT, "length"), f"the segments of {ID} do not end at its length"),
         (

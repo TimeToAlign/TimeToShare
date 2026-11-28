@@ -17,23 +17,10 @@ export function* timelineSegmentProblems(
     const order = offsetOrder(children);
     const id = `'${timeline.id}'`;
     let end: Rational | null = rational(0n, 1n);
-    let flag: boolean | undefined;
-    let firstId = "";
     for (const [position, index] of order.entries()) {
       const segment = children[index] as JsonObject;
       const at = [...path, "children", index];
       const name = `'${segment.id}'`;
-      const segmentFlag = segment.is_segment_line === true;
-      if (position === 0) {
-        flag = segmentFlag;
-        firstId = `'${segment.id}'`;
-      } else if (segmentFlag !== flag) {
-        yield new SchemaValidationError(
-          "segment_line",
-          Object.hasOwn(segment, "is_segment_line") ? [...at, "is_segment_line"] : at,
-          `segment ${name} of segment line ${id} differs from segment ${firstId} in is_segment_line`,
-        );
-      }
       const offset = exact(segment.offset);
       if (end !== null && !equal(offset, end)) {
         yield new SchemaValidationError(

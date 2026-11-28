@@ -24,6 +24,10 @@ function line(segments: JsonObject[], length: unknown = [8, 1], unit = "quarters
   return manifest([timeline("line", unit, length, { is_segment_line: true, children: segments })]);
 }
 
+function subLine(id: string, offset: unknown, length: unknown, segments: JsonObject[]): JsonObject {
+  return segment(id, offset, length, "quarters", { is_segment_line: true, children: segments });
+}
+
 function problems(value: JsonObject): Problem[] {
   const found = identityProblems(value).map((p): Problem => [p.path, p.detail]);
   if (found.length === 0) validate(value);
@@ -65,6 +69,92 @@ describe("segment lines", () => {
     expect(problems(value)).toEqual([]);
   });
 
+  it.each([
+    [
+      "plain, then line",
+      line([
+        segment("a", [0, 1], [3, 1]),
+        subLine("b", [3, 1], [5, 1], [segment("b1", [0, 1], [5, 1])]),
+      ]),
+    ],
+    [
+      "line, then plain",
+      line([
+        subLine(
+          "a",
+          [0, 1],
+          [3, 1],
+          [segment("a1", [0, 1], [1, 1]), segment("a2", [1, 1], [2, 1])],
+        ),
+        segment("b", [3, 1], [5, 1]),
+      ]),
+    ],
+    [
+      "plain between two lines",
+      line([
+        subLine("a", [0, 1], [3, 1], [segment("a1", [0, 1], [3, 1])]),
+        segment("b", [3, 1], [1, 1]),
+        subLine("c", [4, 1], [4, 1], [segment("c1", [0, 1], [4, 1])]),
+      ]),
+    ],
+    [
+      "mixed line as a segment",
+      line([
+        subLine(
+          "a",
+          [0, 1],
+          [6, 1],
+          [
+            segment("a1", [0, 1], [2, 1]),
+            subLine("a2", [2, 1], [4, 1], [segment("a21", [0, 1], [4, 1])]),
+          ],
+        ),
+        segment("b", [6, 1], [2, 1]),
+      ]),
+    ],
+  ])("accepts segments of either kind side by side: %s", (_name, value) => {
+    expect(problems(value)).toEqual([]);
+  });
+
+  it("keeps contiguity between mixed segments", () => {
+    for (const start of [4, 2]) {
+      expect(
+        problems(
+          line([
+            subLine("a", [0, 1], [3, 1], [segment("a1", [0, 1], [3, 1])]),
+            segment("b", [start, 1], [8 - start, 1]),
+          ]),
+        ),
+      ).toEqual([
+        [
+          [...AT, "children", 1, "offset"],
+          `segment 'b' of ${ID} does not start where the one before it ends`,
+        ],
+      ]);
+    }
+    expect(
+      problems(
+        line([
+          subLine(
+            "a",
+            [0, 1],
+            [6, 1],
+            [
+              segment("a1", [0, 1], [2, 1]),
+              subLine("a2", [3, 1], [3, 1], [segment("a21", [0, 1], [3, 1])]),
+            ],
+          ),
+          segment("b", [6, 1], [2, 1]),
+        ]),
+      ),
+    ).toEqual([
+      [
+        [...AT, "children", 0, "children", 1, "offset"],
+        "segment 'a2' of segment line 'a' does not start where the one before it ends",
+      ],
+    ]);
+  });
+
   it("reports each rule once", () => {
     expect(
       problems(line([segment("a", [0, 1], [3, 1]), segment("b", [3, 1], 5, "ticks")])),
@@ -77,34 +167,6 @@ describe("segment lines", () => {
         [...AT, "children", 1, "unit"],
         "child 'b' has the number type 'int', its parent 'line' has 'fraction'",
       ],
-    ]);
-    expect(
-      problems(
-        line([
-          segment("a", [0, 1], [3, 1]),
-          segment("b", [3, 1], [5, 1], "quarters", { is_segment_line: true }),
-        ]),
-      ),
-    ).toEqual([
-      [
-        [...AT, "children", 1, "is_segment_line"],
-        `segment 'b' of ${ID} differs from segment 'a' in is_segment_line`,
-      ],
-      [
-        [...AT, "children", 1, "length"],
-        "the segments of segment line 'b' do not end at its length",
-      ],
-    ]);
-    expect(
-      problems(
-        line([
-          segment("a", [0, 1], [3, 1], "quarters", { is_segment_line: true }),
-          segment("b", [3, 1], [5, 1]),
-        ]),
-      )[0],
-    ).toEqual([
-      [...AT, "children", 1],
-      `segment 'b' of ${ID} differs from segment 'a' in is_segment_line`,
     ]);
     expect(problems(line([segment("a", [1, 1], [7, 1])]))).toEqual([
       [[...AT, "children", 0, "offset"], `segment 'a' of ${ID} does not start at 0`],
@@ -288,14 +350,6 @@ describe("segment lines", () => {
       [
         [...AT, "children", 1, "unit"],
         "child 'b' has the number type 'int', its parent 'line' has 'fraction'",
-      ],
-      [
-        [...AT, "children", 2, "is_segment_line"],
-        `segment 'c' of ${ID} differs from segment 'a' in is_segment_line`,
-      ],
-      [
-        [...AT, "children", 3, "is_segment_line"],
-        `segment 'd' of ${ID} differs from segment 'a' in is_segment_line`,
       ],
       [[...AT, "length"], `the segments of ${ID} do not end at its length`],
       [
