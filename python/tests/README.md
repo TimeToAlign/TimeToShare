@@ -3860,7 +3860,9 @@ findings lie in two manifests of one directory and none when they lie in
 two top-level manifests; one manifest file gives its name without
 `.tts.<ext>` (`bpsd/op106.tts.yaml`, `bpsd/op106.tts.json` and the
 top-level `op106.tts.yml` all `op106`, `op106.minimal.tts.yaml`
-`op106.minimal`); two manifests under one top folder give the top folder
+`op106.minimal`), while `bach/bwv1007/manifest.yaml`, `.yml` and `.json`,
+the naming before `.tts.<ext>`, give their folder's name `bwv1007`; two
+manifests under one top folder give the top folder
 (`bpsd`), under two none; and the findings are sorted by path, kind and ID
 whatever order the changes were made in. **Which files are manifests.**
 `tree_step` takes as a manifest a file named `<name>.tts.yaml`, `.tts.yml`
@@ -3877,12 +3879,35 @@ configuration are no manifests. Written in the later tree as
 `timetoshare: "0.2.0"` followed by a broken list, that file is a manifest
 that cannot be read (`unreadable_manifest`, undetermined); as the broken
 list alone it holds no `timetoshare` and is no manifest, so the one
-finding is `removed_manifest` again. Such files are matched by their path
+finding is `removed_manifest` again. A fault before the key leaves the
+file a manifest that cannot be read where a line starts with the key, as
+in a canonical text, which writes `@context` and `timelines` first: the
+base manifest's canonical text with its `timelines` opened by a stray
+`[`, and the same text twice between git's conflict markers, are each
+`unreadable_manifest`, undetermined, never `removed_manifest`. The content
+test itself, exactly: a JSON text whose `timetoshare` follows other keys,
+a YAML text behind a byte order mark, after comment lines or as one flow
+mapping, and a JSON text broken after its key are manifests; a text
+holding `timetoshare` only in a nested mapping, as a list item, as a
+scalar, as a value or in a comment, and a JSON text broken before its key,
+are none. Such files are matched by their path
 without the extension: `bach/bwv1007/manifest.yaml` rewritten as
-`bach/bwv1007/manifest.json` is no change, while renamed to
+`bach/bwv1007/manifest.json` is no change, renamed
+`bach/bwv1007/manifest.tts.yaml` with equal content (the path without the
+extension unchanged) is no change either, while renamed to
 `bach/bwv1007.tts.yaml` with equal content it is `removed_manifest`,
 major, plus `added_manifest`, minor (that a `.tts.json` rewrite of a
-`.tts.yaml` is the same manifest is the case `yaml_to_json`). A table that
+`.tts.yaml` is the same manifest is the case `yaml_to_json`). Of two files
+of one key in a tree, the first that can be read is compared, those named
+`.tts.<ext>` first, and one that cannot is reported only where none can:
+against the base manifest `x.tts.yaml`, a later tree holding it beside a
+broken `x.tts.json` gives no finding; an earlier tree holding
+`bach/bwv1007/manifest.tts.yaml` (the later manifest of the case
+`region_added`) against a later one holding it beside
+`bach/bwv1007/manifest.yaml` (the earlier manifest of that case, without
+`region_2`) gives none either, and with that `.tts.yaml` broken the
+`.yaml` is compared: the one finding is `removed`, major, ID `region_2`,
+at `bach/bwv1007/manifest.yaml`. A table that
 such a manifest names is compared as any: the MatchClaim table beside
 `claims.yaml` without the row `claim_18` gives `removed_row`, major, ID
 `claim_18`. Numbers by value: the LinearMap's
@@ -3914,7 +3939,9 @@ repository without commits is the empty tree, so a staged manifest is
 `added_manifest`; staged beside it, `bach/bwv1007/manifest.yaml` holding
 the same manifest is a second `added_manifest`, while
 `.github/workflows/check.yml` and `release-please-config.json`, which hold
-the word `timetoshare` only nested, give no finding. Only manifests and the files their resources name are
+the word `timetoshare` only nested, give no finding; the same holds with
+`GIT_GLOB_PATHSPECS` or `GIT_NOGLOB_PATHSPECS` set in the environment, where
+git reads a pathspec's `*` otherwise. Only manifests and the files their resources name are
 read: a repository holding a manifest marked `export-ignore`, the audio
 file its resource names and an unrelated text file materialises exactly
 the manifest and the audio file on both sides, and the changed audio is
@@ -4051,15 +4078,21 @@ is refused as removing `base.tts.yaml` (`removed_manifest` with
 `added_manifest`). A staged table that a manifest names is compared:
 beside `claims.tts.yaml`, whose MatchClaim resource names
 `match_claims.parquet` (the table fixture's rows), staging the table
-without the row `claim_18` refuses `docs: x` as removing that row.
+without the row `claim_18` refuses `docs: x` as removing that row, and
+so it does beside `claims.yaml`, the naming before `.tts.<ext>`, which
+is not staged. In the repository with the failing filter, a committed
+`bach/bwv1007/manifest.yaml` (the base manifest) staged with a comment
+line added, renamed `bach/bwv1007/suite.yaml` or renamed
+`bach/bwv1007/notes.txt` reaches the comparison: exit 1 and that
+message.
 **A manifest named as before `.tts.<ext>`**: in a repository whose commit
 holds `bach/bwv1007/manifest.yaml`, whose MatchClaim resource names the
 table fixture's `match_claims.parquet` beside it, `git rm` of both makes
-`prepare-commit-msg` turn `-m "drop the suite"` into `remove(manifest)!:
+`prepare-commit-msg` turn `-m "drop the suite"` into `remove(bwv1007)!:
 drop the suite`, a blank line and `BREAKING CHANGE: removes
 bach/bwv1007/manifest.yaml` (the removal of a manifest file is one finding
 naming the file, which covers its IDs and the tables only it names), and
-`commit-msg` refuses `feat(manifest): drop the suite` as removing that
+`commit-msg` refuses `feat(bwv1007): drop the suite` as removing that
 file and accepts the written removal silently (without the content
 test, the hook wrote no type and warned that `remove` removes nothing).
 Amends are judged by the paths staged against the amended commit's

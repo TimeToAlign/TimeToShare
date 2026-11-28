@@ -918,6 +918,25 @@ def test_a_change_of_data_is_compared(
     assert (status, err.startswith(UNREAD)) == (1, True)
 
 
+@pytest.mark.parametrize("change", ["modified", "suite.yaml", "notes.txt"])
+def test_a_staged_manifest_named_as_before_is_compared(
+    broken: Path, capsys: pytest.CaptureFixture, change: str
+) -> None:
+    folder = broken / "bach" / "bwv1007"
+    folder.mkdir(parents=True)
+    shutil.copy(broken / "base.tts.yaml", folder / "manifest.yaml")
+    git(broken, "add", "bach")
+    git(broken, "commit", "--quiet", "-m", "feat(bwv1007): add the suite")
+    if change == "modified":
+        with (folder / "manifest.yaml").open("a", encoding="utf-8") as file:
+            file.write("# checked by hand\n")
+        git(broken, "add", "bach")
+    else:
+        git(broken, "mv", "bach/bwv1007/manifest.yaml", f"bach/bwv1007/{change}")
+    status, err = checked(broken, "docs: x\n", capsys)
+    assert (status, err.startswith(UNREAD)) == (1, True)
+
+
 def test_a_renamed_manifest_is_compared(
     repo: Path, capsys: pytest.CaptureFixture
 ) -> None:
@@ -929,14 +948,15 @@ def test_a_renamed_manifest_is_compared(
     )
 
 
+@pytest.mark.parametrize("name", ["claims.tts.yaml", "claims.yaml"])
 def test_a_staged_table_a_manifest_names_is_compared(
-    repo: Path, capsys: pytest.CaptureFixture
+    repo: Path, capsys: pytest.CaptureFixture, name: str
 ) -> None:
     pq = pytest.importorskip("pyarrow.parquet")
     from timetoshare.tables import fixture_path
 
     table = pq.read_table(fixture_path("match_claims.parquet"))
-    (repo / "claims.tts.yaml").write_text(
+    (repo / name).write_text(
         dumps(
             {
                 "timetoshare": "0.2.0",
@@ -1002,12 +1022,12 @@ def test_a_manifest_named_as_before_is_compared(
     git(repo, "commit", "--quiet", "-m", "feat(bwv1007): add the suite")
     git(repo, "rm", "--quiet", "-r", "bach")
     removal = (
-        "remove(manifest)!: drop the suite\n\n"
+        "remove(bwv1007)!: drop the suite\n\n"
         "BREAKING CHANGE: removes bach/bwv1007/manifest.yaml\n"
     )
     assert prepared(repo, "drop the suite\n", "message") == (0, removal)
     assert capsys.readouterr().err == ""
-    assert checked(repo, "feat(manifest): drop the suite\n", capsys) == (
+    assert checked(repo, "feat(bwv1007): drop the suite\n", capsys) == (
         1,
         "timetoshare: error: this commit removes bach/bwv1007/manifest.yaml; "
         "write remove(...)!: and a BREAKING CHANGE footer\n",

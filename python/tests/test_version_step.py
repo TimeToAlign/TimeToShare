@@ -24,6 +24,7 @@ from timetoshare import (
 )
 from timetoshare._urls import package_path
 from timetoshare.validate import data_root, validate
+from timetoshare.version_step import _declares_format
 
 VERSIONS = data_root() / "fixtures" / "versions"
 CASES = sorted(path.name for path in VERSIONS.iterdir() if path.is_dir())
@@ -329,6 +330,9 @@ def renamed_trees(root: Path, *paths: str) -> StepReport:
         (["bpsd/op106.tts.json"], "op106"),
         (["op106.tts.yml"], "op106"),
         (["bpsd/op106.minimal.tts.yaml"], "op106.minimal"),
+        (["bach/bwv1007/manifest.yaml"], "bwv1007"),
+        (["bach/bwv1007/manifest.yml"], "bwv1007"),
+        (["bach/bwv1007/manifest.json"], "bwv1007"),
         (["bpsd/op106.tts.yaml", "bpsd/op110.tts.yaml"], "bpsd"),
         (["bpsd/op106.tts.yaml", "mtd/op1.tts.yaml"], None),
     ],
@@ -372,6 +376,45 @@ def test_which_files_are_manifests(tmp_path: Path) -> None:
     assert found(tree_step(old, new)) == [("removed_manifest", "major", OLD_NAME)]
 
 
+def test_a_fault_before_the_key_leaves_a_manifest(tmp_path: Path) -> None:
+    old, new = tmp_path / "old", tmp_path / "new"
+    write(old / OLD_NAME, base())
+    text = (old / OLD_NAME).read_text(encoding="utf-8")
+    # The canonical text writes @context and the timelines before the key.
+    assert text.index("\ntimelines:") < text.index("\ntimetoshare:")
+    stray = text.replace("\ntimelines:", "\ntimelines: [", 1)
+    markers = f"<<<<<<< HEAD\n{text}=======\n{text}>>>>>>> other\n"
+    for broken in (stray, markers):
+        (new / OLD_NAME).parent.mkdir(parents=True, exist_ok=True)
+        (new / OLD_NAME).write_text(broken, encoding="utf-8")
+        assert found(tree_step(old, new)) == [
+            ("unreadable_manifest", "undetermined", OLD_NAME)
+        ]
+
+
+@pytest.mark.parametrize(
+    ("text", "declares"),
+    [
+        ('{"timelines": [], "timetoshare": "0.2.0"}\n', True),
+        ('\ufefftimetoshare: "0.2.0"\ntimelines: []\n', True),
+        ('# a timetoshare manifest\n# by hand\ntimetoshare: "0.2.0"\n', True),
+        ('{timelines: [], timetoshare: "0.2.0"}\n', True),
+        ('"timetoshare": "0.2.0"\n', True),
+        ('{"timetoshare": "0.2.0", "timelines": [}\n', True),
+        ('meta:\n  timetoshare: "0.2.0"\n', False),
+        ("meta:\n  timetoshare: [\n", False),
+        ('- timetoshare: "0.2.0"\n', False),
+        ("timetoshare\n", False),
+        ("name: timetoshare\n", False),
+        ("# timetoshare\nname: x\n", False),
+        ('{"timelines": [, "timetoshare": "0.2.0"}\n', False),
+        ("name: x\n", False),
+    ],
+)
+def test_the_content_test(text: str, declares: bool) -> None:
+    assert _declares_format(text.encode("utf-8")) is declares
+
+
 def test_a_manifest_named_as_before_is_matched_without_its_extension(
     tmp_path: Path,
 ) -> None:
@@ -383,6 +426,9 @@ def test_a_manifest_named_as_before_is_matched_without_its_extension(
     )
     assert tree_step(old, new).findings == ()
     shutil.rmtree(new)
+    write(new / "bach" / "bwv1007" / "manifest.tts.yaml", base())
+    assert tree_step(old, new).findings == ()
+    shutil.rmtree(new)
     write(new / "bach" / "bwv1007.tts.yaml", base())
     report = tree_step(old, new)
     assert found(report) == [
@@ -390,6 +436,31 @@ def test_a_manifest_named_as_before_is_matched_without_its_extension(
         ("removed_manifest", "major", OLD_NAME),
     ]
     assert report.step == "major"
+
+
+def test_the_first_file_of_a_key_that_reads_is_compared(tmp_path: Path) -> None:
+    old, new = tmp_path / "old", tmp_path / "new"
+    write(old / "x.tts.yaml", base())
+    write(new / "x.tts.yaml", base())
+    (new / "x.tts.json").write_text("{\n", encoding="utf-8")
+    assert tree_step(old, new).findings == ()
+    shutil.rmtree(old)
+    shutil.rmtree(new)
+    case = VERSIONS / "region_added"
+    folder = "bach/bwv1007"
+    held = {
+        old: [("new", "manifest.tts.yaml")],
+        new: [("new", "manifest.tts.yaml"), ("old", "manifest.yaml")],
+    }
+    for side, files in held.items():
+        (side / folder).mkdir(parents=True)
+        for state, name in files:
+            shutil.copy(case / state / "base.tts.yaml", side / folder / name)
+    assert tree_step(old, new).findings == ()
+    (new / folder / "manifest.tts.yaml").write_text("timelines: [\n", "utf-8")
+    assert [(f.kind, f.step, f.path, f.id) for f in tree_step(old, new).findings] == [
+        ("removed", "major", OLD_NAME, "region_2")
+    ]
 
 
 def test_no_scope_over_two_top_level_manifests(tmp_path: Path) -> None:
@@ -699,6 +770,25 @@ def test_a_repository_without_commits_is_empty(
         "undetermined": False,
         "findings": [{"kind": "added_manifest", "step": "minor", "id": None}],
     }
+    git(repo, "add", ".")
+    assert found(git_step("HEAD", None, repo)) == [
+        ("added_manifest", "minor", OLD_NAME),
+        ("added_manifest", "minor", "base.tts.yaml"),
+    ]
+
+
+@pytest.mark.parametrize("variable", ["GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS"])
+def test_manifests_named_as_before_are_found_whatever_pathspecs_mean(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str
+) -> None:
+    repo = repository(tmp_path)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv(variable, "1")
+    write(repo / "base.tts.yaml", base())
+    write(repo / OLD_NAME, base())
+    (repo / ".github" / "workflows").mkdir(parents=True)
+    (repo / ".github" / "workflows" / "check.yml").write_text(WORKFLOW, "utf-8")
+    (repo / "release-please-config.json").write_text(CONFIG, encoding="utf-8")
     git(repo, "add", ".")
     assert found(git_step("HEAD", None, repo)) == [
         ("added_manifest", "minor", OLD_NAME),

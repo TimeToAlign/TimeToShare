@@ -32,9 +32,10 @@ other than ``package.yaml`` whose top-level mapping holds ``timetoshare``,
 as manifests were named before ``.tts.<ext>``, so that a state holding
 manifests of either naming is compared whole. Manifests are matched by their
 path without ``.tts.<ext>``, or without ``.yaml``, ``.yml`` or ``.json``
-(``bach/bwv1007/manifest.yaml`` is ``bach/bwv1007/manifest``), so renaming
-``manifest.yaml`` to ``<name>.tts.yaml`` is a removal and an addition, as
-any rename of a manifest file is.
+(``bach/bwv1007/manifest.yaml`` is ``bach/bwv1007/manifest``). Renaming
+a manifest file is a removal and an addition where that path changes:
+``bach/bwv1007/manifest.yaml`` renamed ``bach/bwv1007.tts.yaml`` is both,
+renamed ``bach/bwv1007/manifest.tts.yaml`` it is one manifest compared.
 
 ``manifest_step`` compares two manifests, ``tree_step`` two directories and
 ``git_step`` two git references (or a reference and the staged changes). Each
@@ -49,6 +50,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import subprocess
 import tempfile
 from collections import Counter
@@ -146,7 +148,10 @@ class StepReport:
         undetermined: Whether a finding could not be judged.
         scope: Where every finding lies: the file's name without
             ``.tts.<ext>`` when all lie in one manifest file (``op106`` for
-            ``bpsd/op106.tts.yaml``; the stem of any other file), else the
+            ``bpsd/op106.tts.yaml``; the folder's name for a
+            ``manifest.yaml``, ``.yml`` or ``.json`` in one, as manifests
+            were named before ``.tts.<ext>``: ``bwv1007`` for
+            ``bach/bwv1007/manifest.yaml``; the stem of any other file), else the
             first path component when all lie under one top folder
             (``bpsd``), else ``None``.
     """
@@ -202,6 +207,13 @@ def _scope(findings: tuple[Finding, ...]) -> str | None:
         (path,) = paths
         if is_manifest_name(path.name):
             return manifest_key(path.name) or None
+        if (
+            path.stem == "manifest"
+            and path.suffix in _PLAIN_SUFFIXES
+            and len(path.parts) > 1
+        ):
+            # A folder's manifest.<ext>, the naming before .tts.<ext>.
+            return path.parent.name
         return path.stem or None
     tops = {path.parts[0] for path in paths if len(path.parts) > 1}
     if len(tops) == 1 and all(len(path.parts) > 1 for path in paths):
@@ -774,6 +786,10 @@ manifests had before ``.tts.<ext>``."""
 
 _MARKER = b"timetoshare"
 
+_KEY_LINE = re.compile(r"""^["']?timetoshare["']?[ \t]*:""", re.MULTILINE)
+"""A line starting with the key ``timetoshare``, plain or quoted, as a
+top-level mapping in block style writes it."""
+
 
 def _plainly_named(path: str) -> bool:
     """Whether a file is a manifest only if its content says so: a ``.yaml``,
@@ -792,8 +808,11 @@ def _declares_format(text: bytes) -> bool:
     A text without the word is none, unread. Any other is walked over the
     events of libyaml's parser (a JSON text is YAML to it) and never built;
     the walk ends at the key, so a fault after it leaves the text a
-    manifest (one that cannot be read), a fault before it no manifest. A
-    JSON text the YAML parser refuses is read by :func:`json.loads`.
+    manifest (one that cannot be read). A JSON text the YAML parser refuses
+    is read by :func:`json.loads`. A text that neither reads, with a fault
+    before the key (a canonical manifest writes ``@context`` and the
+    timelines first) or conflict markers, is a manifest that cannot be read
+    where a line starts with the key (:data:`_KEY_LINE`), else none.
     """
     if _MARKER not in text:
         return False
@@ -803,8 +822,13 @@ def _declares_format(text: bytes) -> bool:
         return False
     # The open collections, the outermost first: [is a mapping, a key is awaited].
     frames: list[list[bool]] = []
+    # Whether the top-level node is no mapping: the walk then reads on only
+    # for a fault (conflict markers above a manifest read as a scalar).
+    other = False
     try:
         for event in yaml.parse(decoded, Loader=_YAML_PARSER):
+            if other:
+                continue
             if isinstance(event, yaml.MappingEndEvent | yaml.SequenceEndEvent):
                 frames.pop()
                 if not frames:
@@ -814,7 +838,8 @@ def _declares_format(text: bytes) -> bool:
                 continue
             if not frames:
                 if not isinstance(event, yaml.MappingStartEvent):
-                    return False
+                    other = True
+                    continue
                 frames.append([True, True])
                 continue
             parent = frames[-1]
@@ -830,13 +855,14 @@ def _declares_format(text: bytes) -> bool:
             if isinstance(event, yaml.CollectionStartEvent):
                 frames.append([isinstance(event, yaml.MappingStartEvent), True])
     except (yaml.YAMLError, RecursionError):
-        if decoded.lstrip(" \t\n\r")[:1] != "{":
-            return False
-        try:
-            value = json.loads(decoded)
-        except (ValueError, RecursionError):
-            return False
-        return isinstance(value, dict) and "timetoshare" in value
+        if decoded.lstrip(" \t\n\r")[:1] == "{":
+            try:
+                value = json.loads(decoded)
+            except (ValueError, RecursionError):
+                pass
+            else:
+                return isinstance(value, dict) and "timetoshare" in value
+        return _KEY_LINE.search(decoded) is not None
     return False
 
 
@@ -852,7 +878,9 @@ def _state_key(path: str) -> str:
 def _named_first(path: str) -> tuple[bool, str]:
     """The order in which a state's manifest files claim their keys: those
     named ``.tts.<ext>`` first, so that one beside a file of its key that is
-    a manifest by content alone is the one compared."""
+    a manifest by content alone is the one compared where it can be read;
+    of two files of one key, the first that can be read is compared, and
+    one that cannot is reported only where none can."""
     return (not is_manifest_name(path), path)
 
 
@@ -901,16 +929,16 @@ def _manifests(
         and file.is_file()
     )
     for file, relative in sorted(files, key=lambda item: _named_first(item[1])):
+        key = _state_key(relative)
+        if key in found:
+            continue
         text = file.read_bytes()
         if not is_manifest_name(relative) and not _declares_format(text):
-            continue
-        key = _state_key(relative)
-        if key in found or key in unreadable:
             continue
         try:
             value = _read_once(text, read)
         except ValueError as error:
-            unreadable[key] = (relative, str(error))
+            unreadable.setdefault(key, (relative, str(error)))
             continue
         if value is not None:
             found[key] = (relative, value)
@@ -1642,11 +1670,23 @@ def _manifest_files(
     }
 
 
+_CANDIDATES = (
+    *(f":(glob)**/*{suffix}" for suffix in _PLAIN_SUFFIXES),
+    *(f":(glob,exclude)**/*.tts{suffix}" for suffix in _PLAIN_SUFFIXES),
+)
+"""The pathspecs of the files ``git grep`` searches for the word: every
+``.yaml``, ``.yml`` and ``.json`` file at any depth but those named
+``.tts.<ext>``, as glob pathspecs, so that they match alike whatever
+``GIT_GLOB_PATHSPECS`` or ``GIT_NOGLOB_PATHSPECS`` says."""
+
+
 def _marked(repo: Path, ref: str | None, files: Mapping[str, str]) -> dict[str, str]:
     """The files of a reference's tree, or of the index for ``None``, that
     may be manifests by their content alone (:func:`_plainly_named`) and
     whose bytes hold the word ``timetoshare``, each with its blob; git
-    searches the blobs (``git grep``), so no other file is read here.
+    searches the blobs (``git grep``) of the candidate endings alone, those
+    named ``.tts.<ext>`` excluded (:data:`_CANDIDATES`), so no other file
+    is read here.
 
     Raises:
         ValueError: If git fails.
@@ -1671,7 +1711,7 @@ def _marked(repo: Path, ref: str | None, files: Mapping[str, str]) -> dict[str, 
         _MARKER.decode(),
         *state,
         "--",
-        *(f"*{suffix}" for suffix in _PLAIN_SUFFIXES),
+        *_CANDIDATES,
     )
     if done.returncode not in (0, 1):
         raise _failed(done)
@@ -2023,19 +2063,18 @@ def touches_data(repo: Path, old_ref: str = "HEAD") -> bool:
     -M``, which honours ``GIT_INDEX_FILE``). A path is data where it is, in
     ``old_ref``'s tree or in the index, a file named ``<name>.tts.yaml``,
     ``.tts.yml`` or ``.tts.json``, a ``package.yaml``, a ``.yaml``, ``.yml``
-    or ``.json`` file whose top-level mapping holds ``timetoshare`` (only
-    the staged paths are read for this, on both sides), or a file that a
+    or ``.json`` file whose top-level mapping holds ``timetoshare`` (the
+    staged paths are read for this on both sides), or a file that a
     manifest's resources or a ``package.yaml``'s tables name (a folder's
-    files directly inside it): every file ``git_step`` reads, but for the
-    files that only a manifest of the naming before ``.tts.<ext>`` names
-    while that manifest is not staged, since only staged paths are read for
-    their content. Which files are named is read from the files named
-    ``.tts.<ext>`` and ``package.yaml`` files alone, never from a table; a
-    manifest file or ``package.yaml`` that can
-    be read neither by the scan nor by ``loads``, or names a URL that cannot
-    be parsed, may name any file, so where the index holds one, every staged
-    change is data. Where no staged path is data, both states hold the same
-    files ``git_step`` reads, which then has nothing to compare: the commit
+    files directly inside it): every file ``git_step`` reads. Which files
+    are named is read from the index's manifest files of either naming
+    (those of the earlier naming found by ``git grep`` for the word) and
+    its ``package.yaml`` files alone, never from a table; a manifest file
+    or ``package.yaml`` that can be read neither by the scan nor by
+    ``loads``, or names a URL that cannot be parsed, may name any file, so
+    where the index holds one, every staged change is data. Where no staged
+    path is data, both states hold the same files ``git_step`` reads, which
+    then has nothing to compare: the commit
     hooks check such a commit's message as for a change of no data (its
     header alone: an empty subject is refused, and a warning names a type
     that is no dataset type, a data type or ``!`` declaring a step,
@@ -2068,10 +2107,8 @@ def touches_data(repo: Path, old_ref: str = "HEAD") -> bool:
     # No manifest file and no package.yaml is staged, so both states hold
     # the same ones: the index's name what either state names.
     files = _files(root, None) or {}
-    documents = _manifest_files(files, packages=True)
-    texts = _blobs(root, set(documents.values()))
-    for document, blob in documents.items():
-        named = _named_tables(document, texts[blob])
+    for document, text in _manifest_texts(root, None, files, packages=True).items():
+        named = _named_tables(document, text)
         if named is None or any(_names(n, path) for n in named for path in paths):
             return True
     return False
