@@ -226,10 +226,14 @@ value, then by `id`, compared by code point.
 A named timestamp's **coordinates** in a card are what its cross-section
 lines cross there (section 6.6): a coordinate on every timeline drawn in
 the card whose line, as a root, a child or an ancestor line (section
-8.3), spans the line's `x`, its ends included, and on every map drawn
-there that spans it, a map counted once however many lines draw it, on
-its own timeline's line or inherited (section 6.4, Conversion maps),
-each read on that timeline's or map's own axis; a
+8.3), spans the line's `x`, its ends included, each read on that
+timeline's own axis, and on every map drawn there whose drawing spans
+it, on its own timeline's line or inherited (section 6.4, Conversion
+maps), each read at the coordinate `c` of the line that draws it: on its
+own timeline's line at `c`, inherited at `c + oT`, `oT` that line's
+offset on the map's timeline. A map drawn on several lines of the card
+is read on each line that draws it, at that line's coordinate through
+its offset. A
 segment without a line of its own (section 6.4) is crossed where its
 segment line is crossed within the segment's span. Its **primary
 coordinate** is its `coordinate` on its `timeline`, the one its wedge and
