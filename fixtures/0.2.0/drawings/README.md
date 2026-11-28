@@ -198,10 +198,15 @@ space and the point, 1067 `s`, 1995 `m`, 1300 `p`, 1212 `x`, 465 `′` and
 - The conversion maps bands of the lines of one row, on one side and at one
   level, share one sequence of slots (§6.4, Conversion maps). A map's key
   is its `name` and its `type`, or its `type` alone when it has no name;
-  keys with a name come first, by name, then by type. The maps of one key,
-  taken line by line in traversal order, each line's own in canonical order
-  before those its segments join to it, take that key's sub-slots by first
-  fit over the extents of the timelines they span; the sub-slots of the
+  keys with a name come first, by name, then by type. A line's band also
+  draws its ancestors' maps, inherited, each over its stretch, the part of
+  the ancestor within the line, here always the whole line; a segment
+  without a line inherits nothing. The maps of one key,
+  taken line by line in traversal order, each line's own in canonical order,
+  then those its segments join to it, then its inherited maps from its
+  parent up, take that key's sub-slots by first
+  fit over the extents of the timelines they span, an inherited map's
+  that of its line; the sub-slots of the
   keys, in key order, are the slots 1 to `J`. Every band here lies at
   level 1 or −1, so `c0` = 0, and every line with maps is 3 wide but the
   root of `styled__score` and `styled_score_flow_inner`, 4 wide (its map
@@ -209,10 +214,11 @@ space and the point, 1067 `s`, 1995 `m`, 1300 `p`, 1212 `x`, 465 `′` and
   centred `w / 2 + j × (g + d) − d / 2` = 1.5 + 5`j` − 1 from its
   line: slot 1 at 5.5, its outline from 4.5 to 6.5 from the line, and slot
   2 at 10.5, from 9.5 to 11.5. Each band of the set is `e = w / 2 + J × (g
-  + d)` wide, 6.5 for `J` = 1 and 11.5 for `J` = 2, whichever slots its own
-  maps take, and that is the reach of its line's map stack. Only in
-  `map_row_siblings` does a row hold two lines with maps; in every other
-  drawing a row's slots are those of one line and its segments.
+  + d)` wide, 6.5 for `J` = 1, 11.5 for `J` = 2 and 21.5 for `J` = 4,
+  whichever slots its own maps take, and that is the reach of its line's
+  map stack. Only in `map_row_siblings` and `joint_rows` does a row hold
+  two lines with maps; in every other drawing a row's slots are those of
+  one line and its segments.
 - As the only band above a root's line, the conversion maps band of one key
   holding one map (`J` = 1) puts the line at `y_root` = max(`P` + 6.5, `P`
   + `h(11) / 2`) = `P` + 6.5 = 14.5, since 6.5 exceeds `h(11) / 2` =
@@ -400,16 +406,41 @@ each row shows its ID.
 
 The root `melody` ("Melody", 8 quarters) with the map `tempo` and the child
 `phrase` ("Phrase", 4 at 2) with the map `ticks`, addressed `{"id":
-"tempo"}` and `{"id": "ticks"}`.
+"tempo"}` and `{"id": "ticks"}`. `phrase`'s conversion maps band also
+draws `tempo`, inherited from `melody` (§6.4, Conversion maps), with the
+address `{"id": "tempo"}` and the styling of every map to seconds, not
+faded: `ts` = −2, `te` = −2 + 8 = 6, not less than `phrase`'s `λ` = 4, so
+its stretch is the whole of `phrase`, `x(2)` = 163.53662109375 to `x(6)` =
+363.53662109375.
 
 - `N` = max(w(`Melody`, 11), w(`Phrase`, 11)) = max(39.53662109375,
   37.36669921875) = 39.53662109375.
 - `x0` = 16 + 39.53662109375 + 8 = 63.53662109375 → 63.5366.
 - `R` = the arrowhead tip 463.53662109375 + 9 = 472.53662109375.
-- `Hm` = 32.5 + 26.9765625 + 8 = 67.4765625.
-- `W` = 8 + 482.53662109375 = 490.53662109375; `H` = 8 + 77.4765625 =
-  85.4765625.
-- Page 522.53662109375 × 117.4765625 → **522.5366 × 117.4766**.
+- Above `melody`'s line: its conversion maps band at level 1, `tempo` alone
+  (`J` = 1), centred 5.5 above the line and reaching 6.5; the children band
+  at level 2 from max(6.5 + 4, `p0 / 2` = 7) = 10.5.
+- `phrase`, in that band's row 1, takes `ticks` (its own) and then `tempo`
+  (inherited). The keys are `Tempo` before `Ticks` (`e` before `i`), so
+  `tempo` takes slot 1, centred 5.5 above `phrase`'s line, and `ticks` slot
+  2, centred 10.5, and the band is `e` = 1.5 + 2 × 5 = 11.5 wide. The row's
+  inner half is max(7, 0) = 7 and its outer half max(7, 11.5) = 11.5, so
+  `phrase`'s line lies 10.5 + 7 = 17.5 above `melody`'s, `Ea` = 10.5 + 7 +
+  11.5 = 29 and `y_root` = 8 + 29 = 37.
+- `Hm` = 37 + 26.9765625 + 8 = 71.9765625 → 71.9766.
+- Drawn: `melody`'s line at 45, its arrowhead from 40.5 to 49.5, `tempo`'s
+  outline from 38.5 to 40.5; `phrase`'s line at 27.5, its diamond from 23.9
+  to 31.1, the inherited `tempo`'s outline from 21 to 23 and `ticks`'s from
+  16 to 18, at `P` below the card's top exactly; the wedges from 46.5 to
+  59.5, their labels' baseline at 45 + 16.5 + `a(9)` = 69.85400390625 →
+  69.854; the names' baselines `Phrase` at 27.5 + 3.80810546875 =
+  31.30810546875 → 31.3081 and `Melody` at 48.80810546875 → 48.8081. The
+  maps are written band by band in traversal order, each band's in the
+  order it takes them (§7.2): `tempo` on `melody`, then `ticks` and `tempo`
+  on `phrase`.
+- `W` = 8 + 482.53662109375 = 490.53662109375; `H` = 8 + (10 + 71.9765625) =
+  89.9765625.
+- Page 522.53662109375 × 121.9765625 → **522.5366 × 121.9766**.
 
 ## `flow_control`
 
@@ -507,6 +538,19 @@ the manifest selects a symbol), and the jump has neither `name` nor
   the children band from 32.640625, `b`'s row with the halves 7 and 7, `Ea`
   = 46.640625 and `y_root` = 54.640625; the root's line is drawn at
   62.640625 → 62.6406 and `b`'s at 23.
+- `b`, following the root's band order, has its conversion maps band below
+  its line, towards the root's, holding `ticks` inherited from `score`
+  (§6.4, Conversion maps): `ts` = −4, `te` = 4, not less than `b`'s `λ` =
+  4, so over the whole of `b`, `x(4)` = 298.080078125 → 298.0801 to `x(8)`
+  = 498.080078125 → 498.0801. `b`'s line is 3 wide (the `accent` rule
+  selects `timeline`, and `b` is a `child`), so the map is centred 1.5 + 5
+  − 1 = 5.5 below it, its outline from 27.5 to 29.5, and the band reaches
+  6.5, within the row's inner half 7: nothing moves. It has `ticks`'s
+  address and the manifest's map rules (`stroke` `#7C3AED`, `stroke-width`
+  1.5, the dash `4 2` of a discrete target), which select the map itself;
+  `opacity` is not inherited, so it carries none of the root's 0.8, and
+  the rule `within` `b` selects `child`, not the map, which belongs to
+  `score` (§2.2). It is written after the root's `ticks` (§7.2).
 - Below: the conversion maps band at level −1 from `c` = 0 reaches `e` =
   2 + 5 = 7 (the map's outline from 67.640625 → 67.6406 to 69.640625 →
   69.6406). The regions band at level −2 starts at 7 + 4 = 11; its one row,
@@ -1472,9 +1516,11 @@ The manifest of `styled__score` with the band order `children`,
 (§6.4). Above the root's line, the markers band lies against the line and
 the children band beyond it, as in `styled__score`. Below, the conversion
 maps band lies against the line, the flow control band next to it, and the
-regions band beyond that. `b` follows the root's band order (§6.4) but
-draws nothing there: it has no maps, no children, no regions and no named
-timestamp, and draws no flow control band (§6.4, Gathering). `a` is
+regions band beyond that. `b` follows the root's band order (§6.4) and
+draws there only `ticks`, inherited from `score`, below its line as in
+`styled__score`, from 27.5 to 29.5 within its row's inner half: it has no
+maps of its own, no children, no regions and no named timestamp, and
+draws no flow control band (§6.4, Gathering). `a` is
 hidden and takes no room. As in `styled__score`, the jump's arc and its
 label are hidden (§4) and the jump draws its symbol 𝄊 alone.
 
@@ -1522,22 +1568,26 @@ its line below it. `melody` has no entry and keeps the default band order
   quantities). The children band lies at level 2 from max(6.5 + 4, `p0 / 2`
   = 7) = 10.5.
 - `phrase` lies in that band's row 1. Its conversion maps band lies at
-  level −1 below its own line from `c` = 0, with `ticks` centred 5.5 below.
-  Its other bands draw nothing, so its below edge is 6.5 and its above edge
-  0. The row's inner half, towards `melody`'s line, is max(7, 6.5) = 7, and
-  its outer half is max(7, 0) = 7. In `map` the two edges are the other way
-  round, and the halves are the same. So `phrase`'s line lies 10.5 + 7 =
-  17.5 above `melody`'s, `Ea` = 10.5 + 14 = 24.5 and `y_root` = 32.5.
+  level −1 below its own line from `c` = 0 and holds `ticks` and then
+  `tempo`, inherited from `melody` over the whole of `phrase` (as in
+  `map`): `tempo` in slot 1, centred 5.5 below, `ticks` in slot 2, centred
+  10.5 below, the band `e` = 11.5 wide. Its other bands draw nothing, so its
+  below edge is 11.5 and its above edge 0. The row's inner half, towards
+  `melody`'s line, is max(7, 11.5) = 11.5, and its outer half max(7, 0) =
+  7. So `phrase`'s line lies 10.5 + 11.5 = 22 above `melody`'s, `Ea` = 10.5
+  + 11.5 + 7 = 29 and `y_root` = 37, as in `map`.
 - Below `melody`'s line: the markers band lies at level −1 and is 26.9765625
-  wide (Shared quantities), so `Hm` = 32.5 + 26.9765625 + 8 = 67.4765625.
-- Drawn: `melody`'s line at 40.5, with `tempo`'s outline from 34 to 36.
-  `phrase`'s line at 23, with the outline of `ticks` from 27.5 to 29.5 and
-  from `x(2)` = 163.53662109375 → 163.5366 to `x(6)` = 363.53662109375 →
-  363.5366, between `phrase`'s line and `melody`'s map.
-- As in `map`: `x0` = 63.53662109375 → 63.5366, `R` = 472.53662109375, `W`
-  = 490.53662109375 and `H` = 85.4765625. The figure differs from `map`'s
-  only in the outline of `ticks`.
-- Page 522.53662109375 × 117.4765625 → **522.5366 × 117.4766**.
+  wide (Shared quantities), so `Hm` = 37 + 26.9765625 + 8 = 71.9765625.
+- Drawn: `melody`'s line at 45, with `tempo`'s outline from 38.5 to 40.5.
+  `phrase`'s line at 45 − 22 = 23, with the outline of the inherited
+  `tempo` from 27.5 to 29.5 and that of `ticks` from 32.5 to 34.5, both from
+  `x(2)` = 163.53662109375 → 163.5366 to `x(6)` = 363.53662109375 →
+  363.5366, between `phrase`'s line and `melody`'s map; `phrase`'s diamond
+  from 19.4 to 26.6 and its name's baseline at 26.80810546875 → 26.8081.
+- As in `map`: `x0` = 63.53662109375 → 63.5366, `R` = 472.53662109375, the
+  line of `melody` and everything below it, `W` = 490.53662109375 and `H` =
+  89.9765625.
+- Page 522.53662109375 × 121.9765625 → **522.5366 × 121.9766**.
 
 ## `map_root_band_order`
 
@@ -1550,29 +1600,32 @@ lies beyond the maps.
 
 - Above: the line reaches 0 there, since its map stack lies below. So the
   children band at level 1 starts at the larger of 1.5 + 4 = 5.5 and `p0 /
-  2` = 7: 7. Its row 1 holds `phrase`, whose edges are 6.5 below (its map)
-  and 0 above, so the halves are 7 and 7. `phrase`'s line lies 14 above
-  `melody`'s, and `Ea` = 21.
-- `y_root` = max(8 + 21, 8 + 6.40234375) = 29.
+  2` = 7: 7. Its row 1 holds `phrase`, whose conversion maps band below its
+  line holds `ticks` and the inherited `tempo`, as in
+  `map_child_band_order`, so its edges are 11.5 below and 0 above and the
+  halves 11.5 (inner) and 7 (outer). `phrase`'s line lies 7 + 11.5 = 18.5
+  above `melody`'s, and `Ea` = 7 + 11.5 + 7 = 25.5.
+- `y_root` = max(8 + 25.5, 8 + 6.40234375) = 33.5.
 - Below: the conversion maps band lies at level −1 from `c` = 0, with
   `tempo` centred 5.5 below the line, so its outer edge is 6.5. The markers
   band lies at level −2 from 6.5 + 4 = 10.5 and is 26.9765625 wide, so `Eb`
   = 37.4765625. The wedges' tips lie 10.5 + 1.5 = 12 below the line and
   their bases 12 + 13 = 25 below it. The labels' tier starts 25 + 2 = 27
   below it.
-- `Hm` = 29 + 37.4765625 + 8 = 74.4765625 → 74.4766.
+- `Hm` = 33.5 + 37.4765625 + 8 = 78.9765625 → 78.9766.
 - Drawn, `melody`:
-  - its line at 37, with its arrowhead from 32.5 to 41.5;
-  - `tempo`'s outline from 41.5 to 43.5;
-  - the wedges from 49 to 62;
-  - their labels' baseline at 37 + 27 + `a(9)` = 72.35400390625 → 72.354;
-  - the name `Melody`'s baseline at 40.80810546875 → 40.8081.
-- Drawn, `phrase`, as in `map_child_band_order`: its line at 23, the
-  outline of `ticks` from 27.5 to 29.5, and the name `Phrase`'s baseline at
+  - its line at 41.5, with its arrowhead from 37 to 46;
+  - `tempo`'s outline from 46 to 48;
+  - the wedges from 53.5 to 66.5;
+  - their labels' baseline at 41.5 + 27 + `a(9)` = 76.85400390625 → 76.854;
+  - the name `Melody`'s baseline at 45.30810546875 → 45.3081.
+- Drawn, `phrase`, as in `map_child_band_order`: its line at 41.5 − 18.5 =
+  23, the outline of the inherited `tempo` from 27.5 to 29.5 and that of
+  `ticks` from 32.5 to 34.5, and the name `Phrase`'s baseline at
   26.80810546875 → 26.8081.
 - As in `map`: `x0` = 63.53662109375 → 63.5366 and `R` = 472.53662109375.
-  `W` = 490.53662109375 and `H` = 8 + (10 + 74.4765625) = 92.4765625.
-- Page 522.53662109375 × 124.4765625 → **522.5366 × 124.4766**.
+  `W` = 490.53662109375 and `H` = 8 + (10 + 78.9765625) = 96.9765625.
+- Page 522.53662109375 × 128.9765625 → **522.5366 × 128.9766**.
 
 ## `joint_rows`
 
@@ -1586,10 +1639,14 @@ which holds `d11` ("D11", 2 at 1) with the maps `tempo_d11` and
 conflict, and take the key's two sub-slots in canonical order, by ID: each
 `tempo_*` (to seconds, solid blue) in slot 1, nearest its line, and each
 `ticks_*` (to ticks, green dashed `1 1`) in slot 2, beyond it (§2.1, §4).
-Every row holds one line with maps at most. Every children band lies above
-its line, beyond the line's conversion maps band where it has one, and the
-children bands of the lines of one row are laid out together (§6.4,
-Children).
+Every line also draws, after its own, the maps of its ancestors (§6.4,
+Conversion maps), each child here lying wholly within each ancestor, so
+over the whole of the line: `b1` and `b11` inherit `ticks_b`, `d11`
+inherits `tempo_d1` and then `ticks_d1`; `d` and `piece` have no map to
+pass on. Every children band lies above its line, beyond the line's
+conversion maps band where it has one, and the children bands and the
+conversion maps bands of the lines of one row are laid out together
+(§6.4, Children, Conversion maps).
 
 - The rows, by first fit (§6.3, extents `L × u` with `u` = t / 16): `b`
   (0 to 150) and `d` (200 to 400) share row 1 of the children band of
@@ -1598,41 +1655,58 @@ Children).
   `b11` (50 to 100) and `d11` (275 to 325). The rows are `{piece}`,
   `{b, d}`, `{b1, d1}` and `{b11, d11}`, every name of size 11, so every
   pitch is `p` = `p0` = max(10 + 4, `h(11)`) = 14 (§6.2).
-- One map reaches `e` = 6.5 from its line (Shared quantities); two maps
-  reach `e` = 1.5 + 2 × 5 = 11.5, centred 5.5 and 10.5 from the line.
+- The slots (§6.4, Conversion maps), row by row, the maps taken line by
+  line in traversal order, each line's own before its inherited, all of
+  the one key, by first fit over their extents:
+  - row `{b, d}`: `ticks_b` (0 to 150) in sub-slot 1; `d` draws no map;
+    `J` = 1;
+  - row `{b1, d1}`: the inherited `ticks_b` on `b1` (25 to 125) in
+    sub-slot 1, `tempo_d1` (250 to 350) in sub-slot 1, `ticks_d1` (250 to
+    350) in sub-slot 2; `J` = 2;
+  - row `{b11, d11}`: the inherited `ticks_b` on `b11` (50 to 100) in
+    sub-slot 1, `tempo_d11` (275 to 325) in sub-slot 1, `ticks_d11` in 2,
+    the inherited `tempo_d1` on `d11` (275 to 325) in 3 and `ticks_d1` in
+    4; `J` = 4.
+  The band of each line of a row is as wide as `J` makes it, whichever
+  slots its own maps take: `e` = 1.5 + `J` × 5, 6.5, 11.5 and 21.5, the map
+  in slot `j` centred 1.5 + 5`j` − 1 from its line.
 - Distances, from the deepest row up (§6.4):
-  - row `{b11, d11}`: inner half 7, outer half max(7, 11.5) = 11.5, the
-    conversion maps band of `d11`;
-  - the children bands of `b1` and `d1`: own starts max(1.5 + 4, 7) = 7
-    (`b1`, no map) and max(11.5 + 4, 7) = 15.5 (`d1`, beyond its conversion
-    maps band), so both start at `c0` = 15.5, row 1 lies 15.5 + 7 = 22.5
-    out, each band is 7 + 11.5 = 18.5 wide, and the above edges of `b1` and
-    `d1` are both 15.5 + 18.5 = 34;
-  - row `{b1, d1}`: inner 7, outer 34;
-  - the children bands of `b` and `d`: own starts max(6.5 + 4, 7) = 10.5
-    (`b`) and 7 (`d`), so `c0` = 10.5, row 1 at 10.5 + 7 = 17.5, each band
-    7 + 34 = 41 wide, both above edges 51.5;
-  - row `{b, d}`: inner 7, outer 51.5;
+  - row `{b11, d11}`: inner half 7, outer half max(7, 21.5) = 21.5, the
+    conversion maps bands of `b11` and `d11`;
+  - the children bands of `b1` and `d1`: own starts max(11.5 + 4, 7) =
+    15.5, each beyond its line's conversion maps band, so both start at `c0`
+    = 15.5, row 1 lies 15.5 + 7 = 22.5 out, each band is 7 + 21.5 = 28.5
+    wide, and the above edges of `b1` and `d1` are both 15.5 + 28.5 = 44;
+  - row `{b1, d1}`: inner 7, outer 44;
+  - the children bands of `b` and `d`: `b`'s own start max(6.5 + 4, 7) =
+    10.5, so `c0` = 10.5, row 1 at 10.5 + 7 = 17.5, each band 7 + 44 = 51
+    wide, both above edges 61.5;
+  - row `{b, d}`: inner 7, outer 61.5;
   - `piece` has no map: its children band starts at `p0 / 2` = 7, row 1
-    at 14, 7 + 51.5 = 58.5 wide, so `Ea` = 65.5; below, its markers band
+    at 14, 7 + 61.5 = 68.5 wide, so `Ea` = 75.5; below, its markers band
     reaches `Eb` = 26.9765625 (Shared quantities).
-- Laid out alone, the children bands of `d` and of `b1` would start at 7,
-  `d1` lying 14 above `d` and `b11` 14 above `b1`; laid out together they
-  lie 17.5 and 22.5 above, in the rows of `b1` and of `d11`.
-- `y_root` = max(8 + 65.5, 8 + 6.40234375) = 73.5 and `Hm` = 73.5 +
-  26.9765625 + 8 = 108.4765625 → 108.4766 (§6.5).
-- Drawn, each line at the card's top 8 plus its ordinate: `piece` at 81.5,
-  `b` and `d` at 81.5 − 14 = 67.5, `b1` and `d1` at 67.5 − 17.5 = 50,
-  `b11` and `d11` at 50 − 22.5 = 27.5. The maps' outlines: `ticks_b` from
-  61 to 63; `tempo_d1` from 43.5 to 45.5 and `ticks_d1` from 38.5 to 40.5;
-  `tempo_d11` from 21 to 23 and `ticks_d11` from 16 to 18, at `P` below
-  the card's top exactly. The wedges' tips at 83, their bases at 96.
+- Laid out alone, the children band of `d` would start at 7, `d1` lying
+  14 above `d`; laid out together with `b`'s it lies 17.5 above, in the row
+  of `b1`.
+- `y_root` = max(8 + 75.5, 8 + 6.40234375) = 83.5 and `Hm` = 83.5 +
+  26.9765625 + 8 = 118.4765625 → 118.4766 (§6.5).
+- Drawn, each line at the card's top 8 plus its ordinate: `piece` at 91.5,
+  `b` and `d` at 91.5 − 14 = 77.5, `b1` and `d1` at 77.5 − 17.5 = 60,
+  `b11` and `d11` at 60 − 22.5 = 37.5. The maps' outlines, written band by
+  band in traversal order, each band's in the order it takes them (§7.2):
+  `ticks_b` on `b` from 71 to 73; `ticks_b` on `b1` from 53.5 to 55.5;
+  `ticks_b` on `b11` from 31 to 33; `tempo_d1` on `d1` from 53.5 to 55.5
+  and `ticks_d1` from 48.5 to 50.5; on `d11` `tempo_d11` from 31 to 33,
+  `ticks_d11` from 26 to 28, `tempo_d1` from 21 to 23 and `ticks_d1` from
+  16 to 18, at `P` below the card's top exactly. The wedges' tips at 93,
+  their bases at 106, their labels' baseline at 91.5 + 16.5 + `a(9)` =
+  116.35400390625 → 116.354.
 - Names (§6.6), one text per row, the row's names joined in traversal
   order and addressed by its first name, each baseline the row's ordinate
   plus (`a(11)` − `d(11)`) / 2 = 3.80810546875: `B11, D11` (`{"id": "b11", "part": ["name"]}`) at
-  31.30810546875 → 31.3081, `B1, D1` (`{"id": "b1", "part": ["name"]}`) at 53.80810546875 →
-  53.8081, `B, D` (`{"id": "b", "part": ["name"]}`) at 71.30810546875 → 71.3081, `Piece` at
-  85.30810546875 → 85.3081.
+  41.30810546875 → 41.3081, `B1, D1` (`{"id": "b1", "part": ["name"]}`) at 63.80810546875 →
+  63.8081, `B, D` (`{"id": "b", "part": ["name"]}`) at 81.30810546875 → 81.3081, `Piece` at
+  95.30810546875 → 95.3081.
 - `N` = w(`B11, D11`, 11) = 51.00390625, of `Piece` (29.2724609375),
   `B, D` (23.009765625), `B1, D1` (37.0068359375) and `B11, D11`.
 - `x0` = 16 + 51.00390625 + 8 = 75.00390625 → 75.0039; the label
@@ -1640,13 +1714,13 @@ Children).
   `x0`: `b` from 75.0039 to 225.0039, `b1` from 100.0039 to 200.0039,
   `b11` from 125.0039 to 175.0039, `d` from 275.0039 to 475.0039, `d1`
   from 325.0039 to 425.0039, `d11` from 350.0039 to 400.0039; each map
-  spans its timeline.
+  spans its timeline, and each inherited map the line it is drawn on.
 - `R` = the label `16 ♩` of `length` at 475.00390625 + 9.279052734375 =
   484.282958984375, beyond the arrowhead tip 484.00390625 and the diamond
   corner of `d` at 479.50390625.
 - `W` = 8 + (10 + 484.282958984375) = 502.282958984375; `H` = 8 + (10 +
-  108.4765625) = 126.4765625.
-- Page 534.282958984375 × 158.4765625 → **534.283 × 158.4766**.
+  118.4765625) = 136.4765625.
+- Page 534.282958984375 × 168.4765625 → **534.283 × 168.4766**.
 
 ## `map_row_siblings`
 
@@ -2064,34 +2138,38 @@ The markers band of `melody` so lies against its line above it, the map
   level 3 from max(37.4765625 + 4, `p0 / 2` = 7) = 41.4765625.
 - `phrase` lies in that band's row 1. Its own order puts its conversion
   maps band above its line; its markers band, holding no named timestamp,
-  is absent, so the map band lies at level 1 from `c` = 0, `ticks`
-  centred 5.5 above its line and reaching 6.5. Below its line nothing is
+  is absent, so the map band lies at level 1 from `c` = 0 and holds `ticks`
+  and then `tempo`, inherited from `melody` over the whole of `phrase` (as
+  in `map`): `tempo` in slot 1, centred 5.5 above its line, `ticks` in slot
+  2, centred 10.5, the band reaching 11.5. Below its line nothing is
   present. The row's inner half, towards `melody`'s line, is max(7, 0) = 7
-  and its outer half max(7, 6.5) = 7, so `phrase`'s line lies 41.4765625 +
-  7 = 48.4765625 above `melody`'s, and `Ea` = 41.4765625 + 14 =
-  55.4765625.
+  and its outer half max(7, 11.5) = 11.5, so `phrase`'s line lies
+  41.4765625 + 7 = 48.4765625 above `melody`'s, and `Ea` = 41.4765625 + 7 +
+  11.5 = 59.9765625.
 - Below `melody`'s line nothing is present: its map stack lies above, so
   `Eb` = 0 and the name's half slot `h(11) / 2` = 6.40234375 sets the
   content below the line (§6.5).
-- `y_root` = max(8 + 55.4765625, 8 + 6.40234375) = 63.4765625 and `Hm` =
-  63.4765625 + max(0, 6.40234375) + 8 = 77.87890625 → 77.8789.
+- `y_root` = max(8 + 59.9765625, 8 + 6.40234375) = 67.9765625 and `Hm` =
+  67.9765625 + max(0, 6.40234375) + 8 = 82.37890625 → 82.3789.
 - Drawn, from the card's top at 8:
-  - `melody`'s line at 71.4765625 → 71.4766, its arrowhead from 66.9765625
-    to 75.9765625;
-  - the wedges of `origin` and `length` from their tips at 69.9765625 →
-    69.9766 to their bases at 56.9765625 → 56.9766;
+  - `melody`'s line at 75.9765625 → 75.9766, its arrowhead from 71.4765625
+    → 71.4766 to 80.4765625 → 80.4766;
+  - the wedges of `origin` and `length` from their tips at 74.4765625 →
+    74.4766 to their bases at 61.4765625 → 61.4766;
   - their labels' line starts 1.5 + 13 + 2 = 16.5 above the line, and the
-    baseline lies `d(9)` beyond that start: at 71.4765625 − 16.5 −
-    2.12255859375 = 52.85400390625 → 52.854;
-  - `tempo`'s outline from 34 to 36;
-  - `phrase`'s line at 23, the outline of `ticks` from 16.5 to 18.5, as in
-    `map`;
+    baseline lies `d(9)` beyond that start: at 75.9765625 − 16.5 −
+    2.12255859375 = 57.35400390625 → 57.354;
+  - `tempo`'s outline on `melody` from 75.9765625 − 37.4765625 = 38.5 to
+    40.5;
+  - `phrase`'s line at 75.9765625 − 48.4765625 = 27.5, its diamond from
+    23.9 to 31.1, the inherited `tempo`'s outline from 21 to 23 and that of
+    `ticks` from 16 to 18, as in `map`;
   - the names' baselines, centred on their lines with `(a(11) − d(11)) /
-    2` = 3.80810546875: `Melody` at 75.28466796875 → 75.2847, `Phrase` at
-    26.80810546875 → 26.8081.
-- `W` = 8 + 482.53662109375 = 490.53662109375; `H` = 8 + (8 + 77.87890625
-  + 2) = 95.87890625, the card's shadow included.
-- Page 522.53662109375 × 127.87890625 → **522.5366 × 127.8789**.
+    2` = 3.80810546875: `Melody` at 79.78466796875 → 79.7847, `Phrase` at
+    31.30810546875 → 31.3081.
+- `W` = 8 + 482.53662109375 = 490.53662109375; `H` = 8 + (8 + 82.37890625
+  + 2) = 100.37890625, the card's shadow included.
+- Page 522.53662109375 × 132.37890625 → **522.5366 × 132.3789**.
 
 ## `group__group_child_member_stamps`
 

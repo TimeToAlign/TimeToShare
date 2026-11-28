@@ -1,28 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2299.7556" height="612.9805" viewBox="0 0 2299.7556 612.9805" font-family="DejaVu Sans, Noto Music" text-rendering="geometricPrecision" style="font-kerning:none;font-variant-ligatures:none">
+<svg xmlns="http://www.w3.org/2000/svg" width="2299.7556" height="617.9805" viewBox="0 0 2299.7556 617.9805" font-family="DejaVu Sans, Noto Music" text-rendering="geometricPrecision" style="font-kerning:none;font-variant-ligatures:none">
 <g transform="translate(16 16)">
-<rect x="0" y="0" width="2267.7556" height="580.9805" rx="10" fill="#F3F4F6"/>
+<rect x="0" y="0" width="2267.7556" height="585.9805" rx="10" fill="#F3F4F6"/>
 <text data-part="name" x="8" y="18.2104" text-anchor="start" font-size="11" fill="#000000">Mixed</text>
-<rect data-id="recording" data-part="card" x="10" y="113.0859" width="2249.7556" height="66.8789" rx="5" fill="#B8BEC8"/>
-<rect data-id="recording" data-part="card" x="8" y="111.0859" width="2249.7556" height="66.8789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<polygon data-id="cmap_5" points="79.7036,157.0625 2240.7556,157.0625 2240.7556,159.0625 79.7036,159.0625" fill="none" stroke="#0050EF" stroke-width="1"/>
-<polygon data-id="cmap_6" points="397.9951,119.5859 797.9951,119.5859 797.9951,121.5859 397.9951,121.5859" fill="none" stroke="#0050EF" stroke-width="1"/>
-<line data-id="recording" x1="79.7036" y1="163.5625" x2="2240.7556" y2="163.5625" stroke="#0050EF" stroke-width="3" stroke-dasharray="3 3"/>
-<circle data-id="recording" cx="79.7036" cy="163.5625" r="3" fill="#0050EF"/>
-<polygon data-id="recording" points="2249.7556,163.5625 2240.7556,159.0625 2240.7556,168.0625" fill="#0050EF"/>
-<line data-id="excerpt" x1="397.9951" y1="126.0859" x2="793.4951" y2="126.0859" stroke="#0050EF" stroke-width="3" stroke-dasharray="3 3"/>
-<circle data-id="excerpt" cx="397.9951" cy="126.0859" r="3" fill="#0050EF"/>
-<polygon data-id="excerpt" points="793.4951,126.0859 797.9951,122.4859 802.4951,126.0859 797.9951,129.6859" fill="none" stroke="#0050EF" stroke-width="1.5"/>
-<polygon data-id="timestamp_3" points="397.9951,127.5859 394.9951,140.5859 400.9951,140.5859" fill="#000000"/>
-<polygon data-id="timestamp_4" points="797.9951,127.5859 794.9951,140.5859 800.9951,140.5859" fill="#000000"/>
-<text data-id="excerpt" data-part="name" x="16" y="129.894" text-anchor="start" font-size="11" fill="#000000">Excerpt</text>
-<text data-id="recording" data-part="name" x="16" y="167.3706" text-anchor="start" font-size="11" fill="#000000">Recording</text>
-<text data-id="timestamp_3" data-part="coordinate" x="397.9951" y="150.9399" text-anchor="middle" font-size="9" fill="#000000">0 smp</text>
-<text data-id="timestamp_4" data-part="coordinate" x="797.9951" y="150.9399" text-anchor="middle" font-size="9" fill="#000000">88 200 smp</text>
-<line data-id="timestamp_3" data-part="line" x1="397.9951" y1="111.0859" x2="397.9951" y2="127.5859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_3" data-part="line" x1="397.9951" y1="153.0625" x2="397.9951" y2="177.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_4" data-part="line" x1="797.9951" y1="111.0859" x2="797.9951" y2="127.5859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_4" data-part="line" x1="797.9951" y1="153.0625" x2="797.9951" y2="177.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<rect data-id="group_2" x="279.7036" y="28.8047" width="561.052" height="157.7578" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
+<rect data-id="recording" data-part="card" x="10" y="113.5859" width="2249.7556" height="71.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="recording" data-part="card" x="8" y="111.5859" width="2249.7556" height="71.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<polygon data-id="cmap_5" points="79.7036,162.0625 2240.7556,162.0625 2240.7556,164.0625 79.7036,164.0625" fill="none" stroke="#0050EF" stroke-width="1"/>
+<polygon data-id="cmap_6" points="397.9951,124.5859 797.9951,124.5859 797.9951,126.5859 397.9951,126.5859" fill="none" stroke="#0050EF" stroke-width="1"/>
+<polygon data-id="cmap_5" points="397.9951,119.5859 797.9951,119.5859 797.9951,121.5859 397.9951,121.5859" fill="none" stroke="#0050EF" stroke-width="1"/>
+<line data-id="recording" x1="79.7036" y1="168.5625" x2="2240.7556" y2="168.5625" stroke="#0050EF" stroke-width="3" stroke-dasharray="3 3"/>
+<circle data-id="recording" cx="79.7036" cy="168.5625" r="3" fill="#0050EF"/>
+<polygon data-id="recording" points="2249.7556,168.5625 2240.7556,164.0625 2240.7556,173.0625" fill="#0050EF"/>
+<line data-id="excerpt" x1="397.9951" y1="131.0859" x2="793.4951" y2="131.0859" stroke="#0050EF" stroke-width="3" stroke-dasharray="3 3"/>
+<circle data-id="excerpt" cx="397.9951" cy="131.0859" r="3" fill="#0050EF"/>
+<polygon data-id="excerpt" points="793.4951,131.0859 797.9951,127.4859 802.4951,131.0859 797.9951,134.6859" fill="none" stroke="#0050EF" stroke-width="1.5"/>
+<polygon data-id="timestamp_3" points="397.9951,132.5859 394.9951,145.5859 400.9951,145.5859" fill="#000000"/>
+<polygon data-id="timestamp_4" points="797.9951,132.5859 794.9951,145.5859 800.9951,145.5859" fill="#000000"/>
+<text data-id="excerpt" data-part="name" x="16" y="134.894" text-anchor="start" font-size="11" fill="#000000">Excerpt</text>
+<text data-id="recording" data-part="name" x="16" y="172.3706" text-anchor="start" font-size="11" fill="#000000">Recording</text>
+<text data-id="timestamp_3" data-part="coordinate" x="397.9951" y="155.9399" text-anchor="middle" font-size="9" fill="#000000">0 smp</text>
+<text data-id="timestamp_4" data-part="coordinate" x="797.9951" y="155.9399" text-anchor="middle" font-size="9" fill="#000000">88 200 smp</text>
+<line data-id="timestamp_3" data-part="line" x1="397.9951" y1="111.5859" x2="397.9951" y2="132.5859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_3" data-part="line" x1="397.9951" y1="158.0625" x2="397.9951" y2="182.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_4" data-part="line" x1="797.9951" y1="111.5859" x2="797.9951" y2="132.5859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_4" data-part="line" x1="797.9951" y1="158.0625" x2="797.9951" y2="182.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<rect data-id="group_2" x="279.7036" y="28.8047" width="561.052" height="162.7578" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
 <text data-id="group_2" data-part="name" x="287.7036" y="47.0151" text-anchor="start" font-size="11" fill="#000000">Facsimile</text>
 <rect data-id="page" data-part="card" x="289.7036" y="55.6094" width="545.052" height="49.4766" rx="5" fill="#B8BEC8"/>
 <rect data-id="page" data-part="card" x="287.7036" y="53.6094" width="545.052" height="49.4766" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
@@ -35,68 +36,68 @@
 <text data-id="page" data-part="name" x="295.7036" y="71.9175" text-anchor="start" font-size="11" fill="#000000">Page</text>
 <text data-id="timestamp_5" data-part="coordinate" x="397.9951" y="92.9634" text-anchor="middle" font-size="9" fill="#000000">0 px</text>
 <text data-id="timestamp_6" data-part="coordinate" x="797.9951" y="92.9634" text-anchor="middle" font-size="9" fill="#000000">1 920 px</text>
-<rect data-id="excerpt" data-part="card" x="289.7036" y="113.0859" width="545.052" height="67.4766" rx="5" fill="#B8BEC8"/>
-<rect data-id="excerpt" data-part="card" x="287.7036" y="111.0859" width="545.052" height="67.4766" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<polygon data-id="cmap_5" points="397.9951,157.0625 797.9951,157.0625 797.9951,159.0625 397.9951,159.0625" fill="none" stroke="#0050EF" stroke-width="1" opacity="0.35"/>
-<polygon data-id="cmap_6" points="397.9951,119.0859 797.9951,119.0859 797.9951,121.0859 397.9951,121.0859" fill="none" stroke="#0050EF" stroke-width="1"/>
-<line data-id="recording" x1="385.9951" y1="163.5625" x2="809.9951" y2="163.5625" stroke="#0050EF" stroke-width="3" stroke-dasharray="3 3" opacity="0.35"/>
-<polyline data-id="recording" points="382.9951,159.0625 378.4951,163.5625 382.9951,168.0625" fill="none" stroke="#0050EF" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="recording" points="378.4951,159.0625 373.9951,163.5625 378.4951,168.0625" fill="none" stroke="#0050EF" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="recording" points="812.9951,159.0625 817.4951,163.5625 812.9951,168.0625" fill="none" stroke="#0050EF" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="recording" points="817.4951,159.0625 821.9951,163.5625 817.4951,168.0625" fill="none" stroke="#0050EF" stroke-width="1.5" opacity="0.35"/>
-<line data-id="excerpt" x1="397.9951" y1="125.5859" x2="793.4951" y2="125.5859" stroke="#0050EF" stroke-width="3" stroke-dasharray="3 3"/>
-<circle data-id="excerpt" cx="397.9951" cy="125.5859" r="3" fill="#0050EF"/>
-<polygon data-id="excerpt" points="793.4951,125.5859 797.9951,121.9859 802.4951,125.5859 797.9951,129.1859" fill="none" stroke="#0050EF" stroke-width="1.5"/>
-<polygon data-id="timestamp_3" points="397.9951,127.0859 394.9951,140.0859 400.9951,140.0859" fill="#000000"/>
-<polygon data-id="timestamp_4" points="797.9951,127.0859 794.9951,140.0859 800.9951,140.0859" fill="#000000"/>
-<text data-id="recording" data-part="name" x="295.7036" y="166.6782" text-anchor="start" font-size="9" fill="#6B7280">Recording</text>
-<text data-id="excerpt" data-part="name" x="295.7036" y="129.394" text-anchor="start" font-size="11" fill="#000000">Excerpt</text>
-<text data-id="timestamp_3" data-part="coordinate" x="397.9951" y="150.4399" text-anchor="middle" font-size="9" fill="#000000">0 smp</text>
-<text data-id="timestamp_4" data-part="coordinate" x="797.9951" y="150.4399" text-anchor="middle" font-size="9" fill="#000000">88 200 smp</text>
-<line data-id="timestamp_3" data-part="line" x1="397.9951" y1="111.0859" x2="397.9951" y2="127.0859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_3" data-part="line" x1="397.9951" y1="152.5625" x2="397.9951" y2="178.5625" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_4" data-part="line" x1="797.9951" y1="111.0859" x2="797.9951" y2="127.0859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_4" data-part="line" x1="797.9951" y1="152.5625" x2="797.9951" y2="178.5625" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<rect data-id="group_1" x="279.7036" y="194.5625" width="832.5" height="296.5625" rx="7.5" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.25"/>
-<text data-id="group_1" data-part="name" x="289.7036" y="217.3256" text-anchor="start" font-size="13.75" fill="#000000">Performance</text>
-<rect data-id="score" data-part="card" x="292.2036" y="228.0684" width="681.315" height="95.5566" rx="6.25" fill="#B8BEC8"/>
-<rect data-id="score" data-part="card" x="289.7036" y="225.5684" width="681.315" height="95.5566" rx="6.25" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.9375"/>
-<polygon data-id="cmap_1" points="427.568,241.8184 927.568,241.8184 927.568,244.3184 427.568,244.3184" fill="none" stroke="#00CC00" stroke-width="1.25" stroke-dasharray="1.25 1.25"/>
-<polygon data-id="cmap_2" points="427.568,235.5684 927.568,235.5684 927.568,238.0684 427.568,238.0684" fill="none" stroke="#0050EF" stroke-width="1.25"/>
-<line data-id="score" x1="427.568" y1="249.9434" x2="927.568" y2="249.9434" stroke="#00CC00" stroke-width="3.75"/>
-<circle data-id="score" cx="427.568" cy="249.9434" r="3.75" fill="#00CC00"/>
-<polygon data-id="score" points="938.818,249.9434 927.568,244.3184 927.568,255.5684" fill="#00CC00"/>
-<polygon data-id="timestamp_9" points="427.568,251.8184 423.818,268.0684 431.318,268.0684" fill="#000000"/>
-<polygon data-id="timestamp_10" points="927.568,251.8184 923.818,268.0684 931.318,268.0684" fill="#000000"/>
-<text data-id="score" data-part="name" x="299.7036" y="254.7035" text-anchor="start" font-size="13.75" fill="#000000">Score</text>
-<text data-id="timestamp_9" data-part="coordinate" x="427.568" y="281.0109" text-anchor="middle" font-size="11.25" fill="#000000">0 ♩</text>
-<text data-id="timestamp_10" data-part="coordinate" x="927.568" y="281.0109" text-anchor="middle" font-size="11.25" fill="#000000">12 ♩</text>
-<text data-id="jump_1" data-part="symbol" x="760.9013" y="305.0874" text-anchor="middle" font-size="15" fill="#000000">𝄇</text>
-<rect data-id="performance" data-part="card" x="292.2036" y="333.625" width="812.5" height="150" rx="6.25" fill="#B8BEC8"/>
-<rect data-id="performance" data-part="card" x="289.7036" y="331.125" width="812.5" height="150" rx="6.25" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.9375"/>
-<polygon data-id="cmap_3" points="427.568,341.125 927.568,341.125 927.568,343.625 427.568,343.625" fill="none" stroke="#0050EF" stroke-width="1.25" stroke-dasharray="1.25 1.25"/>
-<line data-id="performance" x1="427.568" y1="349.25" x2="927.568" y2="349.25" stroke="#0050EF" stroke-width="3.75"/>
-<circle data-id="performance" cx="427.568" cy="349.25" r="3.75" fill="#0050EF"/>
-<polygon data-id="performance" points="938.818,349.25 927.568,343.625 927.568,354.875" fill="#0050EF"/>
-<polygon data-id="timestamp_7" points="427.568,351.125 423.818,367.375 431.318,367.375" fill="#000000"/>
-<polygon data-id="timestamp_8" points="927.568,351.125 923.818,367.375 931.318,367.375" fill="#000000"/>
-<text data-id="performance" data-part="name" x="299.7036" y="354.0101" text-anchor="start" font-size="13.75" fill="#000000">Performance</text>
-<text data-id="timestamp_7" data-part="coordinate" x="427.568" y="380.3175" text-anchor="middle" font-size="11.25" fill="#000000">0″</text>
-<text data-id="timestamp_8" data-part="coordinate" x="927.568" y="380.3175" text-anchor="middle" font-size="11.25" fill="#000000">12.5″</text>
-<rect data-id="annotations" data-part="card" x="281.7036" y="501.125" width="561.052" height="71.8555" rx="5" fill="#B8BEC8"/>
-<rect data-id="annotations" data-part="card" x="279.7036" y="499.125" width="561.052" height="71.8555" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<path data-id="region_1" d="M397.9951 544.5039Q397.9951 547.5039 400.9951 547.5039L461.6618 547.5039Q464.6618 547.5039 464.6618 550.5039Q464.6618 547.5039 467.6618 547.5039L528.3285 547.5039Q531.3285 547.5039 531.3285 544.5039" fill="none" stroke="#000000" stroke-width="1"/>
-<path data-id="region_2" d="M531.3285 544.5039Q531.3285 547.5039 534.3285 547.5039L661.6618 547.5039Q664.6618 547.5039 664.6618 550.5039Q664.6618 547.5039 667.6618 547.5039L794.9951 547.5039Q797.9951 547.5039 797.9951 544.5039" fill="none" stroke="#595959" stroke-width="1"/>
-<line data-id="annotations" x1="397.9951" y1="513.5273" x2="797.9951" y2="513.5273" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="annotations" cx="397.9951" cy="513.5273" r="3" fill="#00CC00"/>
-<polygon data-id="annotations" points="806.9951,513.5273 797.9951,509.0273 797.9951,518.0273" fill="#00CC00"/>
-<polygon data-id="timestamp_1" points="397.9951,515.0273 394.9951,528.0273 400.9951,528.0273" fill="#000000"/>
-<polygon data-id="timestamp_2" points="797.9951,515.0273 794.9951,528.0273 800.9951,528.0273" fill="#000000"/>
-<text data-id="annotations" data-part="name" x="295.7036" y="517.3354" text-anchor="start" font-size="11" fill="#000000">Annotations</text>
-<text data-id="timestamp_1" data-part="coordinate" x="397.9951" y="538.3813" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_2" data-part="coordinate" x="797.9951" y="538.3813" text-anchor="middle" font-size="9" fill="#000000">12 ♩</text>
-<text data-id="region_1" data-part="label" x="464.6618" y="560.8579" text-anchor="middle" font-size="9" fill="#000000">Verse</text>
-<text data-id="region_2" data-part="label" x="664.6618" y="560.8579" text-anchor="middle" font-size="9" fill="#595959">Chorus</text>
+<rect data-id="excerpt" data-part="card" x="289.7036" y="113.0859" width="545.052" height="72.4766" rx="5" fill="#B8BEC8"/>
+<rect data-id="excerpt" data-part="card" x="287.7036" y="111.0859" width="545.052" height="72.4766" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<polygon data-id="cmap_6" points="397.9951,124.0859 797.9951,124.0859 797.9951,126.0859 397.9951,126.0859" fill="none" stroke="#0050EF" stroke-width="1"/>
+<polygon data-id="cmap_5" points="397.9951,119.0859 797.9951,119.0859 797.9951,121.0859 397.9951,121.0859" fill="none" stroke="#0050EF" stroke-width="1"/>
+<line data-id="recording" x1="385.9951" y1="168.5625" x2="809.9951" y2="168.5625" stroke="#0050EF" stroke-width="3" stroke-dasharray="3 3" opacity="0.35"/>
+<polyline data-id="recording" points="382.9951,164.0625 378.4951,168.5625 382.9951,173.0625" fill="none" stroke="#0050EF" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="recording" points="378.4951,164.0625 373.9951,168.5625 378.4951,173.0625" fill="none" stroke="#0050EF" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="recording" points="812.9951,164.0625 817.4951,168.5625 812.9951,173.0625" fill="none" stroke="#0050EF" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="recording" points="817.4951,164.0625 821.9951,168.5625 817.4951,173.0625" fill="none" stroke="#0050EF" stroke-width="1.5" opacity="0.35"/>
+<line data-id="excerpt" x1="397.9951" y1="130.5859" x2="793.4951" y2="130.5859" stroke="#0050EF" stroke-width="3" stroke-dasharray="3 3"/>
+<circle data-id="excerpt" cx="397.9951" cy="130.5859" r="3" fill="#0050EF"/>
+<polygon data-id="excerpt" points="793.4951,130.5859 797.9951,126.9859 802.4951,130.5859 797.9951,134.1859" fill="none" stroke="#0050EF" stroke-width="1.5"/>
+<polygon data-id="timestamp_3" points="397.9951,132.0859 394.9951,145.0859 400.9951,145.0859" fill="#000000"/>
+<polygon data-id="timestamp_4" points="797.9951,132.0859 794.9951,145.0859 800.9951,145.0859" fill="#000000"/>
+<text data-id="recording" data-part="name" x="295.7036" y="171.6782" text-anchor="start" font-size="9" fill="#6B7280">Recording</text>
+<text data-id="excerpt" data-part="name" x="295.7036" y="134.394" text-anchor="start" font-size="11" fill="#000000">Excerpt</text>
+<text data-id="timestamp_3" data-part="coordinate" x="397.9951" y="155.4399" text-anchor="middle" font-size="9" fill="#000000">0 smp</text>
+<text data-id="timestamp_4" data-part="coordinate" x="797.9951" y="155.4399" text-anchor="middle" font-size="9" fill="#000000">88 200 smp</text>
+<line data-id="timestamp_3" data-part="line" x1="397.9951" y1="111.0859" x2="397.9951" y2="132.0859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_3" data-part="line" x1="397.9951" y1="157.5625" x2="397.9951" y2="183.5625" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_4" data-part="line" x1="797.9951" y1="111.0859" x2="797.9951" y2="132.0859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_4" data-part="line" x1="797.9951" y1="157.5625" x2="797.9951" y2="183.5625" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<rect data-id="group_1" x="279.7036" y="199.5625" width="832.5" height="296.5625" rx="7.5" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.25"/>
+<text data-id="group_1" data-part="name" x="289.7036" y="222.3256" text-anchor="start" font-size="13.75" fill="#000000">Performance</text>
+<rect data-id="score" data-part="card" x="292.2036" y="233.0684" width="681.315" height="95.5566" rx="6.25" fill="#B8BEC8"/>
+<rect data-id="score" data-part="card" x="289.7036" y="230.5684" width="681.315" height="95.5566" rx="6.25" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.9375"/>
+<polygon data-id="cmap_1" points="427.568,246.8184 927.568,246.8184 927.568,249.3184 427.568,249.3184" fill="none" stroke="#00CC00" stroke-width="1.25" stroke-dasharray="1.25 1.25"/>
+<polygon data-id="cmap_2" points="427.568,240.5684 927.568,240.5684 927.568,243.0684 427.568,243.0684" fill="none" stroke="#0050EF" stroke-width="1.25"/>
+<line data-id="score" x1="427.568" y1="254.9434" x2="927.568" y2="254.9434" stroke="#00CC00" stroke-width="3.75"/>
+<circle data-id="score" cx="427.568" cy="254.9434" r="3.75" fill="#00CC00"/>
+<polygon data-id="score" points="938.818,254.9434 927.568,249.3184 927.568,260.5684" fill="#00CC00"/>
+<polygon data-id="timestamp_9" points="427.568,256.8184 423.818,273.0684 431.318,273.0684" fill="#000000"/>
+<polygon data-id="timestamp_10" points="927.568,256.8184 923.818,273.0684 931.318,273.0684" fill="#000000"/>
+<text data-id="score" data-part="name" x="299.7036" y="259.7035" text-anchor="start" font-size="13.75" fill="#000000">Score</text>
+<text data-id="timestamp_9" data-part="coordinate" x="427.568" y="286.0109" text-anchor="middle" font-size="11.25" fill="#000000">0 ♩</text>
+<text data-id="timestamp_10" data-part="coordinate" x="927.568" y="286.0109" text-anchor="middle" font-size="11.25" fill="#000000">12 ♩</text>
+<text data-id="jump_1" data-part="symbol" x="760.9013" y="310.0874" text-anchor="middle" font-size="15" fill="#000000">𝄇</text>
+<rect data-id="performance" data-part="card" x="292.2036" y="338.625" width="812.5" height="150" rx="6.25" fill="#B8BEC8"/>
+<rect data-id="performance" data-part="card" x="289.7036" y="336.125" width="812.5" height="150" rx="6.25" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.9375"/>
+<polygon data-id="cmap_3" points="427.568,346.125 927.568,346.125 927.568,348.625 427.568,348.625" fill="none" stroke="#0050EF" stroke-width="1.25" stroke-dasharray="1.25 1.25"/>
+<line data-id="performance" x1="427.568" y1="354.25" x2="927.568" y2="354.25" stroke="#0050EF" stroke-width="3.75"/>
+<circle data-id="performance" cx="427.568" cy="354.25" r="3.75" fill="#0050EF"/>
+<polygon data-id="performance" points="938.818,354.25 927.568,348.625 927.568,359.875" fill="#0050EF"/>
+<polygon data-id="timestamp_7" points="427.568,356.125 423.818,372.375 431.318,372.375" fill="#000000"/>
+<polygon data-id="timestamp_8" points="927.568,356.125 923.818,372.375 931.318,372.375" fill="#000000"/>
+<text data-id="performance" data-part="name" x="299.7036" y="359.0101" text-anchor="start" font-size="13.75" fill="#000000">Performance</text>
+<text data-id="timestamp_7" data-part="coordinate" x="427.568" y="385.3175" text-anchor="middle" font-size="11.25" fill="#000000">0″</text>
+<text data-id="timestamp_8" data-part="coordinate" x="927.568" y="385.3175" text-anchor="middle" font-size="11.25" fill="#000000">12.5″</text>
+<rect data-id="annotations" data-part="card" x="281.7036" y="506.125" width="561.052" height="71.8555" rx="5" fill="#B8BEC8"/>
+<rect data-id="annotations" data-part="card" x="279.7036" y="504.125" width="561.052" height="71.8555" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<path data-id="region_1" d="M397.9951 549.5039Q397.9951 552.5039 400.9951 552.5039L461.6618 552.5039Q464.6618 552.5039 464.6618 555.5039Q464.6618 552.5039 467.6618 552.5039L528.3285 552.5039Q531.3285 552.5039 531.3285 549.5039" fill="none" stroke="#000000" stroke-width="1"/>
+<path data-id="region_2" d="M531.3285 549.5039Q531.3285 552.5039 534.3285 552.5039L661.6618 552.5039Q664.6618 552.5039 664.6618 555.5039Q664.6618 552.5039 667.6618 552.5039L794.9951 552.5039Q797.9951 552.5039 797.9951 549.5039" fill="none" stroke="#595959" stroke-width="1"/>
+<line data-id="annotations" x1="397.9951" y1="518.5273" x2="797.9951" y2="518.5273" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="annotations" cx="397.9951" cy="518.5273" r="3" fill="#00CC00"/>
+<polygon data-id="annotations" points="806.9951,518.5273 797.9951,514.0273 797.9951,523.0273" fill="#00CC00"/>
+<polygon data-id="timestamp_1" points="397.9951,520.0273 394.9951,533.0273 400.9951,533.0273" fill="#000000"/>
+<polygon data-id="timestamp_2" points="797.9951,520.0273 794.9951,533.0273 800.9951,533.0273" fill="#000000"/>
+<text data-id="annotations" data-part="name" x="295.7036" y="522.3354" text-anchor="start" font-size="11" fill="#000000">Annotations</text>
+<text data-id="timestamp_1" data-part="coordinate" x="397.9951" y="543.3813" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
+<text data-id="timestamp_2" data-part="coordinate" x="797.9951" y="543.3813" text-anchor="middle" font-size="9" fill="#000000">12 ♩</text>
+<text data-id="region_1" data-part="label" x="464.6618" y="565.8579" text-anchor="middle" font-size="9" fill="#000000">Verse</text>
+<text data-id="region_2" data-part="label" x="664.6618" y="565.8579" text-anchor="middle" font-size="9" fill="#595959">Chorus</text>
 <line data-id="timestamp_3" data-part="line" x1="397.9951" y1="53.6094" x2="397.9951" y2="111.0859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <line data-id="timestamp_4" data-part="line" x1="797.9951" y1="53.6094" x2="797.9951" y2="111.0859" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 </g>
