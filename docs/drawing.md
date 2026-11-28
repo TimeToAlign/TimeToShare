@@ -227,7 +227,9 @@ A named timestamp's **coordinates** in a card are what its cross-section
 lines cross there (section 6.6): a coordinate on every timeline drawn in
 the card whose line, as a root, a child or an ancestor line (section
 8.3), spans the line's `x`, its ends included, and on every map drawn
-there that spans it, each read on that timeline's or map's own axis; a
+there that spans it, a map counted once however many lines draw it, on
+its own timeline's line or inherited (section 6.4, Conversion maps),
+each read on that timeline's or map's own axis; a
 segment without a line of its own (section 6.4) is crossed where its
 segment line is crossed within the segment's span. Its **primary
 coordinate** is its `coordinate` on its `timeline`, the one its wedge and
@@ -386,11 +388,11 @@ of a timeline, which draws nothing of its own:
 | `ancestor_card` | the card of a root that contains a member, behind the frame of that member's group, at the proportions of the root's axis; shown by default, hidden by a rule (section 8.8) |
 | `timeline` | the line of a timeline drawn in a card (section 8), a virtual timeline's included (section 8.10) |
 | `child` | a child timeline's line, at any depth |
-| `band` | one of the five bands of a timeline, each drawing one of its facets: its markers, conversion maps, children, regions or flow control (below; section 6.4), of the window of a chunk (below; section 8.10), or one of the two bands of an ancestor line, its regions and conversion maps (section 8.3) |
+| `band` | one of the five bands of a timeline, each drawing one of its facets: its markers, conversion maps, children, regions or flow control (below; section 6.4), of the window of a chunk (below; section 8.10), or the regions band of an ancestor line (section 8.3) |
 | `chunk` | a chunk: the segment of the line of a virtual timeline, or of the root line of a switched card, that one drawn entry of its FlowMap plays (section 8.10); it draws nothing of its own, and on a virtual timeline it holds the five bands of its **window**, which show what its source holds in its stretch |
 | `boundary` | the start of a segment on its segment line, or of a chunk on the line of a virtual timeline or of a switched card (section 8.10), drawn as a thin vertical rule (section 6.4) |
-| `ancestor` | the faded line of an ancestor of a member that is a child timeline, clipped to the member, with its regions band and conversion maps band (section 8.3) |
-| `map` | a conversion map, drawn as a closed double line |
+| `ancestor` | the faded line of an ancestor of a member that is a child timeline, clipped to the member, with its regions band (section 8.3) |
+| `map` | a conversion map, drawn as a closed double line on the line of its timeline and, inherited, on the line of each of its timeline's descendants (section 6.4, Conversion maps) |
 | `region` | a region, drawn as a brace |
 | `break` | a break, an element of `flow_control` of the role `break`, drawn as a vertical line, a flow line (below) |
 | `section_break` | a section break, an element of the role `section_break`, drawn as a vertical line, a flow line |
@@ -463,7 +465,8 @@ Elements form a **tree** that carries inheritance (section 2.5): the
 bands, and each band what it holds: the markers band the wedges of the
 named timestamps' coordinates on its timeline, primary and secondary
 (section 2), and their labels, each label beside its wedge and not held
-by it, the conversion maps band its maps, the children band
+by it, the conversion maps band its maps and those it inherits
+(section 6.4, Conversion maps), the children band
 its child timelines, the regions band its regions, and the flow control
 band its flow lines and jumps and the symbols of its jump targets; a
 flow line or a jump holds its symbol and its stack (section 6.4, Flow
@@ -496,7 +499,7 @@ the source (a child of the source holding its own five bands); a chunk
 of a gap, which has no source, and a chunk of a switched card, whose card
 draws its own timeline's bands (section 8.10), hold no band.
 Section 8 states the top of the tree: the block, frames, cards, ancestor
-cards and ancestor lines, an ancestor line holding its two bands as a
+cards and ancestor lines, an ancestor line holding its regions band as a
 line holds its five; a frame also holds the gaps of its group
 elisions; the block also holds every `alignment_anchor`, and an
 `alignment_anchor` holds its label.
@@ -552,7 +555,8 @@ and `X` an element's ID:
 | the boundary of a segment with ID `S` | `{"id": S, "part": ["start"]}` | `S` |
 | the label of a segment with ID `S` | `{"id": S, "part": ["label"]}` | `S` |
 | the ancestor line of a timeline with ID `A` | `{"id": A}` | `A` |
-| its regions band and its conversion maps band (section 8.3), and the regions and maps they draw | `{"id": A, "facet": "regions"}`, `{"id": A, "facet": "conversion_maps"}`, and each region's or map's own address | `A` |
+| its regions band (section 8.3), and the regions it draws | `{"id": A, "facet": "regions"}`, and each region's own address | `A` |
+| a conversion map with ID `X` of `A` inherited on the line of a descendant of `A` (section 6.4, Conversion maps) | `{"id": X}`, the map's own address | `A` |
 | the chunk at index `k` of the FlowMap drawn on the line of `V`, a virtual timeline or a timeline whose card is switched (section 8.10) | `{"id": V, "part": [k]}` | `V` |
 | its label, its leader and the boundary at its start, a `label`, a `leader` and a `boundary` element | `{"id": V, "part": [k, "label"]}`, `{"id": V, "part": [k, "leader"]}`, `{"id": V, "part": [k, "start"]}` | `V` |
 | the band of the facet `F` of that chunk's window, on a virtual timeline `V` | `{"id": V, "facet": F, "part": [k]}` | `V` |
@@ -609,7 +613,9 @@ such a timeline with its cards, descendants, bands, maps, regions,
 flow-control elements, named timestamps and elisions, an ancestor line, and the parts of
 each, keeps one address, which every drawing of it carries: the regions
 band of `A`, and each of its regions, carries one address on `A`'s own
-line and on every ancestor line of `A`, each drawing inheriting from
+line and on every ancestor line of `A`, and each conversion map of `A`
+one address on `A`'s own line and on the line of every descendant of `A`
+that inherits it (section 6.4, Conversion maps), each drawing inheriting from
 its own parent and matching `inside` by its own holders (section 2.5). No address
 names a group but the group's own frame and title. So a rule
 selecting that address styles every drawing of it (section 2.5), and an
@@ -715,6 +721,26 @@ ancestor lines, each drawn separately, and with `"inside": "ancestor"`
 added the bands on its ancestor lines alone, and `{"inside": "band"}` everything that bands
 hold, the bands of every timeline but a member drawing's root included,
 since a child is held by its parent's children band.
+A map is selected so too, with its inherited drawings (section 6.4,
+Conversion maps). In `map_child_band_order`, where `melody` holds the map
+`tempo` and its child `phrase` the map `ticks`, `{"addresses": [{"id":
+"tempo"}]}` matches `tempo` on the line of `melody` and, inherited, on
+the line of `phrase`, every drawing carrying the map's address;
+`{"element": "map", "within": "phrase"}` matches `ticks`, which belongs to
+`phrase`, and not `tempo` on `phrase`'s line, which belongs to `melody`
+(section 2.2); and `{"addresses": [{"id": "phrase", "facet":
+"conversion_maps"}]}` matches the band holding both. No selector member
+tells a map's drawing on its own timeline's line from its inherited
+drawings, nor selects the maps one line inherits apart from its own:
+`addresses`, `within`, `element`, `class`, `domain` and `modality` match
+every drawing of a map alike, and `inside` names an element type, not
+the line that draws it, so it tells them apart only where those types
+differ: `{"addresses": [{"id": "tempo"}], "inside": "child"}` matches
+`tempo` on `phrase`'s line in the card of `melody`, a root, but not on
+the line of a member `phrase`, a `timeline` element (section 8.1). A
+rule therefore styles or hides a map on every line that draws it, or a
+timeline's whole conversion maps band, its own and inherited maps
+together.
 A timestamp's coordinates are selected so too: `{"element": "wedge",
 "coordinates": "secondary"}` matches the wedge of every secondary
 coordinate of every named timestamp, and the rule
@@ -840,12 +866,12 @@ refer to it:
   displayed hides the five bands of its window and everything they
   hold; its label, leader and boundary are parts of its line, which hides
   them, and the chunk never does.
-- **An ancestor line hides its name, its timestamps and its bands.** An
+- **An ancestor line hides its name, its timestamps and its regions band.** An
   ancestor line (section 8.3) that is not displayed hides its name,
   what it holds of named timestamps (section 8.1): the wedges and labels of the
   coordinates on it and the cross-section lines of its timeline's
-  timestamps in that card, and its two bands with the regions and maps
-  they hold; it has no row.
+  timestamps in that card, and its regions band with the regions it
+  holds; it has no row.
 - **An ancestor card hides its drawing.** An ancestor card (section 8.8)
   that is not displayed draws nothing of its member drawing, takes no
   room, and the block does not grow for it.
@@ -872,7 +898,10 @@ takes its `display` from another: hiding the band `{"id": "score",
 "facet": "regions"}` hides the regions of `score` alone, at its line and
 on its ancestor lines, and the regions of a child of `score` are drawn,
 at the child's own line, only when the child's own regions band is
-displayed. An atomic section is a region (README, "Atomic sections")
+displayed. So too hiding the conversion maps band of a child hides, on
+the child's line, its own maps and those it inherits, and keeps every
+other drawing of them, on its ancestors' lines and on its descendants'
+lines alike (section 6.4, Conversion maps). An atomic section is a region (README, "Atomic sections")
 and so is held by the regions band of the timeline that holds it, never
 by a flow control band, which neither holds nor lays out a region: hiding
 a root's flow control band hides no atomic section, hiding the root's
@@ -917,7 +946,8 @@ second rule, each is present all the same, an empty band under its line
 movement's band outranks the root's rule by rank 2 (section 2.5): after
 them, `{"select": {"addresses": [{"id": "#clt_3opbddrcd7p0z", "facet":
 "conversion_maps"}]}, "set": {"display": "inline"}}` shows the two maps of
-the Adagio sostenuto alone; a rule `within` a movement outranks one
+the Adagio sostenuto alone (the root holds no map, so the movement
+inherits none); a rule `within` a movement outranks one
 `within` the root by its depth (3 against 2). An editor's control that
 acts on a timeline and all its descendants writes the one rule `within`
 that timeline; where a descendant's own rule of the same facet outranks
@@ -929,7 +959,7 @@ explicitly, so that the band is present though empty, takes its room and
 can be pointed at (section 6.4, Empty bands), and displaying an empty band
 is how content is added to it. A control that acts on the whole bundle
 reads the bands of one facet `F` that hold at least one element and that
-some card of the block lays out, an ancestor line's two bands in a
+some card of the block lays out, an ancestor line's regions band in a
 member's card among them (section 8.3), not those of a timeline drawn only in
 ancestor cards, which lay out no band; it shows its state as pressed while
 all of them are displayed and as mixed while some are. Its one rule is
@@ -994,9 +1024,12 @@ The cascade runs on each drawing of an element at its own place in the
 tree. Drawings that share an address (section 2.2) match the same `addresses`,
 `within` and `element`, but each inherits from its own parent and matches
 `inside` by its own holders: the name of an ancestor line matches
-`{"inside": "ancestor"}`, and so do its bands and the regions and maps
-they hold, while the name of the same timeline's row in a card that
-draws its line, its bands there and what they hold do not. One `within` is matched by drawing too: a
+`{"inside": "ancestor"}`, and so do its regions band and the regions it
+holds, while the name of the same timeline's row in a card that
+draws its line, its bands there and what they hold do not; a map
+inherited on a descendant's line (section 6.4, Conversion maps) inherits
+from that line's conversion maps band and matches `inside` by that
+line's holders, never by those of its own timeline's line. One `within` is matched by drawing too: a
 `within` naming a virtual timeline matches, of an element its windows
 show, the drawings in those windows alone (section 2.3).
 
@@ -1152,7 +1185,7 @@ before it becomes an ordinate `yl − o` or `yl + o`, `yl` the ordinate of
 the line of the timeline whose band it lies in (section 6.4); the
 boundaries and segment labels of a line are offset from that line (section
 6.4), the wedges and labels of the named timestamps on an ancestor line,
-and its bands, from that line (section 8.3), and the label of a flow-control element's
+and its regions band, from that line (section 8.3), and the label of a flow-control element's
 stack from the flow row (section 6.4). A label's baseline is then that ordinate plus
 `a(9)` or minus `d(9)`. `max` and `min` compare exactly.
 
@@ -1321,11 +1354,15 @@ primary coordinate (its rule names `coordinates` and `inside`) each
 outrank the fading rule (section 2.5), so that a timestamp named on an
 ancestor is drawn in the member's card as one named on the member is,
 only beside the ancestor line; a secondary coordinate on an ancestor line,
-where a rule shows it, stays faded with the line, and so do its regions
-and maps, their braces, labels and leaders, held by its bands inside the
+where a rule shows it, stays faded with the line, and so do its regions,
+their braces, labels and leaders, held by its regions band inside the
 `ancestor` element (section 8.3): no rule giving the opacity 1 back
 selects them, since the rule of primary coordinates matches the
-elements of named timestamps alone (section 2.3, `coordinates`); a group's
+elements of named timestamps alone (section 2.3, `coordinates`); the
+conversion maps of an ancestor are drawn on the member's line and on its
+descendants' lines as inherited maps (section 6.4, Conversion maps), held
+by no `ancestor` element, so they are not faded and take the colour and
+pattern of their target domain and modality as every map does; a group's
 frame is white with a light grey outline; a card is white with a grey
 outline and a grey offset shadow, so that it stands out from the grey block
 and from a frame alike. A card has its timeline's domain and modality, so
@@ -1340,8 +1377,8 @@ outrank the domain rules (section 2.5): a gap is unfilled and an ellipsis
 black on every timeline. A rule of a later layer setting a gap's `fill`
 draws it as a filled rectangle under its ellipsis.
 No rule hides a band of a timeline: every band of every timeline is
-displayed, a child's regions band and the two bands of an ancestor line
-included, though none is shown
+displayed, a child's regions band and the regions band of an ancestor
+line included, though none is shown
 explicitly (section 6.4, Empty bands), so a band drawing nothing is
 absent; and a child's flow control is
 drawn in its root's flow control band (section 6.4). The one rule hiding
@@ -1372,13 +1409,15 @@ timeline, when `graphical.order` has no entry for it (section 6.4), is
 So by default a root's conversion maps lie against its line above it and
 its children beyond them, its coordinate markers (its named timestamps'
 wedges, with their labels) against its line below it, then its regions and
-its flow control; its descendants follow it, so every child's maps lie
-against the child's line above it and its own children beyond them, and
-its named timestamps' wedges against its line below it. The ancestors of a
-member that is a child timeline all put their children above their lines,
-so their faded lines lie below the member, beyond every band of its below
-side, each with its conversion maps above it, towards the member, and its
-regions below it, beyond its named timestamps (section 8.3). A cross-section line crosses its whole card, in every
+its flow control; its descendants follow it, so every child's maps, its
+own and those it inherits from its ancestors (section 6.4, Conversion
+maps), lie against the child's line above it and its own children beyond
+them, and its named timestamps' wedges against its line below it. The
+ancestors of a member that is a child timeline all put their children
+above their lines, so their faded lines lie below the member, beyond
+every band of its below side, each with its regions below it, beyond its
+named timestamps (section 8.3), while their conversion maps lie above the
+member's line with its own, inherited. A cross-section line crosses its whole card, in every
 band order: it has a gap where its own timestamp's wedge and labels stand,
 and crosses every other wedge and label at its `x` (section 6.6).
 
@@ -1645,9 +1684,9 @@ to, and "its line", "above" and "below" are that timeline's. `yl` is the
 ordinate of a timeline's line: `y_root` for the root (section 6.5), and for
 a child the ordinate its row gives it (Children). A segment that is not a
 segment line has its bands at its segment line's line (Segments without a
-line). An ancestor line (section 8.3) has two bands of its timeline, its
-regions and conversion maps bands, which this section lays out at it as
-section 8.3 (Bands) states, `yl` being its ordinate.
+line). An ancestor line (section 8.3) has one band of its timeline, its
+regions band, which this section lays out at it as section 8.3 (Bands)
+states, `yl` being its ordinate.
 
 **The band order.** The **band order** of a timeline lists `line`, its
 own line, and its five facets, each standing for the band drawing it, from
@@ -1676,7 +1715,9 @@ parent's line it lies on.
 facet (section 2.1), and what another timeline holds only where a segment
 without a line of its own joins its segment line's bands (below), where
 the windows of a virtual timeline's chunks join its bands (Windows,
-below), and in the flow control band of the root (below):
+below), in the conversion maps band, which also draws the maps of its
+timeline's ancestors (Conversion maps), and in the flow control band of
+the root (below):
 
 - the **markers band** its coordinate markers (Markers): the wedges and
   labels of its named timestamps (section 2), and the label stacks of the
@@ -1687,7 +1728,8 @@ below), and in the flow control band of the root (below):
   timeline that draws no wedge and no label of a named timestamp or an
   elision draws nothing and is absent unless it is shown explicitly
   (Empty bands);
-- the **conversion maps band** its maps (Conversion maps);
+- the **conversion maps band** its maps and then those it inherits from
+  its ancestors (Conversion maps);
 - the **children band** its children (Children);
 - the **regions band** its regions (Regions);
 - the **flow control band** of the root, the flow control of the whole
@@ -1862,9 +1904,51 @@ sides. A markers or conversion maps band at level 1 or −1 thus lies over
 the line's boundaries, and every other band beyond them and its segment
 labels.
 
-**Conversion maps.** The conversion maps band of a timeline holds its
-displayed maps (section 2.4) and those that its segments without a line
-join to it (Segments without a line). The present conversion maps bands of
+**Conversion maps.** The conversion maps band of a timeline `T` holds its
+displayed maps (section 2.4), those that its segments without a line
+join to it (Segments without a line), and its displayed **inherited
+maps**: the
+maps of its parent, then those of its parent's parent, and so on up to
+its root in `timelines`, beyond the root of a member drawing, each
+ancestor's own maps in canonical order, never those that
+the ancestor's segments join to its band. A child lies on its parent's
+axis, of the same unit and number type, at an exact offset, so every map
+of every ancestor converts `T`'s coordinates exactly: a coordinate `c` of
+`T` is `c + oT` on the ancestor's axis, `oT` the sum of the offsets from
+the ancestor down to `T`, combined as section 3.1 combines values, and
+`T`'s line shows that conversion on its own row. An inherited map is a
+`map` element held by `T`'s conversion maps band, with the ancestor map's
+own address (section 2.2), so that it belongs to the ancestor, has the
+map's domain, modality and type (section 2.1), and takes the colour and
+pattern of maps by its target domain and modality as every map does
+(section 4); it is held by no `ancestor` element and is not faded. It is
+drawn on `T`'s line as that map would be drawn on a line of `T`'s own
+axis, over its **stretch**, the part of the ancestor's span that lies
+within `T`: on `T`'s axis the ancestor starts at `ts = −(o1 + … + on)`,
+the negated sum of the offsets from the ancestor down to `T` (`ts ≤ 0`,
+section 8.3), and ends at `te = ts +` the ancestor's `length`, combined
+as section 3.1 combines values, when that length is a value; with `λ`
+the distance from `T`'s start to its end (section 3.4), its length where
+that is a value, the stretch runs from 0 to `te` where `te` is a value
+less than `λ`, compared exactly, and to `λ` otherwise, so over the whole
+of `T` wherever `T` lies within the ancestor. Its `Xs` and `Xe` are `x`
+of `T`'s start and of the stretch's end, `T`'s start plus that end,
+combined as section 3.1 combines values (section 3.2), which take the
+place of its timeline's extent in its sub-slot (below), in section 6.6
+(Maps, Elisions) and in section 6.7. An inherited map whose stretch is
+empty, `te` a value less than 0, or equal to 0 while `λ` is not, is not
+drawn and takes no slot. A segment without a line inherits nothing: its
+bands lie at its segment line's line, whose band draws those maps
+already, as its own or inherited. A line drawn in a chunk's window
+inherits from the source and the source's descendants alone, never from
+the source's ancestors (section 8.10, Sources), and a virtual timeline,
+having no ancestors, inherits nothing. A line whose band is not
+displayed draws neither its own nor its inherited maps, and a rule
+hiding a map hides it on every line that draws it (sections 2.3 and
+2.4). Inherited maps take keys, sub-slots and slots, widen their band and
+make the line's map stack as the band's own maps do (below; Where a band
+lies; Level 0), and a band holding only inherited maps is present as any
+band drawing an element is (Empty bands). The present conversion maps bands of
 the lines of one row (Children) that lie on one side of those lines, at
 one level, are laid out **together**, also when there is only one, in one
 sequence of numbered **slots** that their maps share, except that those
@@ -1876,9 +1960,10 @@ band waits, through children bands, on its own start (Where a band lies,
 The order of the starts):
 
 - Their maps are **taken** in the traversal order of their lines (section
-  6.1), each line's own maps in canonical order before those its segments
+  6.1), each line's own maps in canonical order, then those its segments
   join to it, segment after segment in traversal order, each segment's in
-  canonical order.
+  canonical order, then its inherited maps, ancestor by ancestor from its
+  parent up to its root, each ancestor's in canonical order.
 - A map's **key** is its `name` and its `type` when its `name` is not
   null, else its `type` alone. Keys are ordered by comparing Unicode code
   points: those with a name by name, then by type; those without after
@@ -1887,7 +1972,8 @@ The order of the starts):
 - The maps of each key are placed, in the order they are taken, by first
   fit (section 6.3) into that key's **sub-slots**, each with the extent of
   the timeline it spans, from that timeline's start to its end (sections
-  3.1 and 3.4). The sub-slots of the keys, the keys in key order, are the
+  3.1 and 3.4), an inherited map with the extent of its stretch, from
+  the start of its band's timeline to the stretch's end. The sub-slots of the keys, the keys in key order, are the
   slots 1 to `J`. So maps of one key share a slot where their timelines do
   not conflict, and take the next where they do, whichever line of the row
   holds them; a band leaves empty every slot in which it holds no map.
@@ -1903,14 +1989,15 @@ The order of the starts):
 At level 1 or −1 a line's conversion maps band is the line's **map stack**
 on that side, which **reaches** `e` from the line; on every other side the
 line's map stack is empty and reaches 0. A map spans its timeline, from
-`Xs` to `Xe`. A band places its maps, and section 7.2 writes them, in the
+`Xs` to `Xe`, and an inherited map its stretch. A band places its maps, and section 7.2 writes them, in the
 order they are taken.
 
 Which lines form a row is decided by Children: the root's row holds the
 root alone, and every other row is one that the first fits of children
 bands laid out together fill. The slots depend on nothing else of the
 layout: only on which lines form the row, the displayed maps their bands
-hold, the extents of the timelines those maps span, and the side and level
+hold, the extents of the timelines those maps span or, for an inherited
+map, of its stretch, and the side and level
 of each band and on which side of it its line's children band lies.
 
 **Segment lines.** Every segment of a segment line except its first (in
@@ -2090,8 +2177,9 @@ deepest timelines up, before any first fit of its parent's band:
 
 The cross-section lines a child draws add nothing to either extent: each
 lies at a position of its timeline and takes no room (section 6.6). Nor
-do the maps it draws, at any depth: each spans a timeline that lies
-within the line it is drawn at, so no first fit of this paragraph
+do the maps it draws, at any depth, its own and inherited: each spans a
+timeline, or an inherited map its stretch, that lies within the line it
+is drawn at, so no first fit of this paragraph
 depends on a map's slot. Neither extent depends on the row, the level or
 the tier of anything outside the child's subtree, so both are known
 before the first fit that places the child. Children bands laid out together (below) are
@@ -2487,8 +2575,9 @@ max(Eb, h(s) / 2) + V + P`. Each of its ancestor bands starts at
 `max(p0 / 2, S)`, the start of section 8.3 with the side's outer edge and
 `wm` 0. Such a member
 drawing draws its displayed ancestor lines, with their displayed names,
-what they hold of named timestamps and their bands (section 8.3), and
-nothing else, and lies in its card, `Hm = Hc`
+what they hold of named timestamps and their regions bands (section
+8.3), and nothing else, no map of an ancestor among it, since the hidden
+line would draw them (section 6.4, Conversion maps), and lies in its card, `Hm = Hc`
 high, as every member drawing does (section 8.4). One without a displayed
 ancestor line draws nothing: `y_root = P + h(s) / 2 + V` and `Hc = y_root
 + h(s) / 2 + V + P`, and it gives section 8.2 no name, no centred label
@@ -2741,7 +2830,8 @@ one below it.
   its own cross-section line are drawn in every card as every named
   timestamp's are.
 - **Maps.** A closed double line: the outline of the rectangle from `Xs`
-  to `Xe` of the map's timeline between the ordinates `yc − d / 2` and `yc
+  to `Xe` of the map's timeline, or of its stretch for an inherited map
+  (section 6.4, Conversion maps), between the ordinates `yc − d / 2` and `yc
   + d / 2`, `yc` the map's centre (section 6.4), stroked and not filled.
 - **Gap lines.** Over the span of a gap of a FlowMap drawn on a line
   (section 8.10), from `Xa` to `Xb`, the x of the gap's start and end, so
@@ -2867,9 +2957,8 @@ one below it.
   `fill` is `none`; the rectangle is its extent all the same, in which an
   application finds it. A **row crosses** a gap when it is a line or a map
   drawn in that card, or in one of the frame's member cards, the root's,
-  a child's or an ancestor line alike, a map on an ancestor line by the
-  stretch it is drawn over (section 8.3, Bands), whose span holds the
-  whole gap: its
+  a child's or an ancestor line alike, an inherited map by its stretch
+  (section 6.4, Conversion maps), whose span holds the whole gap: its
   start (section 3.1) at or before `a` and its end (section 3.4) at or
   after `b`, compared exactly, or, across a frame, the proportions of its
   start and its end at or before `p` and at or after `q`, compared as
@@ -3290,10 +3379,12 @@ root of unknown length is drawn with its reach at the shared end (section
   element in its member drawing, so rules selecting `child` do not
   reach its line, and it ends with the diamond, or with three chevrons
   when its length is `null` (section 6.6). Such a member's drawing also has
-  the faded lines of its ancestors, each with its regions and conversion
-  maps in the member's span, in an **ancestor band** on each side of
+  the faded lines of its ancestors, each with its regions in the member's
+  span, in an **ancestor band** on each side of
   its line where one of them lies (section 8.3): by default all of them
-  below it.
+  below it. Their conversion maps are drawn on the member's own line and
+  on its descendants' lines, as inherited maps (section 6.4, Conversion
+  maps).
 - **Titles.** A group's title, a `name` element with the address `{"id":
   G, "part": ["name"]}`, opens its frame. The manifest's title, a `name`
   element with the address `{"part": ["name"]}`, opens the block.
@@ -3309,8 +3400,8 @@ ancestor line holds its `name`, the
 wedges of the named timestamps' coordinates on it, primary and secondary,
 and their labels, each label beside its wedge and not held by it, the
 cross-section lines of its timeline's named timestamps drawn there, and
-its regions band and conversion maps band, each holding the regions or
-maps it draws there (section 8.3, Bands).
+its regions band, holding the regions it draws there (section 8.3,
+Bands).
 `within` names a timeline at any depth of `timelines`, a virtual timeline
 or a group; the depth of a `within` (section 2.5) is 1 for a group and,
 for a timeline, one more than its depth in its root's tree: 2 for a root
@@ -3437,21 +3528,19 @@ the line's stroke width and `y` its ordinate:
   it, and fade it with the line where a rule shows it, section 4). A timestamp of `Aj` at a position outside `M`'s span is
   not drawn in `M`'s card; it is drawn where `Aj` is drawn whole, in an
   ancestor card (section 8.8) or a card of its own.
-- **Bands.** The ancestor line holds two of `Aj`'s five bands, its
-  regions band and its conversion maps band: `band` elements with `Aj`'s
-  band addresses `{"id": Aj, "facet": "regions"}` and `{"id": Aj,
-  "facet": "conversion_maps"}` (section 2.2), held by the `ancestor`
-  element in the tree of section 2.1, each holding the regions or maps
-  it draws there. The cascade, the `display` of each band and of each
-  element it holds (section 2.4) and the fading of the defaults (section
-  4) reach them there as they reach the line. Each draws `Aj`'s own
-  regions or maps, in canonical order, by what it holds on `Aj`'s own
-  line (section 6.4, Regions and Conversion maps; section 6.6, Regions
-  and Maps), with the same braces, maps, labels and leaders, but on
-  `M`'s axis at `M`'s scale, a position `t` of `Aj`'s axis lying at `t +
-  ts`, combined as section 3.1 combines values, and clipped to the
-  line's **stretch**, the part of `M`'s axis the line is drawn over: from
-  0 to `te` where `te` is a value less than `λ`, and to `λ` otherwise, so
+- **Bands.** The ancestor line holds one of `Aj`'s five bands, its
+  regions band: a `band` element with `Aj`'s band address `{"id": Aj,
+  "facet": "regions"}` (section 2.2), held by the `ancestor` element in
+  the tree of section 2.1 and holding the regions it draws there. The
+  cascade, the `display` of the band and of each region it holds (section
+  2.4) and the fading of the defaults (section 4) reach them there as they
+  reach the line. It draws `Aj`'s own regions, in canonical order, by
+  what it holds on `Aj`'s own line (section 6.4, Regions; section 6.6,
+  Regions), with the same braces, labels and leaders, but on `M`'s axis
+  at `M`'s scale, a position `t` of `Aj`'s axis lying at `t + ts`,
+  combined as section 3.1 combines values, and clipped to the line's
+  **stretch**, the part of `M`'s axis the line is drawn over: from 0 to
+  `te` where `te` is a value less than `λ`, and to `λ` otherwise, so
   `M`'s span `[0, λ]` wherever `Aj` does not end inside it. With `s` and `e` the smaller
   and the larger of a region's start and end plus `ts`, and `[0, λA]`
   the stretch, the region is drawn where it meets the stretch, `max(s,
@@ -3463,48 +3552,43 @@ the line's stroke width and `y` its ordinate:
   at that part's midpoint (section 3.1), with its whole label centred on
   that midpoint, never a part of its name, as a region clipped to a stretch
   piece of a switched card is drawn (section 8.10). A region that does not
-  meet the stretch is not drawn and takes no room. A map of `Aj` spans
-  the whole stretch, from `x0` to `x(λA)`, which takes the place of its
-  timeline's extent in the band's slots (section 6.4, Conversion maps),
-  a closed double line as a map clipped to a stretch piece is (section
-  8.10). On a frame's elided axis these stretches take their elided x
-  (section 3.2), a brace is cut at every gap it spans and a map crosses
-  a gap as a row (section 6.6, Elisions), as on every line of the card.
-  What a segment without a line joins to `Aj`'s bands on its own line
-  (section 6.4, Segments without a line) belongs to a descendant and is
-  not drawn here.
+  meet the stretch is not drawn and takes no room. On a frame's elided
+  axis the stretch takes its elided x (section 3.2) and a brace is cut at
+  every gap it spans (section 6.6, Elisions), as on every line of the
+  card. What a segment without a line joins to `Aj`'s regions band on its
+  own line (section 6.4, Segments without a line) belongs to a descendant
+  and is not drawn here.
 
-  The ancestor line lays out these bands by section 6.4 (Levels, Where a
-  band lies, The order of the starts, Regions, Conversion maps) as the
-  one line of its row, so that its maps take slots of their own and its
-  regions their own first fits, in **its band order**: `Aj`'s band order
-  (section 6.4, completed against its inherited order) reduced to
-  `line`, `regions` and `conversion_maps`, with the room of its named
-  timestamps (above) next to `line` on its outer side, standing for a
-  markers band: present where a wedge or a label of a named timestamp is
-  drawn on the line, starting at `c = 0` and as wide as section 6.4
+  The ancestor line lays out its regions band by section 6.4 (Levels,
+  Where a band lies, The order of the starts, Regions) as the one line of
+  its row, so that its regions take their own first fits, in **its band
+  order**: `Aj`'s band order (section 6.4, completed against its
+  inherited order) reduced to `line` and `regions`, with the room of its
+  named timestamps (above) next to `line` on its outer side, standing for
+  a markers band: present where a wedge or a label of a named timestamp
+  is drawn on the line, starting at `c = 0` and as wide as section 6.4
   (Markers) makes a markers band, `w / 2 + 13`, or `w / 2 + 13 + 2 + T ×
   h(9)` (left to right) when its labels fill tiers of `T ≥ 1` lines
-  together. So each band lies on the side of the line that `Aj`'s band
-  order gives it on `Aj`'s own line, above where it is listed before
-  `line` and below where it is listed after, and the bands of a side
-  follow outwards that order's sequence, beyond the room of the named
-  timestamps on the outer side. In the default band order (section 4)
-  the conversion maps band lies above the line, on its inner side
-  towards `M`, at level 1 against the line as its map stack, and the
-  regions band below it, on its outer side, at level −2 beyond the room
-  of the named timestamps, or at level −1 where that room is absent. A
-  band of an ancestor line is present only where it draws an element;
-  none is ever shown explicitly (section 6.4, Empty bands), its empty
-  room lying on `Aj`'s own line. The line reaches out by its map stack
-  alone (section 6.4, Level 0), drawing no boundary and no segment label.
-  The **outer edge** of a side of the ancestor line is that of its
-  outermost band there, the room of the named timestamps counting as one,
-  or 0 where none is present.
+  together. So the regions band lies on the side of the line that `Aj`'s
+  band order gives it on `Aj`'s own line, above where it is listed before
+  `line` and below where it is listed after, beyond the room of the named
+  timestamps where it lies on the outer side. In the default band order
+  (section 4) it lies below the line, on its outer side, at level −2
+  beyond the room of the named timestamps, or at level −1 where that room
+  is absent, and nothing lies on the inner side, towards `M`. The band is
+  present only where it draws a region; it is never shown explicitly
+  (section 6.4, Empty bands), its empty room lying on `Aj`'s own line.
+  Its map stack is empty, so the line reaches nothing out (section 6.4,
+  Level 0), drawing no map, no boundary and no segment label. The **outer edge**
+  of a side of the ancestor line is that of its outermost band there, the
+  room of the named timestamps counting as one, or 0 where none is
+  present.
 - **Nothing else** of `Aj` is drawn on the ancestor line: of its other
   bands, its markers band is the room of its named timestamps (above),
   its children band is the way down to `M`, which the member's card
-  draws itself, and its flow control, with that of its descendants, is
+  draws itself, its conversion maps are drawn on `M`'s own line and on
+  the lines of `M`'s descendants as their inherited maps (section 6.4,
+  Conversion maps), and its flow control, with that of its descendants, is
   drawn in `M`'s own flow control band where it lies in `M`'s span
   (section 6.4, Gathering); no boundaries, segment labels or other
   descendants, no mark of `M`'s start or end, and no
@@ -3553,7 +3637,7 @@ of `qr / 2` and the outer edge of that side (Bands, above): of the room
 of its named timestamps, `w / 2 + 13`, or `w / 2 + 13 + 2 + T × h(9)`
 when their labels fill tiers of `T ≥ 1` lines together (9 standing for
 its labels' largest font size), and of the bands beyond it. So `ir = or
-= qr / 2` on a line that draws no named timestamp and no band. The line of row 1 lies at `c0 + i1` from
+= qr / 2` on a line that draws no named timestamp and no region. The line of row 1 lies at `c0 + i1` from
 the member's line, `c0` the start of the band, and that of row `r + 1` at
 the distance `Δr` beyond row `r`: `Δr = or + i(r + 1)`, except on the
 side where the ancestor line of the root `R = A1` lies while an ancestor
@@ -3579,16 +3663,17 @@ So, in the card of the member the ancestor card is aligned to, which lies
 aligned on `R`'s line (section 8.8), every ancestor row on that side lies
 at exactly its height on the card behind (in a later member's card the
 rows keep those distances from one another), with one exception: where
-the wedges and labels of its own named timestamps, or its bands, need
-more room than `dr` gives, that row and the rows beyond it lie further
-out. The bands of the ancestor lines keep this alignment: an ancestor
-line lays its bands out on the sides and in the order outwards that
-`Aj`'s band order gives `Aj`'s bands on its row in `R`'s drawing, and
+the wedges and labels of its own named timestamps, or its regions band,
+need more room than `dr` gives, that row and the rows beyond it lie
+further out. The regions bands of the ancestor lines keep this
+alignment: an ancestor line lays its regions band out on the side and in
+the place outwards that `Aj`'s band order gives `Aj`'s regions band on
+its row in `R`'s drawing, and
 wherever that order puts `markers` next to `line` on the side away from
 `children`, as the default band order does, each side of the ancestor
 line holds, of the bands that side of `Aj`'s row holds in `R`'s drawing,
-its markers, regions and conversion maps bands, in the same order, with
-only their content in the line's stretch. Between the lines of two rows
+its markers and regions bands, in the same order, with only their
+content in the line's stretch. Between the lines of two rows
 `R`'s drawing so lays out at least the bands the member's card lays out
 there, each at least as wide, alone or as wide as the widest of its
 facet in its row (section 6.4, Rows of one band order), so that `Δr`
@@ -3689,16 +3774,14 @@ its rectangle where it is filled, its continuations, its ellipsis, then
 its labels, name, ID and coordinate. A gap's rows, which its
 continuations follow, are taken in their own order, which
 is not that of their descriptors (section 7.2, maps before lines): first
-the ancestor lines, from `A1` to `Ak` (section 8.3), each followed by the
-maps of its conversion maps band in the order that band places them, then the lines of
+the ancestor lines, from `A1` to `Ak` (section 8.3), then the lines of
 the member drawing in the traversal order of their timelines (section
-6.1), each line followed by the maps of its conversion maps band in the
-order that band places them (section 6.4); a row is taken only where it
+6.1), each line followed by the maps of its conversion maps band, its own
+and inherited, in the order that band places them (section 6.4); a row is taken only where it
 is drawn and crosses the gap (section 6.6, Elisions). The descriptors of a member
-drawing follow section 7.2, with the maps of its ancestor lines'
-conversion maps bands, from `A1` to `Ak`, each band's in the order it
-places them, first among its maps; the regions of their regions bands,
-so, first among its regions; its ancestor lines, from `A1` to `Ak`,
+drawing follow section 7.2, with the regions of its ancestor lines'
+regions bands, from `A1` to `Ak`, each band's in the order it places
+them, first among its regions; its ancestor lines, from `A1` to `Ak`,
 each with its chevrons, just before its root; the wedges of the named
 timestamps' coordinates on them, from `A1` to `Ak`, each ancestor's in
 the order of its first fit (section 8.3), first among its wedges; their
@@ -4834,7 +4917,8 @@ timeline `W` an entry names. What a stretch piece shows of its source is
 what the source's tree, the source included, holds in its written
 stretch: its children and theirs, its regions, its named timestamps,
 its flow-control elements and its conversion maps, at any depth; never
-what the source's ancestors hold, never the source's elisions, which
+what the source's ancestors hold, so that no line a window draws
+inherits their maps (section 6.4, Conversion maps), never the source's elisions, which
 shorten one card's drawing and no other, and, for a piece a region `X`
 gave, never `X` itself, which the piece plays.
 
@@ -5119,7 +5203,8 @@ otherwise. A switched card is laid out by section 6 on `F`'s virtual axis,
   named timestamp's wedge with its labels and cross-section line, a
   segment's boundary, is drawn at every played position of its position,
   each drawing with its labels. An element over `[s, e]`, a child's line, a
-  region, a map over the extent of its timeline (sections 3.1 and 3.4),
+  region, a map over the extent of its timeline (sections 3.1 and 3.4)
+  or, inherited, over its stretch (section 6.4, Conversion maps),
   is drawn once in every stretch piece where `max(s, a) < min(e, b)`,
   over the played positions of those two ends, so clipped to the piece,
   keeping its start mark only where `max(s, a) = s` and its end mark
@@ -5229,7 +5314,7 @@ named timestamps on it and the secondary coordinates on it are drawn at
 every played position of their positions on `M`'s axis, labelled with the
 written coordinates, their stacks placed by its one first fit piece by
 piece, in the order of the pieces, and within a piece in the order of
-section 8.3. Its regions and maps (section 8.3, Bands) unfold as every
+section 8.3. Its regions (section 8.3, Bands) unfold as every
 element over a stretch does (above), each over its part of the line's
 stretch on `M`'s axis, a region so clipped drawn as a whole brace with
 its whole label. The start `s0` of section 8.2 still counts every ancestor
