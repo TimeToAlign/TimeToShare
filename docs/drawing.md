@@ -904,17 +904,27 @@ the Adagio sostenuto alone; a rule `within` a movement outranks one
 acts on a timeline and all its descendants writes the one rule `within`
 that timeline; where a descendant's own rule of the same facet outranks
 it, the descendants differ from the timeline, and the control shows its
-state as mixed. A control that acts on the whole bundle, on every band
-of one facet `F` of every timeline the block draws, writes the one rule
-`{"select": {"element": "band", "facet": F}}`, naming neither `addresses`
-nor `within`; every timeline's own rule of that facet and every rule
-`within` a timeline of that facet outrank it (section 2.5), and where
-one of them states otherwise the control shows its state as mixed. A
-control that displays a band is never disabled because
-the band would draw nothing: the rule it writes shows the band
+state as mixed. A timeline's own control and its tree's are never
+disabled because the band would draw nothing: the rule each writes to
+display a band names `addresses` or `within` and so shows the band
 explicitly, so that the band is present though empty, takes its room and
-can be pointed at (section 6.4, Empty bands), and displaying an empty band is
-how content is added to it.
+can be pointed at (section 6.4, Empty bands), and displaying an empty band
+is how content is added to it. A control that acts on the whole bundle
+reads the bands of one facet `F` that hold at least one element and that
+some card of the block lays out, not those of a timeline drawn only in
+ancestor cards, which lay out no band; it shows its state as pressed while
+all of them are displayed and as mixed while some are. Its one rule is
+`{"select": {"element": "band", "facet": F}}`, naming neither `addresses`
+nor `within`, which every timeline's own rule of that facet and every rule
+`within` a timeline of that facet outrank (section 2.5). A press removes
+each such rule that outranks it at one of these bands and states another
+value than the one asked, and states its rule `inline` or `none` or
+removes it, until none of the bands differs from what the press asks, so
+that one press settles; it never writes a
+timeline's own rule or a rule `within` a timeline. Its rule shows no band
+explicitly: where no band of the facet holds anything, a press states it
+`inline` or removes it, and an empty band is shown through its timeline's
+own control.
 
 ### 2.5 The cascade
 
@@ -2775,9 +2785,12 @@ one below it.
   card, of a member's card, of an ancestor card and of an ancestor line
   (section 8.3), and the names of a virtual card (`V · unfolded from T`)
   and of a switched card (`T · F`, section 8.10), each cut as one text, so
-  that its end, the suffix first, gives way. No title is cut, neither the
-  manifest's nor a group's (section 4): a title is no row's name, and its
-  frame or the block widens to it (section 8.2). The name column ends where
+  that its end, the suffix first, gives way. The defaults cut no title,
+  neither the manifest's nor a group's (section 4): a title is no row's
+  name, and its frame or the block widens to it (section 8.2); a rule of a
+  later layer setting the `max-width` of every name, as
+  `{"select": {"element": "name"}, "set": {"max-width": 120}}`, outranks
+  them and cuts the titles too. The name column ends where
   its widest drawn name ends, at `n + N` (section 8.2), and every line of
   the block starts at least `G'` further right, so no name covers a line
   or anything drawn beside it. The drawing writes the cut text alone; the
