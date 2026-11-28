@@ -1703,17 +1703,20 @@ conflicts with no label already placed there, and otherwise **left
 out**. The segment labels of the **first rank** (section 6.4, Segment
 lines) are placed all or none: when one of them conflicts with a label
 placed before it, every segment label in one tier of its line, or of its
-row of one band order, whose labels are taken together, is left out, so
-that a line never shows a sparse sample of a count that restarts on
-every line. Region labels have no such rule. A label left out is not
-drawn, has no leader, adds nothing to any extent (section 6.4, Children;
-section 6.7) and counts for no `h(9)` (section 6.2); its segment or region
-is drawn as ever. A line whose segment labels in one tier are all left
-out fills no tier with them; a row of a regions band keeps `Tk = 1`
-(section 6.4, Regions). Which labels are drawn depends on drawn positions
-alone, so on the drawn length `L` (section 3.2) and the card's gaps: a
-longer card draws more of them, while a scale, which enlarges the text
-with the drawing, changes none. A first fit that takes labels of both
+row of one band order, whose labels are taken together, is left out; and
+when the fit places two or more of them and all have the same text (the
+segment's name or the chunk's text), these too are all left out. So a
+line never shows a sparse sample of a count that restarts on every line,
+nor one label repeated, which tells nothing. Region labels have neither
+rule. A label left out is not drawn, has no leader, adds nothing to any
+extent (section 6.4, Children; section 6.7) and counts for no `h(9)`
+(section 6.2); its segment or region is drawn as ever. A line whose
+segment labels in one tier are all left out fills no tier with them; a
+row of a regions band keeps `Tk = 1` (section 6.4, Regions). Which labels
+are drawn depends on drawn positions alone, so on the drawn length `L`
+(section 3.2) and the card's gaps: a longer card draws more of them,
+while a scale, which enlarges the text with the drawing, changes none.
+A first fit that takes labels of both
 kinds, those of a row of one band order (section 6.4) whose lines are in
 several units or those of a regions band whose sources are, first places
 the others, in their own order, as above, and then the labels in one

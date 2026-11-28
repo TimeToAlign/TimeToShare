@@ -691,10 +691,12 @@ name, so `Skeleton` is the only one.
   8.589111328125 or 11.4521484375 to either side of its centre:
   - the root's line: `1` at `p` = 100 and `2` at 300, baseline `y_root −
     (8 + 2) − d(9)` = 81.30712890625; `1`, first of the pages, is placed
-    first, `2` (rank 5, `2` a multiple of 2) conflicts with nothing;
+    first, `2` (rank 5, `2` a multiple of 2) conflicts with nothing, and
+    the two texts differ, so both are drawn;
   - the pages' row: the accolades `1` (`page_1`) at 50, `1` (`page_2`) at
     300, both first of their pages and so the first rank, placed first and
-    apart, then `2` at 150 (rank 5), `[141.41…, 158.58…]`, apart from both,
+    apart, then `2` at 150 (rank 5), `[141.41…, 158.58…]`, apart from both;
+    the placed `1 2 1` are not all one text, so the row draws them,
     baseline 60.953125 − 10 − d(9) = 48.83056640625;
   - the accolades' row: the measures `1` to `6` at `25 × (2j − 1) / 3`
     (8.333…, 25, 41.666…, 58.333…, 75, 91.666…, `j` = 1 to 6), `7` to `11`
