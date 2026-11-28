@@ -2560,7 +2560,7 @@ cannot prove that the emitter produces them:
 
 ## The graphical object
 
-`docs/drawing.md` section 4's defaults block (three styles, 46 rules,
+`docs/drawing.md` section 4's defaults block (three styles, 48 rules,
 among them one for each of the element types `jump`, `break`,
 `section_break`, `barline`, `symbol`, `fork` and `leader`, one
 selecting the atomic sections by `{"element": "region", "class":
