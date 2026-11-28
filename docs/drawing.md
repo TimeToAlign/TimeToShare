@@ -904,7 +904,13 @@ the Adagio sostenuto alone; a rule `within` a movement outranks one
 acts on a timeline and all its descendants writes the one rule `within`
 that timeline; where a descendant's own rule of the same facet outranks
 it, the descendants differ from the timeline, and the control shows its
-state as mixed. A control that displays a band is never disabled because
+state as mixed. A control that acts on the whole bundle, on every band
+of one facet `F` of every timeline the block draws, writes the one rule
+`{"select": {"element": "band", "facet": F}}`, naming neither `addresses`
+nor `within`; every timeline's own rule of that facet and every rule
+`within` a timeline of that facet outrank it (section 2.5), and where
+one of them states otherwise the control shows its state as mixed. A
+control that displays a band is never disabled because
 the band would draw nothing: the rule it writes shows the band
 explicitly, so that the band is present though empty, takes its room and
 can be pointed at (section 6.4, Empty bands), and displaying an empty band is
@@ -1221,6 +1227,8 @@ between them and the manifest's own `graphical` object (section 1).
     {"select": {"element": "label"}, "set": {"fill": "#000000", "font-size": 9}},
     {"select": {"element": "name"}, "set": {"fill": "#000000", "font-size": 11, "max-width": 160}},
     {"select": {"addresses": [{"part": ["name"]}]}, "set": {"max-width": "none"}},
+    {"select": {"element": "name", "inside": "frame"}, "set": {"max-width": "none"}},
+    {"select": {"element": "name", "inside": "timeline"}, "set": {"max-width": 160}},
     {"select": {"element": "name", "inside": "ancestor"}, "set": {"fill": "#6B7280", "font-size": 9, "opacity": 1}},
     {"select": {"element": "label", "inside": "elision"}, "set": {"fill": "#6B7280"}},
     {"select": {"coordinates": "secondary"}, "set": {"display": "none", "rotation": -45}}
@@ -1249,8 +1257,13 @@ one, a barline a thin solid dark grey one, darker than the light blue of
 a cross-section line; symbols are black, at the font size 12, forks thin, black
 and solid with texts of size 9, and leaders thin, solid and light grey;
 a name longer than 160 is
-cut (section 6.6), but the manifest's title, whose addressed rule
-outranks the rule of every name (section 2.5). Segment
+cut (section 6.6), but no title is: the manifest's title, whose addressed
+rule outranks the rule of every name (section 2.5), and a group's title,
+held by its frame alone (section 8.1), which the rule naming `inside`
+`frame` gives no `max-width`, while the names of the rows of the frame's
+member drawings, held by their `timeline` elements inside the frame, take
+160 again from the rule naming `inside` `timeline`, of equal rank and
+later (section 2.5, rank 8); a frame widens to its title (section 8.2). Segment
 boundaries are thin black rules; a named timestamp's cross-section line is
 thin, dashed and light blue, a blue distinct from the physical domain's
 (its rule names `element`, which outranks the domain rules, so a
@@ -2762,14 +2775,19 @@ one below it.
   card, of a member's card, of an ancestor card and of an ancestor line
   (section 8.3), and the names of a virtual card (`V · unfolded from T`)
   and of a switched card (`T · F`, section 8.10), each cut as one text, so
-  that its end, the suffix first, gives way. The name column ends where
+  that its end, the suffix first, gives way. No title is cut, neither the
+  manifest's nor a group's (section 4): a title is no row's name, and its
+  frame or the block widens to it (section 8.2). The name column ends where
   its widest drawn name ends, at `n + N` (section 8.2), and every line of
   the block starts at least `G'` further right, so no name covers a line
   or anything drawn beside it. The drawing writes the cut text alone; the
   name carries the address of the first name of its row, by which an
   application finds the whole text, the names joined or the `content`, to
-  show it in full, as on hover, in an overlay of its own over what lies
-  behind it (section 8.10, Overlays), which is no element of the drawing.
+  show it in full, as on hover, in an overlay of its own (section 8.10,
+  Overlays). Such an overlay shows the whole text in place, from the
+  name's own start and baseline, at its font size and in its fill, on the
+  fill of the box holding the name, so that the name appears to extend over
+  what lies to its right; it is no element of the drawing.
   An overlay drawing a member drawing outside the block, as the rows of
   the flow subeditor draw virtual cards, cuts its names by this rule and
   draws them in a name column of its own before its lines (section 8.2),
