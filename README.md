@@ -3715,8 +3715,10 @@ changes); the last two return a `StepReport` with the `step`, the
 `findings` (each a `Finding` with `kind`, `step`, `path`, `id` and
 `detail`), the flags `refused` and `undetermined`, and the `scope`, where
 every finding lies: the manifest file's name without `.tts.<ext>`
-(`bpsd/op106.tts.yaml` gives `op106`; a single finding in a file of
-another name gives its stem, `package` for a row placed at
+(`bpsd/op106.tts.yaml` gives `op106`; a manifest named `manifest.<ext>`,
+as manifests were named before `.tts.<ext>`, gives its folder's name,
+`bach/bwv1007/manifest.yaml` giving `bwv1007`; a single finding in a file
+of another name gives its stem, `package` for a row placed at
 `package.yaml`); where the findings lie in several
 manifest files, the top folder that holds them all (`bpsd`), or none.
 
