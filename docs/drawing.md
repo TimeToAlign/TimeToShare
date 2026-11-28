@@ -3185,6 +3185,15 @@ drawing at `(X, Y)` lies at the page position `(X − left + 16, Y − top +
 16)`, y downwards. Canvas units are CSS pixels in SVG, whose `viewBox`
 matches its unitless `width` and `height`, and points in TikZ.
 
+A writer may be given a **cut**, a rectangle `(CX, CY, CW, CH)` in canvas
+units, x to the right, y downwards, `CW` and `CH` positive. With a cut the
+page is the cut plus the margin, `PW = CW + 32` and `PH = CH + 32`,
+whatever the extent of the drawings, and a drawing at `(X, Y)` lies at the
+page position `(X − CX + 16, Y − CY + 16)` instead of the one above.
+Everything outside the page rectangle `(16, 16)`–`(16 + CW, 16 + CH)` is
+clipped, so a part of a drawing that crosses the cut's edge is drawn up to
+it. A writer still draws at least one drawing.
+
 ### 7.2 Element descriptors
 
 A member drawing becomes a list of SVG **element descriptors**, in this
@@ -3326,6 +3335,27 @@ the advance widths the layout measured. In text, `&`, `<` and `>` are written
 `&amp;`, `&lt;` and `&gt;`; in attribute values, so are they, and `"` as
 `&quot;`.
 
+With a cut (section 7.1), the `<svg>` line is
+followed by `<clipPath id="cut"><rect x="16" y="16" width="{CW}"
+height="{CH}"/></clipPath>` and `<g clip-path="url(#cut)">`, the drawings'
+groups come as before, and `</g>` precedes `</svg>`, each on its own line,
+the numbers formatted by the rule above. A writer has the option
+**embedded fonts**: right after the `<svg>` line, before any `<clipPath>`,
+it then writes the one line
+
+```
+<style>@font-face{font-family:"DejaVu Sans";src:url(data:font/ttf;base64,{T})}@font-face{font-family:"Noto Music";src:url(data:font/ttf;base64,{M})}</style>
+```
+
+where `{T}` and `{M}` are the standard base64 (RFC 4648 section 4, with
+padding, without line breaks) of the bundled files `DejaVuSans.ttf` and
+`NotoMusic-Regular.ttf`, so that the file looks the same in every viewer
+and can be rasterised in a browser. Without a cut and without embedded
+fonts the output is exactly the one shown above. The lines follow in this
+order: the `<svg>` line; the `<style>` line (embedded
+fonts); the `<clipPath>` line (cut); `<g clip-path="url(#cut)">` (cut); the
+drawings' groups; `</g>` (cut); `</svg>`.
+
 ### 7.4 TikZ profile
 
 Coordinates are bare numbers in points, y upwards: an SVG ordinate `y` of a
@@ -3357,6 +3387,20 @@ drawing is a `scope` shifted to the TikZ position of its block's bottom-left
 corner, `({px},{PH − py − H × z})` for the page position `(px, py)` of
 section 7.1 (`[shift={(…,…)}]`, with `,scale={z},transform shape` when `z`
 is not 1).
+
+With a cut (section 7.1), two lines follow the colour definitions, before
+the first scope:
+
+```
+\path[use as bounding box] (0,0) rectangle ({PW},{PH});
+\clip (16,16) rectangle ({16 + CW},{16 + CH});
+```
+
+the numbers formatted by section 7.3. The rectangle lies at the same
+values with y upwards, because the margin is the same on both sides. The
+first line is needed because TikZ's bounding box grows with every path,
+clipped or not, so that without it the page of a `standalone` document
+would not be the cut.
 
 Every descriptor of section 7.2 becomes one command, its attributes mapped
 one to one:
