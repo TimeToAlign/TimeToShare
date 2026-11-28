@@ -648,14 +648,20 @@ A selector is an object with any of these members:
   manifest, each held by the regions band of the timeline that holds it
   and drawn only where that band is displayed (section 2.4);
 - `facet`: a facet (section 2.1); it matches the bands drawing that facet;
-- `within`: the ID of a timeline or of a virtual timeline; it matches the
-  elements belonging to that timeline or to any of its descendants. A
-  virtual timeline has no descendants: what belongs to it, its line, its
-  chunks with their labels, leaders and boundaries, the bands of their
-  windows and its own named timestamps, and every drawing its chunks'
-  windows show of their sources (section 8.10), whatever timeline that
-  element belongs to, match its `within`, the drawings of the same
-  elements on their sources' cards not;
+- `within`: the ID of a timeline, of a virtual timeline or of a group.
+  A timeline's matches the elements belonging to that timeline or to any
+  of its descendants. A virtual timeline has no descendants: what belongs
+  to it, its line, its chunks with their labels, leaders and boundaries,
+  the bands of their windows and its own named timestamps, and every
+  drawing its chunks' windows show of their sources (section 8.10),
+  whatever timeline that element belongs to, match its `within`, the
+  drawings of the same elements on their sources' cards not. A group's
+  matches the elements its frame holds at any depth in the tree of
+  section 2.1 (section 8.1): its title, its members' cards and drawings
+  with their bands, ancestor lines and descendants, and the gaps of its
+  group elisions with their ellipses and labels; and only those
+  drawings: the same timeline drawn elsewhere, on an ancestor card behind
+  the frame or in another group's frame, does not match it;
 - `inside`: an element type; it matches the elements held, at any depth,
   by an element of that type in the tree of section 2.1 (so
   `{"element": "name", "inside": "ancestor"}` matches the names of ancestor
@@ -900,7 +906,7 @@ movement's band outranks the root's rule by rank 2 (section 2.5): after
 them, `{"select": {"addresses": [{"id": "#clt_3opbddrcd7p0z", "facet":
 "conversion_maps"}]}, "set": {"display": "inline"}}` shows the two maps of
 the Adagio sostenuto alone; a rule `within` a movement outranks one
-`within` the root by its depth (2 against 1). An editor's control that
+`within` the root by its depth (3 against 2). An editor's control that
 acts on a timeline and all its descendants writes the one rule `within`
 that timeline; where a descendant's own rule of the same facet outranks
 it, the descendants differ from the timeline, and the control shows its
@@ -916,15 +922,26 @@ ancestor cards, which lay out no band; it shows its state as pressed while
 all of them are displayed and as mixed while some are. Its one rule is
 `{"select": {"element": "band", "facet": F}}`, naming neither `addresses`
 nor `within`, which every timeline's own rule of that facet and every rule
-`within` a timeline of that facet outrank (section 2.5). A press removes
+`within` a timeline or a group of that facet outrank (section 2.5). A press removes
 each such rule that outranks it at one of these bands and states another
 value than the one asked, and states its rule `inline` or `none` or
 removes it, until none of the bands differs from what the press asks, so
 that one press settles; it never writes a
-timeline's own rule or a rule `within` a timeline. Its rule shows no band
+timeline's own rule or a rule `within` a timeline or a group. Its rule shows no band
 explicitly: where no band of the facet holds anything, a press states it
 `inline` or removes it, and an empty band is shown through its timeline's
-own control.
+own control. A control that acts on a group `G` writes the one rule
+`{"select": {"element": "band", "facet": F, "within": G}}`. It reads and
+acts like the bundle's control restricted to the group's frame: it reads
+the bands of facet `F` that the frame holds, that hold at least one
+element and that are laid out, and shows its state as pressed while all
+of them are displayed and as mixed where a timeline's own rule or a rule
+`within` a timeline, which outrank it, states otherwise at one of them; a
+press removes each such outranking rule that states another value than
+the one asked, and states its rule `inline` or `none` or removes it, so
+that one press settles. It never writes per-member rules, a timeline's
+own rule or a rule `within` a timeline, and, like the bundle's, its rule
+shows no band explicitly.
 
 ### 2.5 The cascade
 
@@ -948,8 +965,11 @@ The rank of a rule is, from the most to the least significant:
 1. its layer: a rule of a later layer outranks every rule of an
    earlier one;
 2. whether its selector names `addresses`;
-3. the depth of its `within`: none is 0, the root 1, its children 2, and
-   so on; deeper outranks shallower;
+3. the depth of its `within`: none is 0, a group 1, a root 2 (a virtual
+   timeline, its own root, included), its children 3, and so on; deeper
+   outranks shallower, so that a rule `within` a group outranks a rule
+   with no `within` and is outranked by every rule `within` a timeline
+   or a virtual timeline;
 4. whether its selector names `class`, `facet`, `coordinates` or
    `alternate`;
 5. whether its selector names `element`;
@@ -1701,11 +1721,13 @@ line lies at `yl − o` above and `yl + o` below.
 
 **Empty bands.** A band laid out at its own timeline's line is **shown
 explicitly** when the rule that sets its `display` (section 2.5, step 1)
-sets `inline` and its selector names `addresses` or `within`: a rule
+sets `inline` and its selector names `addresses` or a `within` naming a
+timeline: a rule
 written for that timeline's drawing, by the band's own address or by a
 `within` naming its timeline or one of its ancestors, as an editor's
 control writes it (section 2.4, One rule for a tree). A band whose
-`display` is `inline` by the initial value alone, or by a rule naming
+`display` is `inline` by the initial value alone, by a rule `within` a
+group, or by a rule naming
 neither, such as `{"select": {"facet": "regions"}, "set": {"display":
 "inline"}}`, which reaches every regions band of the manifest, is not
 shown explicitly, and no default shows a band explicitly (section 4):
@@ -3259,8 +3281,10 @@ wedges of the named timestamps' coordinates on it, primary and secondary,
 and their labels, each label beside its wedge and not held by it, and the
 cross-section lines of its timeline's named timestamps drawn there
 (section 8.3).
-`within` names a timeline at any depth of `timelines`; a timeline's depth
-(section 2.5) is its depth in its root's tree, the roots being 1.
+`within` names a timeline at any depth of `timelines`, a virtual timeline
+or a group; the depth of a `within` (section 2.5) is 1 for a group and,
+for a timeline, one more than its depth in its root's tree: 2 for a root
+and for a virtual timeline, its own root.
 
 ### 8.2 Horizontal
 

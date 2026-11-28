@@ -2609,7 +2609,8 @@ objects, each matched as a whole object), `domain`, `modality`, `class`
 `ContinuousPhysicalTimeline` for `seconds`, a conversion map's type, or
 the IRI of a class a region's `type` statement names),
 `facet` (the bands drawing that facet), `within` (a timeline and its
-descendants, or a virtual timeline and what its chunks' windows show),
+descendants, a virtual timeline and what its chunks' windows show, or a
+group and what its frame holds),
 `inside` (an element type that holds the element at any
 depth) and `coordinates` (`"primary"` or `"secondary"`: the wedges and
 labels of the named timestamps' primary coordinates, or of their secondary
