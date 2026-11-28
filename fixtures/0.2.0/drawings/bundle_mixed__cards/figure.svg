@@ -37,6 +37,7 @@
 <text data-id="timestamp_6" data-part="coordinate" x="797.9951" y="92.9634" text-anchor="middle" font-size="9" fill="#000000">1 920 px</text>
 <rect data-id="excerpt" data-part="card" x="289.7036" y="113.0859" width="545.052" height="67.4766" rx="5" fill="#B8BEC8"/>
 <rect data-id="excerpt" data-part="card" x="287.7036" y="111.0859" width="545.052" height="67.4766" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<polygon data-id="cmap_5" points="397.9951,157.0625 797.9951,157.0625 797.9951,159.0625 397.9951,159.0625" fill="none" stroke="#0050EF" stroke-width="1" opacity="0.35"/>
 <polygon data-id="cmap_6" points="397.9951,119.0859 797.9951,119.0859 797.9951,121.0859 397.9951,121.0859" fill="none" stroke="#0050EF" stroke-width="1"/>
 <line data-id="recording" x1="385.9951" y1="163.5625" x2="809.9951" y2="163.5625" stroke="#0050EF" stroke-width="3" stroke-dasharray="3 3" opacity="0.35"/>
 <polyline data-id="recording" points="382.9951,159.0625 378.4951,163.5625 382.9951,168.0625" fill="none" stroke="#0050EF" stroke-width="1.5" opacity="0.35"/>

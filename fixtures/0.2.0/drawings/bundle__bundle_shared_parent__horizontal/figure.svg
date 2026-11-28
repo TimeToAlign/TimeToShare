@@ -66,6 +66,7 @@
 <text data-id="group_1" data-part="name" x="175.4136" y="54.0229" text-anchor="start" font-size="11" fill="#000000">Exposition</text>
 <rect data-id="exposition" data-part="card" x="177.4136" y="62.6172" width="551.3901" height="106.9219" rx="5" fill="#B8BEC8"/>
 <rect data-id="exposition" data-part="card" x="175.4136" y="60.6172" width="551.3901" height="106.9219" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<polygon data-id="cmap_1" points="294.8037,146.0391 694.8037,146.0391 694.8037,148.0391 294.8037,148.0391" fill="none" stroke="#00CC00" stroke-width="1" stroke-dasharray="1 1" opacity="0.35"/>
 <polygon data-id="cmap_2" points="294.8037,86.0938 694.8037,86.0938 694.8037,88.0938 294.8037,88.0938" fill="none" stroke="#00CC00" stroke-width="1" stroke-dasharray="1 1"/>
 <polygon data-id="cmap_3" points="494.8037,81.0938 694.8037,81.0938 694.8037,83.0938 494.8037,83.0938" fill="none" stroke="#0050EF" stroke-width="1"/>
 <line data-id="score" x1="294.8037" y1="152.5391" x2="706.8037" y2="152.5391" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
@@ -107,6 +108,7 @@
 <text data-id="group_2" data-part="name" x="790.8037" y="47.0151" text-anchor="start" font-size="11" fill="#000000">Recapitulation</text>
 <rect data-id="recapitulation" data-part="card" x="792.8037" y="55.6094" width="551.3901" height="113.9297" rx="5" fill="#B8BEC8"/>
 <rect data-id="recapitulation" data-part="card" x="790.8037" y="53.6094" width="551.3901" height="113.9297" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<polygon data-id="cmap_1" points="910.1938,146.0391 1310.1938,146.0391 1310.1938,148.0391 910.1938,148.0391" fill="none" stroke="#00CC00" stroke-width="1" stroke-dasharray="1 1" opacity="0.35"/>
 <polygon data-id="cmap_4" points="1110.1938,75.5859 1310.1938,75.5859 1310.1938,77.5859 1110.1938,77.5859" fill="none" stroke="#00CC00" stroke-width="1" stroke-dasharray="1 1"/>
 <line data-id="score" x1="898.1938" y1="152.5391" x2="1310.1938" y2="152.5391" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
 <polyline data-id="score" points="895.1938,148.0391 890.6938,152.5391 895.1938,157.0391" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
