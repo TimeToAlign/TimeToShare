@@ -134,7 +134,7 @@
         },
         "is_segment_line": {
           "type": "boolean",
-          "description": "Whether the timeline is a segment line: a timeline containing only contiguous segments. Its children are its segments: each shares the segment line's unit, as every child shares its parent's; they are contiguous from 0 in offset order (a segment of unknown length ends where its successor starts) and end at its length where both are known, all with one is_segment_line value; segments that are segment lines themselves make a nested segment line. Contiguity and the one is_segment_line value are checked after the schema.",
+          "description": "Whether the timeline is a segment line: a timeline containing only contiguous segments. Its children are its segments: each shares the segment line's unit, as every child shares its parent's; they are contiguous from 0 in offset order (a segment of unknown length ends where its successor starts) and end at its length where both are known. Each segment may itself be a segment line or not, independently of its siblings; where it is one, the line is a nested segment line. Contiguity is checked after the schema.",
           "default": false
         },
         "meta": {
