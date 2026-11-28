@@ -664,9 +664,12 @@ A selector is an object with any of these members:
   matches the elements its frame holds at any depth in the tree of
   section 2.1 (section 8.1): its title, its members' cards and drawings
   with their bands, ancestor lines and descendants, and the gaps of its
-  group elisions with their ellipses and labels; and only those
-  drawings: the same timeline drawn elsewhere, on an ancestor card behind
-  the frame or in another group's frame, does not match it;
+  group elisions with their ellipses and labels, those carried into an
+  ancestor card behind the frame included: the frame holds them (sections
+  8.1 and 8.9), though they are drawn behind it, since they belong to the
+  group's elisions; and only those drawings: the same timeline drawn
+  elsewhere, on an ancestor card behind the frame or in another group's
+  frame, does not match it;
 - `inside`: an element type; it matches the elements held, at any depth,
   by an element of that type in the tree of section 2.1 (so
   `{"element": "name", "inside": "ancestor"}` matches the names of ancestor
@@ -1741,14 +1744,15 @@ line lies at `yl − o` above and `yl + o` below.
 **Empty bands.** A band laid out at its own timeline's line is **shown
 explicitly** when the rule that sets its `display` (section 2.5, step 1)
 sets `inline` and its selector names `addresses` or a `within` naming a
-timeline: a rule
+timeline or a virtual timeline: a rule
 written for that timeline's drawing, by the band's own address or by a
 `within` naming its timeline or one of its ancestors, as an editor's
 control writes it (section 2.4, One rule for a tree). A band whose
 `display` is `inline` by the initial value alone, by a rule `within` a
 group, or by a rule naming
 neither, such as `{"select": {"facet": "regions"}, "set": {"display":
-"inline"}}`, which reaches every regions band of the manifest, is not
+"inline"}}`, which reaches every regions band of the manifest, or the
+rule of a control acting on the whole bundle (section 2.4), is not
 shown explicitly, and no default shows a band explicitly (section 4):
 such a band is present only when it draws an element, so a drawing that
 shows no band explicitly is laid out as it would be without this
@@ -3700,8 +3704,11 @@ timestamps' coordinates on them, from `A1` to `Ak`, each ancestor's in
 the order of its first fit (section 8.3), first among its wedges; their
 names, from `A1` to `Ak`, first among its names; the labels of those
 coordinates, from `A1` to `Ak`, each ancestor's in the same order, first
-among its marker labels; the labels of their regions, from `A1` to
-`Ak`, in the order of their regions, first among its region labels;
+among its marker labels; the leaders of the labels of their regions,
+from `A1` to `Ak`, each ancestor's in the order of those labels, first
+among the leaders of its region labels; the labels of their regions,
+from `A1` to `Ak`, in the order of their regions, first among its region
+labels;
 and the cross-section lines of their
 timelines' named timestamps, from `A1` to `Ak`, each ancestor's in
 canonical order, first among its cross-section lines. After the last item
