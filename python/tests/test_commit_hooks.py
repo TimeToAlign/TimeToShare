@@ -876,12 +876,18 @@ def staged(repo: Path, path: str, text: str = "x\n") -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["README.md", "release-please-config.json", "code/align.py"]
+    "path",
+    [
+        "README.md",
+        "release-please-config.json",
+        ".github/workflows/check.yml",
+        "code/align.py",
+    ],
 )
 def test_a_change_without_data_is_not_compared(
     broken: Path, capsys: pytest.CaptureFixture, path: str
 ) -> None:
-    staged(broken, path, '{"packages": {".": {}}}\n')
+    staged(broken, path, '{"packages": {".": {"package-name": "timetoshare"}}}\n')
     assert prepared(broken, "describe the dataset\n", "message") == (
         0,
         "describe the dataset\n",
@@ -961,6 +967,52 @@ def test_a_staged_table_a_manifest_names_is_compared(
         "timetoshare: error: this commit removes row claim_18 of "
         "match_claims.parquet; write remove(...)!: and a BREAKING CHANGE footer\n",
     )
+
+
+def test_a_manifest_named_as_before_is_compared(
+    repo: Path, capsys: pytest.CaptureFixture
+) -> None:
+    pq = pytest.importorskip("pyarrow.parquet")
+    from timetoshare.tables import fixture_path
+
+    folder = repo / "bach" / "bwv1007"
+    folder.mkdir(parents=True)
+    (folder / "manifest.yaml").write_text(
+        dumps(
+            {
+                "timetoshare": "0.2.0",
+                "timelines": [{"id": "#clt_1", "unit": "quarters", "length": [8, 1]}],
+                "resources": [
+                    {
+                        "id": "#claims",
+                        "type": "MatchClaim",
+                        "timelines": ["#clt_1"],
+                        "url": "match_claims.parquet",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    pq.write_table(
+        pq.read_table(fixture_path("match_claims.parquet")),
+        folder / "match_claims.parquet",
+    )
+    git(repo, "add", ".")
+    git(repo, "commit", "--quiet", "-m", "feat(bwv1007): add the suite")
+    git(repo, "rm", "--quiet", "-r", "bach")
+    removal = (
+        "remove(manifest)!: drop the suite\n\n"
+        "BREAKING CHANGE: removes bach/bwv1007/manifest.yaml\n"
+    )
+    assert prepared(repo, "drop the suite\n", "message") == (0, removal)
+    assert capsys.readouterr().err == ""
+    assert checked(repo, "feat(manifest): drop the suite\n", capsys) == (
+        1,
+        "timetoshare: error: this commit removes bach/bwv1007/manifest.yaml; "
+        "write remove(...)!: and a BREAKING CHANGE footer\n",
+    )
+    assert checked(repo, removal, capsys) == (0, "")
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="git hooks run by sh")

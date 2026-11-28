@@ -3863,13 +3863,29 @@ top-level `op106.tts.yml` all `op106`, `op106.minimal.tts.yaml`
 `op106.minimal`); two manifests under one top folder give the top folder
 (`bpsd`), under two none; and the findings are sorted by path, kind and ID
 whatever order the changes were made in. **Which files are manifests.**
-`tree_step` takes as a manifest only a file named `<name>.tts.yaml`,
-`.tts.yml` or `.tts.json`: beside `x.tts.yaml`, a `package.yaml` listing no
-tables and a plain `notes.yaml`, both holding `timetoshare`, are neither
-compared nor read, so removing both from the later tree, or making them
-unreadable there, gives no finding, while the same removal of `x.tts.yaml`
-gives `removed_manifest` (that a `.tts.json` rewrite of a `.tts.yaml` is
-the same manifest is the case `yaml_to_json`). Numbers by value: the LinearMap's
+`tree_step` takes as a manifest a file named `<name>.tts.yaml`, `.tts.yml`
+or `.tts.json`, and, since comparisons must also see a state whose
+manifests carry the names from before `.tts.<ext>`, a `.yaml`, `.yml` or
+`.json` file whose top-level mapping holds `timetoshare`. Beside
+`x.tts.yaml`, the earlier tree holds a `package.yaml` listing no tables
+(holding `timetoshare`), a workflow `.github/workflows/check.yml` and a
+`release-please-config.json`, both holding the word `timetoshare` only
+nested, and `bach/bwv1007/manifest.yaml`, the base manifest; the later
+tree holds `x.tts.yaml` alone. The one finding is `removed_manifest`,
+major, at `bach/bwv1007/manifest.yaml`: the package, the workflow and the
+configuration are no manifests. Written in the later tree as
+`timetoshare: "0.2.0"` followed by a broken list, that file is a manifest
+that cannot be read (`unreadable_manifest`, undetermined); as the broken
+list alone it holds no `timetoshare` and is no manifest, so the one
+finding is `removed_manifest` again. Such files are matched by their path
+without the extension: `bach/bwv1007/manifest.yaml` rewritten as
+`bach/bwv1007/manifest.json` is no change, while renamed to
+`bach/bwv1007.tts.yaml` with equal content it is `removed_manifest`,
+major, plus `added_manifest`, minor (that a `.tts.json` rewrite of a
+`.tts.yaml` is the same manifest is the case `yaml_to_json`). A table that
+such a manifest names is compared as any: the MatchClaim table beside
+`claims.yaml` without the row `claim_18` gives `removed_row`, major, ID
+`claim_18`. Numbers by value: the LinearMap's
 `scalar` and `offset` written `2`/`[1, 2]`, `[2, 1]`/`[2, 4]` and
 `[4, 2]`/`0.5` give no finding against `2.0`/`[1, 2]`; an offset `0.1`
 against `[1, 10]` is `edited` (a float's exact binary value); a break's
@@ -3895,8 +3911,10 @@ does not rise.
 commits equals the step between their trees, the staged change is read
 from the index (a change left unstaged is not seen), and `HEAD` in a
 repository without commits is the empty tree, so a staged manifest is
-`added_manifest`; a staged `notes.yaml` holding `timetoshare` gives no
-finding. Only manifests and the files their resources name are
+`added_manifest`; staged beside it, `bach/bwv1007/manifest.yaml` holding
+the same manifest is a second `added_manifest`, while
+`.github/workflows/check.yml` and `release-please-config.json`, which hold
+the word `timetoshare` only nested, give no finding. Only manifests and the files their resources name are
 read: a repository holding a manifest marked `export-ignore`, the audio
 file its resource names and an unrelated text file materialises exactly
 the manifest and the audio file on both sides, and the changed audio is
@@ -4018,7 +4036,9 @@ required smudge filter that fails (`filter.broken.smudge = false`) cannot
 be compared at all, and every comparison there ends in `commit-msg`
 exiting 1 with `timetoshare: the staged change cannot be read: `. Staging
 `README.md`, `release-please-config.json` (a `.json` that is no
-manifest) or `code/align.py` there leaves `-m "describe the dataset"`
+manifest), `.github/workflows/check.yml` (a `.yml` that is none) or
+`code/align.py` there, each holding the word `timetoshare` only nested,
+leaves `-m "describe the dataset"`
 untouched with nothing on standard error, and `commit-msg` passes `docs:
 describe the dataset` with nothing on standard error; `remove: x` passes
 with the one warning `remove names a removal; this commit removes
@@ -4032,6 +4052,16 @@ is refused as removing `base.tts.yaml` (`removed_manifest` with
 beside `claims.tts.yaml`, whose MatchClaim resource names
 `match_claims.parquet` (the table fixture's rows), staging the table
 without the row `claim_18` refuses `docs: x` as removing that row.
+**A manifest named as before `.tts.<ext>`**: in a repository whose commit
+holds `bach/bwv1007/manifest.yaml`, whose MatchClaim resource names the
+table fixture's `match_claims.parquet` beside it, `git rm` of both makes
+`prepare-commit-msg` turn `-m "drop the suite"` into `remove(manifest)!:
+drop the suite`, a blank line and `BREAKING CHANGE: removes
+bach/bwv1007/manifest.yaml` (the removal of a manifest file is one finding
+naming the file, which covers its IDs and the tables only it names), and
+`commit-msg` refuses `feat(manifest): drop the suite` as removing that
+file and accepts the written removal silently (without the content
+test, the hook wrote no type and warned that `remove` removes nothing).
 Amends are judged by the paths staged against the amended commit's
 parent: in the repository with the failing filter, amending a commit that
 only added `code/align.py` with another change to it commits silently,
@@ -4103,7 +4133,11 @@ later removal is reported (`is tagged v0.1.0`) and exits 0. At `0.1.1`
 after `v0.1.0` a removal `fails` with `release_problem`'s sentence and
 exits 2, while an added region `passes`, an addition taking the last
 number below 1.0.0. Restoring the sketch at `0.2.1` after `v0.1.0` held it
-and `v0.2.0` removed it fails as `a change is refused`. A table of the
+and `v0.2.0` removed it fails as `a change is refused`. From `v0.1.0`, whose
+manifest is `score/manifest.yaml` (the naming before `.tts.<ext>`), to
+`score.tts.yaml` with the same content at `0.1.1`, the check reports
+`removed_manifest` with `added_manifest` and fails, the release allowing
+changes up to minor. A table of the
 type Note whose bytes change gives `changed_table`, undetermined: at a
 release (`0.2.0` after `v0.1.0`) it `fails: a change is undetermined` and
 exits 2 although the release allows any change; at the tagged `0.1.0`

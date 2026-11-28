@@ -339,20 +339,57 @@ def test_one_manifest_gives_its_name_without_tts_ext(
     assert renamed_trees(tmp_path, *paths).scope == scope
 
 
-def test_only_files_named_tts_are_manifests(tmp_path: Path) -> None:
+WORKFLOW = "on: push\njobs:\n  check:\n    steps:\n    - run: timetoshare validate\n"
+"""A workflow holding the word ``timetoshare`` only nested."""
+
+CONFIG = '{"packages": {".": {"package-name": "timetoshare-data"}}}\n'
+"""A release-please configuration holding the word only nested."""
+
+OLD_NAME = "bach/bwv1007/manifest.yaml"
+
+
+def found(report: StepReport) -> list[tuple[str, str, str]]:
+    return [(f.kind, f.step, f.path) for f in report.findings]
+
+
+def test_which_files_are_manifests(tmp_path: Path) -> None:
     old, new = tmp_path / "old", tmp_path / "new"
     for side in (old, new):
         write(side / "x.tts.yaml", base())
-    for name in ("package.yaml", "notes.yaml"):
-        write(old / name, base())
-    assert tree_step(old, new).findings == ()
-    for name in ("package.yaml", "notes.yaml"):
-        (new / name).write_text("timelines: [\n", encoding="utf-8")
-    assert tree_step(old, new).findings == ()
-    (new / "x.tts.yaml").unlink()
-    assert [(f.kind, f.step, f.path) for f in tree_step(old, new).findings] == [
-        ("removed_manifest", "major", "x.tts.yaml")
+    write(old / "package.yaml", base())
+    write(old / OLD_NAME, base())
+    (old / ".github" / "workflows").mkdir(parents=True)
+    (old / ".github" / "workflows" / "check.yml").write_text(WORKFLOW, "utf-8")
+    (old / "release-please-config.json").write_text(CONFIG, encoding="utf-8")
+    assert found(tree_step(old, new)) == [("removed_manifest", "major", OLD_NAME)]
+    (new / "bach" / "bwv1007").mkdir(parents=True)
+    broken = new / OLD_NAME
+    broken.write_text('timetoshare: "0.2.0"\ntimelines: [\n', encoding="utf-8")
+    assert found(tree_step(old, new)) == [
+        ("unreadable_manifest", "undetermined", OLD_NAME)
     ]
+    broken.write_text("timelines: [\n", encoding="utf-8")
+    assert found(tree_step(old, new)) == [("removed_manifest", "major", OLD_NAME)]
+
+
+def test_a_manifest_named_as_before_is_matched_without_its_extension(
+    tmp_path: Path,
+) -> None:
+    old, new = tmp_path / "old", tmp_path / "new"
+    write(old / OLD_NAME, base())
+    (new / "bach" / "bwv1007").mkdir(parents=True)
+    (new / "bach" / "bwv1007" / "manifest.json").write_text(
+        dumps(base(), serialization="json"), encoding="utf-8"
+    )
+    assert tree_step(old, new).findings == ()
+    shutil.rmtree(new)
+    write(new / "bach" / "bwv1007.tts.yaml", base())
+    report = tree_step(old, new)
+    assert found(report) == [
+        ("added_manifest", "minor", "bach/bwv1007.tts.yaml"),
+        ("removed_manifest", "major", OLD_NAME),
+    ]
+    assert report.step == "major"
 
 
 def test_no_scope_over_two_top_level_manifests(tmp_path: Path) -> None:
@@ -429,6 +466,24 @@ def test_a_removed_row_is_major(tmp_path: Path) -> None:
         "undetermined": False,
         "findings": [{"kind": "removed_row", "step": "major", "id": "claim_18"}],
     }
+
+
+def test_a_table_a_manifest_named_as_before_names_is_compared(tmp_path: Path) -> None:
+    pq = pytest.importorskip("pyarrow.parquet")
+    pa = pytest.importorskip("pyarrow")
+    from timetoshare.tables import fixture_path
+
+    rows = claim_rows()
+    fewer = [row for row in rows if row["id"] != "claim_18"]
+    schema = pq.read_table(fixture_path("match_claims.parquet")).schema
+    for side, held in (("old", rows), ("new", fewer)):
+        write(tmp_path / side / "claims.yaml", table_manifest())
+        table = pa.Table.from_pylist(held, schema=schema)
+        pq.write_table(table, tmp_path / side / "match_claims.parquet")
+    report = tree_step(tmp_path / "old", tmp_path / "new")
+    assert [(f.kind, f.step, f.path, f.id) for f in report.findings] == [
+        ("removed_row", "major", "claims.yaml", "claim_18")
+    ]
 
 
 def test_an_added_row_is_minor(tmp_path: Path) -> None:
@@ -631,8 +686,12 @@ def test_a_repository_without_commits_is_empty(
     shutil.copy(
         VERSIONS / "region_added" / "old" / "base.tts.yaml", repo / "base.tts.yaml"
     )
-    shutil.copy(repo / "base.tts.yaml", repo / "notes.yaml")
-    git(repo, "add", "base.tts.yaml", "notes.yaml")
+    (repo / "bach" / "bwv1007").mkdir(parents=True)
+    shutil.copy(repo / "base.tts.yaml", repo / OLD_NAME)
+    (repo / ".github" / "workflows").mkdir(parents=True)
+    (repo / ".github" / "workflows" / "check.yml").write_text(WORKFLOW, "utf-8")
+    (repo / "release-please-config.json").write_text(CONFIG, encoding="utf-8")
+    git(repo, "add", "base.tts.yaml")
     assert summary(git_step("HEAD", None, repo)) == {
         "step": "minor",
         "scope": "base",
@@ -640,6 +699,11 @@ def test_a_repository_without_commits_is_empty(
         "undetermined": False,
         "findings": [{"kind": "added_manifest", "step": "minor", "id": None}],
     }
+    git(repo, "add", ".")
+    assert found(git_step("HEAD", None, repo)) == [
+        ("added_manifest", "minor", OLD_NAME),
+        ("added_manifest", "minor", "base.tts.yaml"),
+    ]
 
 
 def test_two_commits_and_the_index(

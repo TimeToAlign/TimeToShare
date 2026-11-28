@@ -3661,10 +3661,15 @@ change and one line per finding (`--json` for the whole report): between
 two directories, between two git references of the repository `--repo`
 (default `.`), or between a reference and the changes staged for the next
 commit, when the second argument is left out; OLD `-` is the empty tree,
-the state before a first release. In each state, the manifests are exactly
-the files whose names end `.tts.yaml`, `.tts.yml` or `.tts.json` and that
-read as an object holding `timetoshare`; any other YAML or JSON file is
-none, and a `package.yaml` is read for the tables it lists, never
+the state before a first release. In each state, the manifests are the
+files whose names end `.tts.yaml`, `.tts.yml` or `.tts.json` and that
+read as an object holding `timetoshare`, and, so that a state whose
+manifests still carry the names from before `.tts.<ext>` is compared
+whole, every other `.yaml`, `.yml` or `.json` file whose top-level
+mapping holds `timetoshare`, matched by its path without the extension
+(`bach/bwv1007/manifest.yaml` and `bach/bwv1007/manifest.json` are one
+manifest, and renaming either to `bach/bwv1007.tts.yaml` is a removal and an
+addition); a `package.yaml` is read for the tables it lists, never
 validated or compared as a manifest. A manifest is matched across the two states by
 its path without `.tts.<ext>`, so that `bpsd/op106.tts.yaml` and
 `bpsd/op106.tts.json` are one manifest. From git it reads only the

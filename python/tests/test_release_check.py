@@ -167,6 +167,43 @@ def test_a_reused_id_fails_a_release(repo: Path, capsys: pytest.CaptureFixture) 
     )
 
 
+def test_a_manifest_named_as_before_is_compared_from_its_tag(
+    repo: Path, capsys: pytest.CaptureFixture
+) -> None:
+    (repo / "score").mkdir()
+    shutil.copy(
+        VERSIONS / "region_added" / "old" / "base.tts.yaml",
+        repo / "score" / "manifest.yaml",
+    )
+    (repo / ".release-please-manifest.json").write_text(
+        '{".": "0.1.0"}\n', encoding="utf-8"
+    )
+    git(repo, "add", ".")
+    git(repo, "commit", "--quiet", "-m", "first")
+    git(repo, "tag", "v0.1.0")
+    git(repo, "mv", "score/manifest.yaml", "score.tts.yaml")
+    (repo / ".release-please-manifest.json").write_text(
+        '{".": "0.1.1"}\n', encoding="utf-8"
+    )
+    git(repo, "add", ".")
+    git(repo, "commit", "--quiet", "-m", "second")
+    assert checked(repo, capsys) == (
+        2,
+        [
+            "the data from v0.1.0 to HEAD",
+            "step: major",
+            "scope: -",
+            "release: 0.1.0 to 0.1.1 allows changes up to minor",
+            "minor\tadded_manifest\tscore.tts.yaml\t-\tthe manifest score.tts.yaml",
+            "major\tremoved_manifest\tscore/manifest.yaml\t-\tthe manifest "
+            "score/manifest.yaml",
+            "fails: a release from 0.1.0 to 0.1.1 allows changes up to minor; "
+            "the change requires major",
+        ],
+        "",
+    )
+
+
 def undetermined(repo: Path, version: str) -> None:
     """A tag ``v0.1.0`` holding a table of a type that is not compared, and a
     later commit changing its bytes."""

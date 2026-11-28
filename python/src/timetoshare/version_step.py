@@ -26,6 +26,16 @@ canonical order, elements matched by their IDs:
 A file that is a manifest in one state and cannot be read in the other is
 **undetermined**, as is a changed table that cannot be compared by rows.
 
+In each state a manifest file is a file named ``<name>.tts.yaml``,
+``.tts.yml`` or ``.tts.json``, or a ``.yaml``, ``.yml`` or ``.json`` file
+other than ``package.yaml`` whose top-level mapping holds ``timetoshare``,
+as manifests were named before ``.tts.<ext>``, so that a state holding
+manifests of either naming is compared whole. Manifests are matched by their
+path without ``.tts.<ext>``, or without ``.yaml``, ``.yml`` or ``.json``
+(``bach/bwv1007/manifest.yaml`` is ``bach/bwv1007/manifest``), so renaming
+``manifest.yaml`` to ``<name>.tts.yaml`` is a removal and an addition, as
+any rename of a manifest file is.
+
 ``manifest_step`` compares two manifests, ``tree_step`` two directories and
 ``git_step`` two git references (or a reference and the staged changes). Each
 change is a :class:`Finding`; a :class:`StepReport` holds them with the step
@@ -758,6 +768,94 @@ def _manifest_of(text: bytes) -> dict[str, Any] | None:
     return value
 
 
+_PLAIN_SUFFIXES = (".yaml", ".yml", ".json")
+"""The endings of a file that is a manifest by its content alone, the names
+manifests had before ``.tts.<ext>``."""
+
+_MARKER = b"timetoshare"
+
+
+def _plainly_named(path: str) -> bool:
+    """Whether a file is a manifest only if its content says so: a ``.yaml``,
+    ``.yml`` or ``.json`` file not named ``.tts.<ext>`` and no
+    ``package.yaml``."""
+    return (
+        path.endswith(_PLAIN_SUFFIXES)
+        and not is_manifest_name(path)
+        and PurePosixPath(path).name != PACKAGE_FILE
+    )
+
+
+def _declares_format(text: bytes) -> bool:
+    """Whether a text's top-level mapping holds the key ``timetoshare``.
+
+    A text without the word is none, unread. Any other is walked over the
+    events of libyaml's parser (a JSON text is YAML to it) and never built;
+    the walk ends at the key, so a fault after it leaves the text a
+    manifest (one that cannot be read), a fault before it no manifest. A
+    JSON text the YAML parser refuses is read by :func:`json.loads`.
+    """
+    if _MARKER not in text:
+        return False
+    try:
+        decoded = text.decode("utf-8").removeprefix("﻿")
+    except UnicodeDecodeError:
+        return False
+    # The open collections, the outermost first: [is a mapping, a key is awaited].
+    frames: list[list[bool]] = []
+    try:
+        for event in yaml.parse(decoded, Loader=_YAML_PARSER):
+            if isinstance(event, yaml.MappingEndEvent | yaml.SequenceEndEvent):
+                frames.pop()
+                if not frames:
+                    return False
+                continue
+            if not isinstance(event, yaml.NodeEvent):
+                continue
+            if not frames:
+                if not isinstance(event, yaml.MappingStartEvent):
+                    return False
+                frames.append([True, True])
+                continue
+            parent = frames[-1]
+            if parent[0]:
+                if (
+                    len(frames) == 1
+                    and parent[1]
+                    and isinstance(event, yaml.ScalarEvent)
+                    and event.value == "timetoshare"
+                ):
+                    return True
+                parent[1] = not parent[1]
+            if isinstance(event, yaml.CollectionStartEvent):
+                frames.append([isinstance(event, yaml.MappingStartEvent), True])
+    except (yaml.YAMLError, RecursionError):
+        if decoded.lstrip(" \t\n\r")[:1] != "{":
+            return False
+        try:
+            value = json.loads(decoded)
+        except (ValueError, RecursionError):
+            return False
+        return isinstance(value, dict) and "timetoshare" in value
+    return False
+
+
+def _state_key(path: str) -> str:
+    """The key a manifest file is matched by across two states: its path
+    without ``.tts.<ext>``, or for a file a manifest by its content alone,
+    without ``.yaml``, ``.yml`` or ``.json``."""
+    if is_manifest_name(path):
+        return manifest_key(path)
+    return PurePosixPath(path).with_suffix("").as_posix()
+
+
+def _named_first(path: str) -> tuple[bool, str]:
+    """The order in which a state's manifest files claim their keys: those
+    named ``.tts.<ext>`` first, so that one beside a file of its key that is
+    a manifest by content alone is the one compared."""
+    return (not is_manifest_name(path), path)
+
+
 _Read = dict[bytes, dict[str, Any] | None | str]
 """The documents of a comparison by their bytes: the value read, or the
 reason they cannot be read; one text is read once, whichever tree holds it."""
@@ -783,28 +881,39 @@ def _read_once(text: bytes, read: _Read) -> dict[str, Any] | None:
 def _manifests(
     root: Path, read: _Read
 ) -> tuple[dict[str, tuple[str, dict[str, Any]]], dict[str, tuple[str, str]]]:
-    """The manifests under a directory, the files outside ``.git`` named
-    ``<name>.tts.yaml``, ``.tts.yml`` or ``.tts.json`` that hold one, by their
-    path without ``.tts.<ext>``, and the files so named that cannot be read,
-    with the reason."""
+    """The manifests under a directory, by :func:`_state_key`, and the
+    manifest files that cannot be read, with the reason.
+
+    A manifest file is a file outside ``.git`` named ``<name>.tts.yaml``,
+    ``.tts.yml`` or ``.tts.json``, or a ``.yaml``, ``.yml`` or ``.json`` file
+    other than ``package.yaml`` whose top-level mapping holds
+    ``timetoshare`` (:func:`_declares_format`), as manifests were named
+    before ``.tts.<ext>``."""
     found: dict[str, tuple[str, dict[str, Any]]] = {}
     unreadable: dict[str, tuple[str, str]] = {}
     if not root.is_dir():
         return found, unreadable
-    for file in sorted(root.rglob("*")):
-        relative = file.relative_to(root)
-        if ".git" in relative.parts or not is_manifest_name(file.name):
+    files = (
+        (file, file.relative_to(root).as_posix())
+        for file in root.rglob("*")
+        if ".git" not in file.relative_to(root).parts
+        and (is_manifest_name(file.name) or _plainly_named(file.name))
+        and file.is_file()
+    )
+    for file, relative in sorted(files, key=lambda item: _named_first(item[1])):
+        text = file.read_bytes()
+        if not is_manifest_name(relative) and not _declares_format(text):
             continue
-        if not file.is_file():
+        key = _state_key(relative)
+        if key in found or key in unreadable:
             continue
-        key = manifest_key(relative.as_posix())
         try:
-            value = _read_once(file.read_bytes(), read)
+            value = _read_once(text, read)
         except ValueError as error:
-            unreadable.setdefault(key, (relative.as_posix(), str(error)))
+            unreadable[key] = (relative, str(error))
             continue
         if value is not None:
-            found.setdefault(key, (relative.as_posix(), value))
+            found[key] = (relative, value)
     return found, unreadable
 
 
@@ -1342,10 +1451,12 @@ def tree_step(old_root: Path, new_root: Path) -> StepReport:
 
     A manifest is every file outside ``.git`` named ``<name>.tts.yaml``,
     ``<name>.tts.yml`` or ``<name>.tts.json`` that ``loads`` reads as an
-    object holding ``timetoshare``; any other file, ``package.yaml``
-    included, is none. Manifests are matched by their path without
-    ``.tts.<ext>``, so a manifest rewritten in another serialization is the
-    same manifest. A file that is a manifest in
+    object holding ``timetoshare``, and every other ``.yaml``, ``.yml`` or
+    ``.json`` file whose top-level mapping holds that key (the naming before
+    ``.tts.<ext>``), ``package.yaml`` excepted; any other file is none.
+    Manifests are matched by their path without ``.tts.<ext>`` (without the
+    extension for the other naming), so a manifest rewritten in another
+    serialization is the same manifest. A file that is a manifest in
     one tree and cannot be read in the other gives ``unreadable_manifest``,
     undetermined, never a removal or an addition. For a resource of the type
     ``MatchClaim`` in both states whose file's bytes
@@ -1531,6 +1642,65 @@ def _manifest_files(
     }
 
 
+def _marked(repo: Path, ref: str | None, files: Mapping[str, str]) -> dict[str, str]:
+    """The files of a reference's tree, or of the index for ``None``, that
+    may be manifests by their content alone (:func:`_plainly_named`) and
+    whose bytes hold the word ``timetoshare``, each with its blob; git
+    searches the blobs (``git grep``), so no other file is read here.
+
+    Raises:
+        ValueError: If git fails.
+    """
+    if ref is None:
+        state = ["--cached"]
+    else:
+        tree = _git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{tree}}")
+        if tree.returncode:
+            raise _failed(tree)
+        state = [tree.stdout.decode().strip()]
+    done = _git(
+        repo,
+        "grep",
+        "--no-recurse-submodules",
+        "--no-color",
+        "--full-name",
+        "-l",
+        "-z",
+        "-F",
+        "-e",
+        _MARKER.decode(),
+        *state,
+        "--",
+        *(f"*{suffix}" for suffix in _PLAIN_SUFFIXES),
+    )
+    if done.returncode not in (0, 1):
+        raise _failed(done)
+    prefix = "" if ref is None else f"{state[0]}:"
+    found: dict[str, str] = {}
+    for entry in done.stdout.decode("utf-8", errors="surrogateescape").split("\0"):
+        path = entry.removeprefix(prefix)
+        if entry and path in files and _plainly_named(path):
+            found[path] = files[path]
+    return found
+
+
+def _manifest_texts(
+    repo: Path, ref: str | None, files: Mapping[str, str], *, packages: bool = False
+) -> dict[str, bytes]:
+    """The manifest files of a reference's tree, or of the index for
+    ``None``, with their bytes: those named ``.tts.<ext>`` and those that
+    are manifests by their content alone (:func:`_declares_format`); with
+    ``packages`` the ``package.yaml`` files too."""
+    named = _manifest_files(files, packages=packages)
+    marked = _marked(repo, ref, files)
+    texts = _blobs(repo, {*named.values(), *marked.values()})
+    written = {path: texts[blob] for path, blob in named.items()}
+    for path, blob in marked.items():
+        if _declares_format(texts[blob]):
+            written[path] = texts[blob]
+    return written
+
+
 _LISTS = ("resources", "tables")
 """The members of a document whose entries name files by their ``url``."""
 
@@ -1656,14 +1826,13 @@ def _held_files(files: Mapping[str, str], named: str) -> Iterator[str]:
 
 
 def _documents(
-    repo: Path, files: Mapping[str, str]
+    repo: Path, ref: str | None, files: Mapping[str, str]
 ) -> tuple[dict[str, bytes], set[str]]:
-    """A tree's manifest files and ``package.yaml`` files with their bytes, and
-    the files the resources of the manifests among them name (a folder's
-    files directly inside it) and the tables a ``package.yaml`` lists."""
-    documents = _manifest_files(files, packages=True)
-    texts = _blobs(repo, set(documents.values()))
-    written = {path: texts[blob] for path, blob in documents.items()}
+    """A tree's manifest files (:func:`_manifest_texts`) and ``package.yaml``
+    files with their bytes, and the files the resources of the manifests
+    among them name (a folder's files directly inside it) and the tables a
+    ``package.yaml`` lists."""
+    written = _manifest_texts(repo, ref, files, packages=True)
     named = {
         held
         for path, text in written.items()
@@ -1748,8 +1917,10 @@ def _materialise(
     """Write the manifests of a reference's tree, or of the index for ``None``,
     and the table files their resources name, into ``target``.
 
-    Only the files named ``<name>.tts.yaml``, ``.tts.yml`` or ``.tts.json``
-    and the ``package.yaml`` files, the files the resources of the manifests
+    Only the manifest files (those named ``<name>.tts.yaml``, ``.tts.yml``
+    or ``.tts.json``, and the ``.yaml``, ``.yml`` and ``.json`` files whose
+    top-level mapping holds ``timetoshare``, found by ``git grep`` for the
+    word) and the ``package.yaml`` files, the files the resources of the manifests
     among them name (a folder's files directly inside it) and the tables a
     ``package.yaml`` lists are read from git, whatever the repository's
     ``export-ignore`` attributes say; a table file of the same path and blob
@@ -1759,7 +1930,7 @@ def _materialise(
     files = _files(repo, ref)
     if files is None:
         return
-    written, named = _documents(repo, files)
+    written, named = _documents(repo, ref, files)
     data = {**written, **_checked_out(repo, files, named, {} if read is None else read)}
     for path, content in data.items():
         file = target / PurePosixPath(path)
@@ -1802,6 +1973,48 @@ def _names(named: str, path: str) -> bool:
     return path.startswith(named) and "/" not in path[len(named) :]
 
 
+def _declared_on_either_side(repo: Path, old_ref: str, paths: list[str]) -> bool:
+    """Whether one of the paths is, in ``old_ref``'s tree or in the index, a
+    file whose top-level mapping holds ``timetoshare``. Both sides are read
+    by one ``git cat-file --batch``, which names objects line by line; where
+    a path holds a line feed, the two listings are read instead."""
+    if not paths:
+        return False
+    if any("\n" in path for path in paths):
+        blobs: set[str] = set()
+        for ref in (None, old_ref):
+            files = _files(repo, ref) or {}
+            blobs.update(files[path] for path in paths if path in files)
+        return any(_declares_format(text) for text in _blobs(repo, blobs).values())
+    tree = _git(repo, "rev-parse", "--verify", "--quiet", f"{old_ref}^{{tree}}")
+    sides = [":0:"] + ([] if tree.returncode else [tree.stdout.decode().strip() + ":"])
+    names = [side + path for side in sides for path in paths]
+    done = _git(
+        repo,
+        "cat-file",
+        "--batch",
+        input="".join(f"{name}\n" for name in names).encode(
+            "utf-8", errors="surrogateescape"
+        ),
+    )
+    if done.returncode:
+        raise _failed(done)
+    out, at = done.stdout, 0
+    for _ in names:
+        end = out.index(b"\n", at)
+        # "<object> <type> <size>", or "<name> missing" for a path a side
+        # does not hold (a name may hold spaces).
+        header = out[at:end].rsplit(b" ", 2)
+        at = end + 1
+        if len(header) < 3 or not header[2].isdigit():
+            continue
+        size = int(header[2])
+        if header[1] == b"blob" and _declares_format(out[at : at + size]):
+            return True
+        at += size + 1
+    return False
+
+
 def touches_data(repo: Path, old_ref: str = "HEAD") -> bool:
     """Whether the change staged against ``old_ref`` touches the data that
     :func:`git_step` compares.
@@ -1809,11 +2022,16 @@ def touches_data(repo: Path, old_ref: str = "HEAD") -> bool:
     The staged paths are read first (``git diff --cached --name-status
     -M``, which honours ``GIT_INDEX_FILE``). A path is data where it is, in
     ``old_ref``'s tree or in the index, a file named ``<name>.tts.yaml``,
-    ``.tts.yml`` or ``.tts.json``, a ``package.yaml``, or a file that a
+    ``.tts.yml`` or ``.tts.json``, a ``package.yaml``, a ``.yaml``, ``.yml``
+    or ``.json`` file whose top-level mapping holds ``timetoshare`` (only
+    the staged paths are read for this, on both sides), or a file that a
     manifest's resources or a ``package.yaml``'s tables name (a folder's
-    files directly inside it): every file ``git_step`` reads. Which files
-    are named is read from the manifest files and ``package.yaml`` files
-    alone, never from a table; a manifest file or ``package.yaml`` that can
+    files directly inside it): every file ``git_step`` reads, but for the
+    files that only a manifest of the naming before ``.tts.<ext>`` names
+    while that manifest is not staged, since only staged paths are read for
+    their content. Which files are named is read from the files named
+    ``.tts.<ext>`` and ``package.yaml`` files alone, never from a table; a
+    manifest file or ``package.yaml`` that can
     be read neither by the scan nor by ``loads``, or names a URL that cannot
     be parsed, may name any file, so where the index holds one, every staged
     change is data. Where no staged path is data, both states hold the same
@@ -1845,6 +2063,8 @@ def touches_data(repo: Path, old_ref: str = "HEAD") -> bool:
         return True
     if not paths:
         return False
+    if _declared_on_either_side(root, old_ref, sorted(filter(_plainly_named, paths))):
+        return True
     # No manifest file and no package.yaml is staged, so both states hold
     # the same ones: the index's name what either state names.
     files = _files(root, None) or {}
@@ -1859,21 +2079,19 @@ def touches_data(repo: Path, old_ref: str = "HEAD") -> bool:
 
 def _held_ids(repo: Path, ref: str) -> dict[str, dict[str, str]]:
     """The element type of every ID each manifest of a reference's tree holds,
-    by the manifest's path without ``.tts.<ext>``; unreadable manifests held
-    none."""
-    files = _files(repo, ref) or {}
-    manifests = _manifest_files(files)
-    texts = _blobs(repo, set(manifests.values()))
+    by :func:`_state_key`; unreadable manifests held none."""
+    files = _files(repo, ref)
+    manifests = {} if files is None else _manifest_texts(repo, ref, files)
     held: dict[str, dict[str, str]] = {}
-    for path, blob in sorted(manifests.items()):
+    for path in sorted(manifests, key=_named_first):
         try:
-            manifest = _manifest_of(texts[blob])
+            manifest = _manifest_of(manifests[path])
             if manifest is None or manifest.get("timetoshare") != SCHEMA_VERSION:
                 continue
             found = _Elements(_prepared(manifest)).found
         except ValueError:
             continue
-        key = manifest_key(path)
+        key = _state_key(path)
         held.setdefault(key, {id: e.definition for id, e in found.items()})
     return held
 
