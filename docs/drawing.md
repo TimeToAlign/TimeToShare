@@ -3192,7 +3192,11 @@ whatever the extent of the drawings, and a drawing at `(X, Y)` lies at the
 page position `(X − CX + 16, Y − CY + 16)` instead of the one above.
 Everything outside the page rectangle `(16, 16)`–`(16 + CW, 16 + CH)` is
 clipped, so a part of a drawing that crosses the cut's edge is drawn up to
-it. A writer still draws at least one drawing.
+it. A writer still draws at least one drawing. The page arithmetic with a
+cut (`CW + 32`, `X − CX + 16`, `16 + CW`) is done in binary64 doubles, as
+every page position is (section 3.3), and each result is written by the
+number rule of section 7.3. The SVG profile's clip id `cut` is fixed, so
+two such SVGs inlined in one HTML page share it.
 
 ### 7.2 Element descriptors
 
