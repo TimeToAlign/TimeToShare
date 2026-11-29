@@ -59,13 +59,15 @@ containers are the **boxes** of a drawing.
     frame, so that `places[G].cards[T]` is the card of member `T` in the
     frame of group `G` (default `{}`);
   - `arrangement`, the block's **arrangement** (section 8.6): `null` (the
-    default), each item lying at its place, or an object `{direction,
-    order}` that places the items in an order instead: `direction` is
-    `"vertical"`, the items one under another, or `"horizontal"`, the
-    items side by side in one row, every root that two or more groups
-    hang on drawn once behind the row (section 8.8, Drawn once); `order` is a list of
-    the IDs of groups, ungrouped roots and placed virtual timelines, the
-    order to take the items in.
+    default), or an object `{direction, order}` that places the items in
+    an order instead of at their places: `direction` is `"vertical"`, the
+    items one under another, or `"horizontal"`, the items side by side in
+    one row, and in both every root that two or more groups hang on is
+    drawn once (section 8.8, Drawn once); `order` is a list of the IDs of
+    groups, ungrouped roots and placed virtual timelines, the order to
+    take the items in. With `null`, a block where two or more groups hang
+    on one root is arranged `{"direction": "horizontal", "order": []}`,
+    and in every other block each item lies at its place.
     Like every input here, an arrangement says where the drawing places
     things and is never part of the manifest;
   - `view`, the **view** `{width, height}`, the screen area the drawing
@@ -108,9 +110,10 @@ y downwards, and the block-local position `(Ox, Oy)` of the **place origin**,
 from which places are measured (section 8.6). Every element carries its
 **address** (section 2.2) and, where it shows a coordinate, the exact
 coordinate it shows, whatever its label's text (section 5.2). A drawing
-of an arranged block also states its **arrangement**: its direction, the
-order of its items (for `horizontal`, the row) and the roots drawn once,
-line by line from the top and on each line from the left, or, where
+of an arranged block, one arranged by default included, also states its
+**arrangement**: its direction, its columns in the order they stand (for
+`horizontal`, the row), each column's items from the top, and the roots
+drawn once, line by line from the top and on each line from the left, or, where
 `horizontal` is refused, the conflict, its
 groups, its roots and its reason (section 8.8, Drawn once). Canvas units become
 CSS pixels in SVG and points in TikZ (section 7).
@@ -3784,7 +3787,7 @@ them, and, as its mode chooses, on the pieces of its stored card elisions
 or on the elisions it derives, so that it is the ancestor card's own
 layout, and `dr` counts the label stacks of every elision the card draws
 in its markers bands (section 6.4, Markers), stored and derived alike;
-for a root drawn once behind a row (section 8.8, Drawn once) it is the
+for a root drawn once (section 8.8, Drawn once) it is the
 layout of its once card. The coordinates of the derived elisions depend
 on the card's proportion, and the proportion on the height of `M`'s frame
 (section 8.9), which it reads as laid out before any of its rows align on
@@ -3932,17 +3935,18 @@ its rows taken card by card from the top; then the
 groupstamps' lines, timestamp by timestamp in the order of `timestamps`
 and frame by frame in drawing order, each frame's lines from the
 top down (section 6.6); then the alignment anchors and then their labels (section 8.7), so that they
-lie over everything else. In an arranged block (section 8.6) the item
-order, or for `horizontal` the row, takes the place of drawing order
-throughout: the frames and the ungrouped roots' cards are written in
-that one order, a frame or a card each where it stands in it, and the
-gaps of the frames follow it too. In a block arranged `horizontal` the
-ancestor cards written are first its once cards (section 8.8, Drawn
-once), line by line from the top and on each line from the left, each
-followed by its gaps from the left as a card's gaps are, a seam writing
-nothing, and then the ancestor cards of the roots that one group hangs
-on, frame by frame in the row, each frame's in the order of section 8.8
-(Which); a line of the member drawing cut by gaps is written as its
+lie over everything else. In an arranged block (section 8.6) the order
+the items stand in takes the place of drawing order throughout: its
+columns (section 8.8, Drawn once), in the row for `horizontal` and in the
+item order for `vertical`, each column's items from the top. The frames
+and the ungrouped roots' cards are written in that one order, a frame or
+a card each where it stands in it, and the gaps of the frames follow it
+too. The ancestor cards written are first the once cards (section 8.8,
+Drawn once), column by column for `vertical`, line by line from the top
+and on each line from the left, each followed by its gaps from the left
+as a card's gaps are, a seam writing nothing, and then the ancestor
+cards of the roots that one group hangs on, frame by frame in that
+order, each frame's in the order of section 8.8 (Which); a line of the member drawing cut by gaps is written as its
 pieces from the left, in the line's place.
 A title is a text descriptor of section 7.2, anchored at `start`;
 its `content` and `max-width` apply as section 6.6 applies them to a row's
@@ -3982,39 +3986,55 @@ gives no use for (a member's card uses only `width`, `height`,
   an item that a `height` request makes higher ends at its requested
   bottom.
 
-So with `places` empty the items lie one under the other, as an editor
-first shows them.
+So with `places` empty the items of a block without a shared root
+(below) lie one under the other, as an editor first shows them.
 
 **Arrangements.** An arrangement (section 1) takes the block's items in
 its own **item order**: the items its `order` names, each at its first
 mention, an ID that names no item passed over, and then every item it
-leaves out, in drawing order (section 8.1). An arranged item takes no
+leaves out, in drawing order (section 8.1). A block with a **shared
+root**, a root that two or more groups hang on (section 8.8, Drawn
+once), and the arrangement `null` is arranged `horizontal` with an empty
+`order`, so in drawing order; an arrangement stated, `vertical`
+included, applies as stated. An arranged item takes no
 `x` and no `y` from `places`, which keeps them for when the block is
-not arranged; every other member of its place applies as above.
+not arranged; every other member of its place applies as above. The
+items stand in **columns**, one under another in each, every shared
+root drawn once (section 8.8, Drawn once).
 
-- `vertical`: every item lies at its default `x` and `y`, as above, the
-  items taken in the item order instead of drawing order: the first at
-  the first item's default `y`, each further one the block's spacing
-  below the largest bottom edge of the items before it and of their
-  displayed ancestor cards, as above.
-- `horizontal`: the items stand in one row, in the **row** of section
+- `vertical`: the columns stand one under another in the item order,
+  each where its first item stands in it. A column of one item that
+  hangs on no shared root lies at that item's default `x` and `y`, as
+  above, the items before it counted with their once cards. Every other
+  column is laid out as `horizontal` lays out a row of that column
+  alone, with its once cards, its **top** being the smallest top and its
+  bottom the largest bottom edge of its frames, its once cards and the
+  displayed ancestor cards of its groups, shadows not counted: the first
+  column's top lies at the first item's default `y`, each further one's
+  the block's spacing below the largest bottom edge of the items before
+  it, of their displayed ancestor cards and of their once cards. In a
+  block without a shared root every item so lies at its default `x` and
+  `y`, the items taken in the item order instead of drawing order.
+- `horizontal`: the columns stand in one row, in the **row** of section
   8.8 (Drawn once), which keeps the item order wherever the stretches of
   the groups on their shared roots leave it free. An item's **row
   extent** runs from its drawn left edge to its drawn right edge, `scale` times
   its `b − a` (section 8.4) wide, a card's shadow not counted, and
   further to either side where a displayed ancestor card of a root that
   one group hangs on, which stays behind its frame (section 8.8, Drawn
-  once), lies beyond it, that card's shadow not counted either. The
-  first item's row extent starts at `x = P`, and each further one's the
-  **row gap** `max(S, 48)` right of where the previous one's ends, `S`
-  the block's spacing, summed in that order; each item's `x` lies as far
-  right of where its row extent starts as its ancestor cards lie left of
-  its left edge, 0 for an item without such a card, so that without
-  them each item lies at the previous item's `x` plus its width plus the
-  row gap. Their tops, and the once cards of the shared roots, are
-  those of section 8.8 (Drawn once). When the rules of section 8.8
-  refuse the row, the block is drawn as `vertical`, in the item order,
-  and the drawing states why.
+  once), lies beyond it, that card's shadow not counted either; a
+  column's row extent runs from the smallest to the largest edge of the
+  row extents of its items, each at its `x` in the column (section 8.8,
+  Drawn once). The first column's row extent starts at `x = P`, and each
+  further one's the **row gap** `max(S, 48)` right of where the previous
+  one's ends, `S` the block's spacing, summed in that order; each item's
+  `x` lies as far right of where its column's row extent starts as it
+  lies in the column right of the start of that extent, so that a column
+  of one item without such cards starts the row gap right of where the
+  previous column's row extent ends. The tops of the items,
+  and the once cards of the shared roots, are those of section 8.8 (Drawn
+  once). When the rules of section 8.8 refuse the row, the block is drawn
+  as `vertical`, in the item order, and the drawing states why.
 
 An item is laid out by sections 8.2 and 8.4 with its own `length` as `L`,
 in item coordinates, its left edge and top at 0, every sum written as those
@@ -4265,13 +4285,13 @@ each is drawn whole, and with the rule
 in a layer `sonata` is still drawn whole, `session` and `page` with the
 gaps they derive (section 8.9).
 
-**Drawn once.** In a block arranged `horizontal` (section 8.6) every
-**shared root**, a root that two or more groups hang on, is drawn once,
-behind the row of items, and each of those groups stands where its
-stretch lies on that root. A root that one group hangs on is no shared
-root: it keeps its ancestor card behind that group's frame, laid out,
-placed and drawn as in a block not arranged (Which, Geometry, above),
-and the card moves with its frame.
+**Drawn once.** In an arranged block (section 8.6), one arranged by
+default included, every **shared root**, a root that two or more groups
+hang on, is drawn once, behind the items, and each of those groups
+stands where its stretch lies on that root. A root that one group hangs
+on is no shared root: it keeps its ancestor card behind that group's
+frame, laid out, placed and drawn as in a block not arranged (Which,
+Geometry, above), and the card moves with its frame.
 
 *Words.* A group **hangs on** a root `R` when it has an ancestor card of
 `R` (Which, above): when one of its members lies below `R`, a child, a
@@ -4283,80 +4303,113 @@ of unknown length stretches to its drawn end. A member that is the root
 itself anchors nothing; the card of an ungrouped root or of a placed
 virtual timeline hangs on nothing.
 
+*Columns.* Two stretches **overlap** when neither ends at or before the
+start of the other, compared exactly. The items stand in **columns**,
+the items of a column one under another in the item order:
+
+- in a block arranged `horizontal`, two groups whose stretches overlap
+  on a shared root stand in one column, and so, again and again, do the
+  items of two columns whose stretches overlap on one;
+- in a block arranged `vertical`, two groups hanging on one shared root
+  stand in one column.
+
+Every other item stands in a column of its own, and a column stands in
+the item order where its first item stands. On each root a column hangs
+on, its **stretch** runs from the earliest start to the latest end of the
+stretches there of its groups, and its **anchor** is the anchor there of
+its first group hanging on it: the column lies on a shared root's line
+through that anchor alone, and its other groups hanging on the root
+stand below, each where its own stretch lies on the root (Horizontally
+first, below).
+
 *The rules.*
 
-1. The items stand side by side in one row, and each shared root is
+1. The columns stand side by side in one row, and each shared root is
    drawn once behind them, on a **line**: the lines lie one under
    another, and one line may hold several shared roots side by side.
-2. Along every shared root, the stretches of the groups hanging on it
-   follow the row from left to right without overlapping; touching is
-   allowed.
-3. In every group, the anchors on shared roots lie in the same
-   top-to-bottom order as the lines of their roots.
+2. Along every shared root, the columns hanging on it follow the row
+   from left to right without overlapping; touching is allowed. Within a
+   column the stretches of its groups may overlap.
+3. In every column, the anchors on shared roots lie in the same
+   top-to-bottom order as the lines of their roots, a column's anchors
+   taken group by group from its top and each group's in its display
+   order.
 
-A root that one group hangs on is bound by none of them.
+A root that one group hangs on is bound by none of them. In a block
+arranged `vertical` they bind each column holding a group that hangs on a
+shared root as they bind a row of that column alone, so that such a
+block is never refused: no two of its columns share a shared root, and
+the anchors of one column name each root once.
 
 *The orders.* Rule 2 gives, for each shared root in name order (section
-8.1) and each two groups hanging on it, taken in the item order (section 8.6),
-"`G` before `H`" when `G`'s stretch ends at or before the start of
-`H`'s, and "`H` before `G`" when `H`'s ends at or before the start of
-`G`'s, compared exactly: nothing when both hold (two stretches without
-length at one position), and an **overlap** when neither does. Rule 3
-gives, for each group in drawing order and each two of its anchors on
-shared roots that follow each other among them in its display order,
-"the upper anchor's root above the lower's". The **row** is the item
-order sorted by the first relation: repeatedly the first item of the
-item order left that no item left must precede. The **roots**, the
+8.1) and each two columns hanging on it, taken in the item order, "`C`
+before `D`" when `C`'s stretch ends at or before the start of `D`'s, and
+"`D` before `C`" when `D`'s ends at or before the start of `C`'s,
+compared exactly, and nothing when both hold (two stretches without
+length at one position); one of them holds for every two columns, which
+are made so. Rule 3 gives, for each column in the item order and each
+two of its anchors that follow each other among them, "the upper
+anchor's root above the lower's". The **row** is the item order of the
+columns sorted by the first relation: repeatedly the first column of the
+item order left that no column left must precede. The **roots**, the
 shared roots, are sorted likewise by the second relation, starting from
-the order of their first groups: each root where the first group of the
-row hanging on it stands in the row, and roots of one first group in
-name order. So the row keeps the item order wherever the stretches leave
-it free, and the roots follow the row wherever the anchors leave them
-free.
+the order of their first columns: each root where the first column of
+the row hanging on it stands in the row, and roots of one first column
+in name order. So the row keeps the item order wherever the stretches
+leave it free, and the roots follow the row wherever the anchors leave
+them free.
 
 *Refusal.* When no row and no order of the roots satisfy rules 2 and 3
-for all groups at once, `horizontal` is refused, and the first of these
+for all columns at once, `horizontal` is refused, and the first of these
 names the conflict:
 
-- **An overlap**, on the first shared root in name order where two
-  stretches overlap, of the first such pair in the item order: its groups
-  are the pair, its root that root, and its reason `"G" and "H" overlap
-  on "R" (a–b)`, the stretch both cover, from the later start to the
-  earlier end, written as an elision's coordinate label writes its
-  elided coordinates (section 5.3): `"Theme A" and "Theme B" overlap on
-  "Score" (8–16 ♩)`.
-- **The row in a cycle**: of the items the sort leaves, every item that
-  must precede none of the others still left is set aside, again and
-  again until none is. From the first item of the item order still left,
-  step along the first relation, each time to the item earliest in the
-  item order among those still left, until an item repeats. The cycle so
-  found, begun at its item earliest in the item order, gives the
-  groups, the root of each step (of two roots giving one step, the
-  earlier in name order) and the reason, for two groups `on "R" "G"
-  comes first, on "S" "H"`, and for more `on "R" "G" comes before "H", on
-  "S" "H" before "J", on "T" "J" before "G"`.
+- **The row in a cycle**: of the columns the sort leaves, every column
+  that must precede none of the others still left is set aside, again
+  and again until none is. From the first column of the item order still
+  left, step along the first relation, each time to the column earliest
+  in the item order among those still left, until a column repeats. The
+  cycle so found, begun at its column earliest in the item order, gives
+  the groups, each column named by its first group hanging on the root
+  of the step, the root of each step (of two roots giving one step, the
+  earlier in name order) and the reason, for two columns `on "R" "G"
+  comes first, on "S" "H"`, and for more `on "R" "G" comes before "H",
+  on "S" "H" before "J", on "T" "J" before "G"`.
 - **The roots in a cycle**, found and begun likewise among the shared
   roots in name order, every root that must lie above none of the others
-  still left set aside first: the groups of its steps (of two groups
-  giving one step, the earlier in drawing order), its roots and the
-  reason `"G" holds "R" above "S", "H" holds "S" above "R"`.
+  still left set aside first: the groups of its steps, each the group of
+  the step's upper anchor (of two columns giving one step, the earlier in
+  the item order), its roots and the reason `"G" holds "R" above "S",
+  "H" holds "S" above "R"`.
 
 Each group and root is named in a reason by its title or name (section
 5.3), in double quotes. A refused arrangement is drawn as `vertical`
 (section 8.6), and the drawing states the conflict (section 1); nothing
-else refuses one.
+else refuses one, and stretches that overlap never do.
 
-*Horizontally first.* The **once card** of a shared root `R` is its
-ancestor card behind the first group of the row hanging on it, `G1`,
-aligned to `G1`'s anchor `M1`, laid out alone as step 1 above lays it
-out, at that card's graphical length `LA`, and drawn at `G1`'s scale
-`s1`. The places of the row (section 8.6) and every abscissa of a once
-card (The axis of a once card, Drawing a once card, below) follow from
-the row alone, before any ordinate. Where a once
-card's left edge lies left of `P`, the row is packed again from `x = P +
-δx` instead of `P`, `δx` that edge's distance from `P` for the leftmost
-such edge, and every abscissa follows from the new places. A once card's
-**extent** runs from its left edge to its right edge plus 2, its shadow.
+*Horizontally first.* A column's items take their **x in the column**
+one at a time, every item at the scale of its own place: its first item
+at 0, and then, again and again, of the groups not yet placed that hang
+on a shared root some placed group hangs on, the first in the item
+order, on the first such root in name order, so that its stretch starts
+where the run (The axis of a once card, below) of the anchor there of
+the first group placed that hangs on that root puts that start, `xG`
+the x in the column of that group. A run continues to either side of
+its anchor's span, so a group may be placed by one whose stretch does
+not reach its start. Two groups of one scale and one length whose
+stretches start at one position so stand at one x, one frame exactly
+above the other.
+
+The **once card** of a shared root `R` is its ancestor card behind the
+group `G1` of the anchor `M1` of the first column of the row hanging on
+it, aligned to `M1`, laid out alone as step 1 above lays it out, at that
+card's graphical length `LA`, and drawn at `G1`'s scale `s1`. The places
+of the row (section 8.6) and every abscissa of a once card (The axis of
+a once card, Drawing a once card, below) follow from the row alone,
+before any ordinate. Where a once card's left edge lies left of `P`, the
+row is packed again from `x = P + δx` instead of `P`, `δx` that edge's
+distance from `P` for the leftmost such edge, and every abscissa follows
+from the new places. A once card's **extent** runs from its left edge to
+its right edge plus 2, its shadow.
 
 *Vertically.* In place coordinates, with `S` the block's spacing: `yR`
 is the ordinate of `R`'s line in the layout of its once card and `Hm`
@@ -4365,7 +4418,14 @@ above its line and `bR = s1 × (Hm − yR)` below it. For the anchor `M` of
 a group `G` on `R`, `yM` is the ordinate in `G`'s item coordinates of
 `R`'s ancestor line in `M`'s card, laid out as section 8.4 lays out the
 frame, or of `M`'s line where that ancestor line is not displayed (the
-`yA` of step 2 above).
+`yA` of step 2 above). The items of a column stand one under another as
+items lie at their default `y` (section 8.6): the first at 0, each
+further one the block's spacing below the largest bottom edge of the
+items above it and of their displayed ancestor cards of roots one group
+hangs on, and lower still where its own such cards rise above it,
+shadows not counted. `hG` is so the top of `G` in its column, and `ŷM =
+hG + sG × yM`, `sG` the group's scale, the ordinate of `G`'s anchor `M`
+there; in a column of one group `hG` is 0.
 
 1. **Lines.** The roots take their lines in their order: each takes the
    highest line that lies below the lines of every root the second
@@ -4373,41 +4433,46 @@ frame, or of `M`'s line where that ancestor line is not displayed (the
    no root already there, and a new line below the last where none does.
    Two extents overlap unless one ends at least `S` left of where the
    other starts. So roots that lie apart along the row share a line,
-   and two roots of one group never do, both once cards passing behind
-   its frame: where three recordings each hold the excerpts of two
+   and two roots of one column never do, the second relation ordering
+   them: where three recordings each hold the excerpts of two
    groups standing next to each other in the row, their three once cards
    lie side by side on one line.
 2. **Ordinates.** The first line lies at `y = 0`, and each further line
    at the largest of `(y + b) + S + a'`, `y` the line above it, `b` the
    largest `bR` of the roots on that line and `a'` the largest `aR` of
    the roots on this one, so that the cards of two lines never overlap,
-   and, for each group whose anchor `M'` on a root `R'` of this line
-   comes after an anchor `M` on a shared root `Q` in its display order,
-   `M` the one of its anchors on shared roots just before `M'`, `yQ + sG
-   × (yM' − yM)`, `yQ` the line of `Q` and `sG` the group's scale, so
-   that the group can lie on both roots. A root's line lies at the
+   and, for each column whose anchor `M'` on a root `R'` of this line
+   comes after an anchor `M` on a shared root `Q` among its anchors, `M`
+   the one just before `M'`, `yQ + (ŷM' − ŷM)`, `yQ` the line of `Q`, so
+   that the column can lie on both roots. A root's line lies at the
    ordinate of the line it takes.
-3. **Padding.** In each such group the card of each anchor `M'` on a
-   shared root after the first lies `δ = (yR' − yQ) / sG − (yM' − yM)` lower than section
-   8.4 lays it, the gap above it grown by `δ`, `yR'` and `yQ` the lines
-   of the two anchors' roots: every card after it moves with it, and so
-   does an ancestor card of a root one group hangs on that is aligned to
-   one of them (Geometry, step 2), no card changes its height, and the
-   frame is the sum of its `δ` higher. So
+3. **Padding.** In each such column the gap above the card of each
+   anchor `M'` after the first grows by `δ = (yR' − yQ) − (ŷM' − ŷM)`,
+   `yR'` and `yQ` the lines of the two anchors' roots: where `M` and `M'`
+   lie in one group `G`, the gap above `M'`'s card in `G`'s frame, by `δ /
+   sG` in item coordinates, so that the frame is the sum of its such
+   gaps higher, and otherwise the gap above `M'`'s group in the column.
+   Everything below that gap moves with it, the cards after it in its
+   frame where it lies in one and every item of the column below it, and
+   so does an ancestor card of a root one group hangs on that is aligned
+   to one of those cards (Geometry, step 2); no card changes its height. So
    every anchor lies on its root's line, up to the rounding of binary64.
-4. **Tops.** A group hanging on shared roots has its top at `yR − sG ×
-   yM` of its first anchor `M` on a shared root, on the root `R`, and a
-   once card at `yR − aR`. The **row's top** `T0` is the smallest of
-   these tops, 0 where there is none; every item that hangs on no
-   shared root has its top at `T0`. Then every ordinate moves by `Y − T`, `Y` the first item's
-   default `y` (section 8.6) and `T` the smallest top of the frames,
+4. **Tops.** A column hanging on shared roots has its top at `yR − ŷM`
+   of its first anchor `M`, on the root `R`, each of its groups that top
+   plus its `hG` and the gaps grown above it, and a once card at `yR −
+   aR`. The **row's top** `T0` is the smallest of these tops, 0 where
+   there is none; every column that hangs on no shared root has its top
+   at `T0`. Then every ordinate moves by `Y − T`, `Y` the first item's
+   default `y` (section 8.6), or in a block arranged `vertical` the top
+   section 8.6 gives the column, and `T` the smallest top of the frames,
    cards and once cards and of the displayed ancestor cards of roots one
    group hangs on, each of those at its frame's top plus `sG` times its
    top in the frame's item coordinates (Geometry, step 2), so that the
    highest of them lies where the first item would.
 
 *The axis of a once card.* `R`'s line in its once card is drawn in
-**runs**, each at the scale of one anchor's frame. The run of an anchor
+**runs**, one for each column hanging on `R`, at the scale of the frame of
+the column's anchor there; the run of a column is its anchor's. The run of an anchor
 `M` of a group `G`, at the place `(xG, yG)` with the scale `sG`, `M`
 starting at `a` on `R`'s axis and `λ` its length, or its reach when its
 length is `null`, gives a position `t` of `R`'s axis the x
@@ -4418,11 +4483,14 @@ with `u` the proportion of `t − a`, `M`'s own position, of `λ` (section
 3.2), `x0` and `L` the start and the graphical length of `G`'s member
 drawings and `D` the sum of the shrinks of the gaps of `G`'s frame with
 `q ≤ u` (section 3.2): where `R`'s ancestor line in `M`'s card puts `t`,
-continued to either side of `M`'s span. Between two anchors next to each
-other along `R`, `A`, whose stretch ends at `b`, and `B`, whose stretch
-starts at `a`, with `c` the middle of the room right of `A`'s frame, the
-mean of that frame's right edge and the left edge of the next item of
-the row, in binary64:
+continued to either side of `M`'s span. Within a column `R` lies on the
+column's run alone, over the column's whole stretch, so that it changes
+scale only between columns. Between two columns next to each other along
+`R`, `A`, whose stretch ends at `b`, and `B`, whose stretch starts at
+`a`, `XA` and `XB` their runs, with `c` the middle of the room right of
+`A`, the mean of the largest right edge of `A`'s frames and cards and the
+smallest left edge of the frames and cards of the next column of the
+row, in binary64:
 
 - `s` is the largest whole unit of `R`'s axis (section 8.9, Derived
   elisions, step 1) no less than `b` with `XA(s) ≤ c − 16`, or `b`
@@ -4444,19 +4512,19 @@ where its arc arrives, and on `A`'s run
 otherwise; a line ending at `m` ends there on `A`'s run, one starting
 there starts on `B`'s.
 
-Left of the first anchor's stretch `R` lies on that anchor's run and
-right of the last one's on the last anchor's run. As in an ancestor card
-(step 2), a seam lies at the start of the first stretch, `s1 × OL` wide
-with the `OL` of the first anchor's frame, and one at the end of the
-last stretch, `sN × OR` wide with the `OR` of the last anchor's frame,
-`N` the last anchor and `sN` its group's scale; a position at either
-lies on its stretch's side. A position `t` left of the first stretch
-lies at `XO(t) = XM1(t) − s1 × OL`, `M1` the first anchor, and one right
-of the last at `XO(t) = XN(t) + sN × OR`: `R` runs on outwards from the
-left edge `xl` of the first anchor's frame and the right edge `xr` of
-the last's, at their scales. An edge of a gap below at the first
-stretch's start `a` or the last one's end `b` lies on the seam's outer
-side, `XO(a) = xl` and `XO(b) = xr`, and `R`'s line crosses the seam
+Left of the first column's stretch `R` lies on that column's run and
+right of the last one's on the last column's run. As in an ancestor card
+(step 2), a seam lies at the start `a` of the first stretch, `s1 × OL`
+wide with the `OL` of the frame of the first column's anchor `M1`, and
+one at the end `b` of the last stretch, `sN × OR` wide with the `OR` of
+the frame of the last column's anchor `N`, `sN` its group's scale; a
+position at either lies on its stretch's side. A position `t` left of the
+first stretch lies at `XO(t) = XM1(t) − s1 × OL`, and one right of the
+last at `XO(t) = XN(t) + sN × OR`: `R` runs on outwards from `xl = XO(a)`
+and `xr = XO(b)`, at their scales, the left edge of `M1`'s frame where
+`M1`'s stretch starts at `a` and the right edge of `N`'s where `N`'s
+ends at `b`. An edge of a gap below at `a` or `b` lies on the seam's
+outer side, at `xl` or `xr`, and `R`'s line crosses the seam
 whole; `R`'s own start at `a` or end at `b` lies on the stretch's side,
 as every position there. There the arrangement ends `R` shortly beyond
 the outer frames, as it cuts it between them:
@@ -4473,9 +4541,10 @@ the outer frames, as it cuts it between them:
   to `e`, drawn 32 wide from `XO(e) − 32` to `XO(e)`, where `R`'s line
   starts; otherwise `R` starts at its start.
 
-So `R`'s line starts at most 40 left of the first frame and ends at most
-40 right of the last, inside the least row gap of 48 (section 8.6).
-Every gap of the arrangement, between two anchors or at either end, is
+So `R`'s line starts at most 40 left of `xl` and ends at most 40 right
+of `xr`, inside the least row gap of 48 (section 8.6) where those are
+the outer edges of their columns. Every gap of the arrangement, between
+two columns or at either end, is
 an elision the card derives on `R` (section 8.9), with the address
 `{"id": R, "part": ["elision"]}` (section 2.2) and the elided
 coordinates `s` and `e`, drawn as every gap is (section 6.6), its
@@ -4485,7 +4554,7 @@ no other elision property: in every mode it draws no card elision, those
 lying on `R` or its descendants being kept and not drawn, and derives
 none of the elisions of section 8.9 (Derived elisions), the
 arrangement's gaps taking their place. The
-gaps of each anchor's frame lie in its run, carried as section 8.9
+gaps of the frame of each column's anchor lie in its run, carried as section 8.9
 carries them.
 
 *Drawing a once card.* The once card draws the layout of step 1 with
@@ -4504,8 +4573,8 @@ s1 × s0'`; and the card's right edge lies at `X(end) + s1 × ((Ri' + K) −
 xe')`, `xe'` the x of `R`'s end in the layout of step 1. Where `R`
 starts where the first stretch starts, its start lies on the seam there,
 on the stretch's side, while its names and everything else of the layout
-left of `s0'` keep their distance from `X(start) − s1 × OL`, outside the
-first anchor's frame, as a card behind one frame keeps its names outside
+left of `s0'` keep their distance from `X(start) − s1 × OL`, outside
+`M1`'s frame, as a card behind one frame keeps its names outside
 it (step 2), so that the card's left edge lies at `X(start) − s1 × (OL +
 s0')`. Every length of
 it, a stroke width, a font size, a mark, is `s1` times its length there.
@@ -4526,9 +4595,10 @@ quarters) holds the touching movements `exposition`, `development` and
 "Recapitulation" (`group_3`) `recapitulation`, the root `annotations`
 and `take_b`, and `page` is ungrouped. On `score` Exposition comes
 before Development before Recapitulation, on `session` Exposition before
-Recapitulation, and `page` hangs on nothing, so the row is `page`,
+Recapitulation, no two stretches overlapping, so that every item stands
+in a column of its own, and `page` hangs on nothing, so the row is `page`,
 `group_1`, `group_2`, `group_3`. Both roots are shared, three groups
-hanging on `score` and two on `session`; both have their first group in
+hanging on `score` and two on `session`; both have their first column in
 Exposition, which holds `exposition` above `take_a`, so `score` comes
 first and takes the first line, and `session`, whose once card overlaps
 `score`'s along the row, the second.
@@ -4592,6 +4662,23 @@ No item has an ancestor card of its own, and every item is
   card's right edge with its shadow plus `P`; every ordinate is as
   above.
 
+*A column.* The fixture `bundle_arranged_conflict`, the score `score` (32
+quarters) holding `theme_a` (16 quarters at 0) and `theme_b` (16
+quarters at 8), each alone in a group named as it, is drawn alike with
+the arrangement `null` (`bundle__bundle_arranged_conflict`) and
+`horizontal` (`bundle__bundle_arranged_conflict__horizontal`). The
+stretches 0–16 and 8–24 overlap on `score`, the one shared root, so
+"Theme A" and "Theme B" stand in one column, the row's only one, Theme A
+at its top and on `score`'s line. Both frames have the length 400, the
+scale 1 and one `x0`, so Theme A's run is 25 canvas units per quarter
+and Theme B stands at 200 in the column, where that run puts 8, its
+member's line under `score`'s from 8 to 24 exactly, and its frame the
+block's spacing 8 below Theme A's. The column's stretch is 0–24: `score`
+runs on Theme A's run from its start to `xr` = `XO(24)`, the right edge
+of Theme B's frame, and an end gap leaves out 24 to 32, from `xr` to
+`xr` + 32 (`XO(25)` lies 25 right of `xr`, more than 8, and `XO(32)` −
+`XO(24)` = 200 > 32).
+
 ### 8.9 Elisions
 
 **Where.** Elisions (section 2) are drawn where their timeline is drawn
@@ -4631,8 +4718,8 @@ the mode of all of them, beside the `display` that hides them:
 
 So by default a card draws the elisions stored for it and shortens
 nothing on its own; a rule setting `proportional` or `auto` lets it
-derive elisions. A root drawn once behind a horizontal row is cut by its
-arrangement instead, between its groups and shortly beyond the outer
+derive elisions. A root drawn once in an arranged block is cut by its
+arrangement instead, between its columns and shortly beyond the outer
 ones, whatever its mode (section 8.8, Drawn once).
 
 Group elisions are never counted and never switched by a card's mode: an
