@@ -16,6 +16,7 @@ import yaml
 
 pa = pytest.importorskip("pyarrow")
 pq = pytest.importorskip("pyarrow.parquet")
+pc = pytest.importorskip("pyarrow.compute")
 
 from timetoshare import dumps, with_file_ids  # noqa: E402
 from timetoshare.cli import _parser, main  # noqa: E402
@@ -24,7 +25,9 @@ from timetoshare.tables import (  # noqa: E402
     package_fixture_path,
     package_problems,
 )
+from timetoshare.tables.columns import REGISTRY_SCHEMA  # noqa: E402
 from timetoshare.tables.registry import (  # noqa: E402
+    RegistryWriter,
     Resolution,
     non_event_rows,
     resolve,
@@ -447,9 +450,9 @@ def test_a_manifest_that_does_not_validate_gives_no_rows(tmp_path: Path) -> None
 # Writing -------------------------------------------------------------------------
 
 
-EVENTS = [NOTE_2, NOTE_1, PROJ_1]
-"""The three event rows in the order of the format: by timeline, ``aria``,
-``score``, ``shared``."""
+EVENTS = [NOTE_1, PROJ_1, NOTE_2]
+"""The three event rows in the order the test package writes them, which
+every rewrite keeps."""
 
 
 def test_writing_keeps_the_event_rows(tmp_path: Path) -> None:
@@ -479,8 +482,8 @@ def test_writing_replaces_a_stale_non_event_row(tmp_path: Path) -> None:
     write_non_event_rows(root)
     assert pq.read_table(root / REGISTRY_FILE).to_pylist() == [
         *NON_EVENTS,
-        NOTE_2,
         NOTE_1,
+        NOTE_2,
     ]
 
 
@@ -505,9 +508,9 @@ def test_event_rows_keep_every_value(tmp_path: Path) -> None:
     with_velocity = [{**r, "velocity": None} for r in NON_EVENTS]
     assert pq.read_table(root / REGISTRY_FILE).to_pylist() == [
         *with_velocity,
-        {**NOTE_2, "velocity": 80},
         {**respelled, "velocity": 64},
         {**unknown, "velocity": None},
+        {**NOTE_2, "velocity": 80},
     ]
 
 
@@ -789,37 +792,119 @@ def test_a_locator_of_text_is_refused_before_writing(
 # The order of a registry file ---------------------------------------------------
 
 
-def test_write_registry_orders_the_rows(tmp_path: Path) -> None:
+def _unsorted_rows() -> list[dict[str, Any]]:
+    """Rows no sort leaves as they are: event rows first, timelines, starts
+    and IDs out of every order."""
     near = 6004799503160661
 
     def at(id: str, timeline: str, number_type: str, start: dict) -> dict:
         return event(id, "MidiNote", timeline, "quarters", number_type, start, "ext_1")
 
-    expected = [
-        row("a", "Timeline", "m/a.yaml"),
+    return [
+        at("e_two", "f", "fraction", number(2, 1, None)),
+        at("e_third", "f", "fraction", number(1, 3, None)),
+        at("e_near", "f", "fraction", number(near, 2**54, None)),
+        at("e_half_c", "f", "fraction", number(2, 4, None)),
+        at("e_half_b", "f", "fraction", number(1, 2, None)),
+        at("e_float", "x", "float", number(None, None, -0.5)),
+        at("e_high", "i", "int", number(2**53 + 1, None, None)),
+        at("e_low", "i", "int", number(2**53, None, None)),
+        row("ext_1", "Parse", "parses.parquet"),
         row("b", "Timeline", "m/a.yaml"),
         row("a", "Timeline", "m/b.yaml"),
-        row("ext_1", "Parse", "parses.parquet"),
-        at("e_near", "f", "fraction", number(near, 2**54, None)),
-        at("e_third", "f", "fraction", number(1, 3, None)),
-        at("e_half_b", "f", "fraction", number(1, 2, None)),
-        at("e_half_c", "f", "fraction", number(2, 4, None)),
-        at("e_two", "f", "fraction", number(2, 1, None)),
-        at("e_low", "i", "int", number(2**53, None, None)),
-        at("e_high", "i", "int", number(2**53 + 1, None, None)),
-        at("e_float", "x", "float", number(None, None, -0.5)),
+        row("a", "Timeline", "m/a.yaml"),
     ]
+
+
+REGISTRY_METADATA = {
+    b"timetoshare:type": b"Registry",
+    b"timetoshare:version": b"0.2.0",
+}
+
+
+def test_write_registry_keeps_the_order_given(tmp_path: Path) -> None:
+    expected = _unsorted_rows()
     written = write_registry(
-        pa.Table.from_pylist(list(reversed(expected)), schema=REGISTRY),
-        tmp_path / REGISTRY_FILE,
+        pa.Table.from_pylist(expected, schema=REGISTRY), tmp_path / REGISTRY_FILE
     )
     assert written == tmp_path / REGISTRY_FILE
     table = pq.read_table(written)
     assert table.to_pylist() == expected
-    assert table.schema.metadata == {
-        b"timetoshare:type": b"Registry",
-        b"timetoshare:version": b"0.2.0",
-    }
+    assert table.schema.metadata == REGISTRY_METADATA
+    assert [p.name for p in tmp_path.iterdir()] == [REGISTRY_FILE]
+
+
+def test_a_registry_writer_appends_each_write_in_order(tmp_path: Path) -> None:
+    expected = _unsorted_rows()
+    table = pa.Table.from_pylist(expected, schema=REGISTRY)
+    path = tmp_path / REGISTRY_FILE
+    with RegistryWriter(path) as writer:
+        writer.write(table.slice(0, 1))
+        writer.write(table.slice(1, 4).to_batches()[0])
+        writer.write(table.slice(5))
+    assert writer.close() == path
+    assert pq.read_table(path).to_pylist() == expected
+    assert pq.read_table(path).schema.metadata == REGISTRY_METADATA
+    with pytest.raises(ValueError):
+        writer.write(table)
+
+
+def test_a_registry_writer_completes_the_columns_and_fixes_them(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / REGISTRY_FILE
+    first = pa.table(
+        {
+            "velocity": pa.array([64], pa.int64()),
+            "kind": ["MidiNote"],
+            "id": ["n_1"],
+        }
+    )
+    with RegistryWriter(path) as writer:
+        writer.write(first)
+        with pytest.raises(ValueError):
+            writer.write(
+                pa.table(
+                    {
+                        "velocity": pa.array(["loud"]),
+                        "kind": ["MidiNote"],
+                        "id": ["n_2"],
+                    }
+                )
+            )
+        writer.write(
+            first.select(["id", "velocity"]).set_column(0, "id", pa.array(["n_3"]))
+        )
+    table = pq.read_table(path)
+    assert table.column_names == [*REGISTRY.names, "velocity"]
+    assert table.schema.field("start").type == REGISTRY.field("start").type
+    assert table.to_pylist() == [
+        {
+            **dict.fromkeys(REGISTRY.names),
+            "id": "n_1",
+            "kind": "MidiNote",
+            "velocity": 64,
+        },
+        {**dict.fromkeys(REGISTRY.names), "id": "n_3", "velocity": 64},
+    ]
+
+
+def test_a_registry_writer_leaves_nothing_on_an_error(tmp_path: Path) -> None:
+    path = tmp_path / REGISTRY_FILE
+    with pytest.raises(RuntimeError), RegistryWriter(path) as writer:
+        writer.write(pa.Table.from_pylist(EVENTS, schema=REGISTRY))
+        raise RuntimeError("stop")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_registry_writer_without_rows_writes_an_empty_registry(
+    tmp_path: Path,
+) -> None:
+    path = RegistryWriter(tmp_path / REGISTRY_FILE).close()
+    table = pq.read_table(path)
+    assert len(table) == 0
+    assert table.schema.remove_metadata().equals(REGISTRY_SCHEMA)
+    assert table.schema.metadata == REGISTRY_METADATA
 
 
 def test_a_registry_of_another_shape_is_written_whole(tmp_path: Path) -> None:
@@ -832,23 +917,24 @@ def test_a_registry_of_another_shape_is_written_whole(tmp_path: Path) -> None:
         {**row("a", "Timeline", "m.yaml"), "start": None},
     ]
     written = write_registry(pa.Table.from_pylist(rows, schema=texts), tmp_path / "r")
-    assert pq.read_table(written).column("id").to_pylist() == ["a", "e_1", "e_2"]
-    assert pq.read_table(written).column("start").to_pylist() == [None, "2", "1"]
+    assert pq.read_table(written).column("id").to_pylist() == ["e_2", "e_1", "a"]
+    assert pq.read_table(written).column("start").to_pylist() == ["1", "2", None]
 
 
 def test_a_written_registry_is_cut_into_row_groups(tmp_path: Path) -> None:
     count = 200_000
     starts = pa.StructArray.from_arrays(
         [
-            pa.array(range(count), pa.int64()),
+            pa.array(range(count - 1, -1, -1), pa.int64()),
             pa.nulls(count, pa.int64()),
             pa.nulls(count, pa.float64()),
         ],
         fields=list(NUMBER),
     )
+    ids = [f"note_{(index * 7919) % count:06d}" for index in range(count)]
     events = pa.table(
         {
-            "id": pa.array([f"note_{index:06d}" for index in range(count)]),
+            "id": pa.array(ids),
             "kind": pa.repeat(pa.scalar("MidiNote"), count),
             "timeline_id": pa.repeat(pa.scalar("score"), count),
             "unit": pa.repeat(pa.scalar("quarters"), count),
@@ -857,7 +943,18 @@ def test_a_written_registry_is_cut_into_row_groups(tmp_path: Path) -> None:
             "parse_id": pa.repeat(pa.scalar("ext_1"), count),
         }
     )
-    footer = pq.ParquetFile(write_registry(events, tmp_path / REGISTRY_FILE)).metadata
+    path = tmp_path / REGISTRY_FILE
+    writer = RegistryWriter(path)
+    sizes = [writer.bytes_written]
+    for offset in range(0, count, 100):
+        writer.write(events.slice(offset, 100))
+        sizes.append(writer.bytes_written)
+    assert writer.close() == path
+    assert sizes[0] == 0
+    assert all(a <= b for a, b in zip(sizes, sizes[1:], strict=False))
+    assert sizes[656] > 4
+    assert writer.bytes_written == path.stat().st_size
+    footer = pq.ParquetFile(path).metadata
     assert footer.num_rows == count
     assert [footer.row_group(i).num_rows for i in range(footer.num_row_groups)] == [
         65_536,
@@ -865,40 +962,27 @@ def test_a_written_registry_is_cut_into_row_groups(tmp_path: Path) -> None:
         65_536,
         3_392,
     ]
-    timeline = REGISTRY.get_field_index("timeline_id")
     for index in range(footer.num_row_groups):
         group = footer.row_group(index)
-        assert group.sorting_columns == (pq.SortingColumn(timeline),)
+        assert group.sorting_columns == ()
         for column in range(group.num_columns):
             chunk = group.column(column)
             assert chunk.compression == "ZSTD"
             assert chunk.is_stats_set
             assert chunk.has_column_index
             assert chunk.has_offset_index
-
-
-def test_a_registry_declares_the_sorting_columns_its_rows_keep(tmp_path: Path) -> None:
-    def declared(rows: list[dict[str, Any]]) -> tuple[Any, ...]:
-        table = pa.Table.from_pylist(rows, schema=REGISTRY)
-        footer = pq.ParquetFile(write_registry(table, tmp_path / "r.parquet")).metadata
-        return footer.row_group(0).sorting_columns
-
-    location, id = REGISTRY.get_field_index("location"), REGISTRY.get_field_index("id")
-    assert declared(NON_EVENTS) == (
-        pq.SortingColumn(location),
-        pq.SortingColumn(id),
+    read = pq.read_table(path, columns=["id", "start"])
+    assert read.column("id").to_pylist() == ids
+    assert pc.struct_field(read.column("start"), "numerator").to_pylist() == list(
+        range(count - 1, -1, -1)
     )
-    assert declared(EVENTS) == (
-        pq.SortingColumn(REGISTRY.get_field_index("timeline_id")),
-    )
-    assert declared([*NON_EVENTS, *EVENTS]) == ()
 
 
-def test_the_shared_registry_is_in_the_order_of_the_format(tmp_path: Path) -> None:
+def test_the_shared_registry_is_written_in_the_order_given(tmp_path: Path) -> None:
     held = pq.read_table(package_fixture_path("shared") / REGISTRY_FILE)
     reversed_rows = held.take(pa.array(range(len(held) - 1, -1, -1)))
     written = write_registry(reversed_rows, tmp_path / REGISTRY_FILE)
-    assert pq.read_table(written).equals(held, check_metadata=True)
+    assert pq.read_table(written).equals(reversed_rows, check_metadata=True)
     root = _shared_copy(tmp_path / "copy")
     write_non_event_rows(root)
     assert pq.read_table(root / REGISTRY_FILE).equals(held, check_metadata=True)
@@ -1076,7 +1160,14 @@ def test_an_invalid_manifests_rows_are_not_compared(tmp_path: Path) -> None:
     assert [row for row in after if row["location"] == HANDEL] == [
         row for row in before if row["location"] == HANDEL
     ]
-    assert after == before
+    from timetoshare.tables import NON_EVENT_KINDS
+
+    held = [r for r in before if r["kind"] in NON_EVENT_KINDS]
+    assert after == [
+        *(r for r in held if r["location"] != HANDEL),
+        *(r for r in held if r["location"] == HANDEL),
+        *(r for r in before if r["kind"] not in NON_EVENT_KINDS),
+    ]
     assert stale_non_event_rows(root) == _the_checks_stale(root) == []
 
 
@@ -1102,6 +1193,7 @@ def test_the_registry_names_are_public() -> None:
         "write_non_event_rows",
         "stale_non_event_rows",
         "write_registry",
+        "RegistryWriter",
     ):
         assert name in tables.__all__
         assert getattr(tables, name) is getattr(registry, name)

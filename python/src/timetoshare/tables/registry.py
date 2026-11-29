@@ -13,7 +13,8 @@ MatchClaim tables and the Parse table, :func:`write_non_event_rows`
 rewrites them inside the registry, a file or the parts holding them,
 and :func:`stale_non_event_rows` lists where the registry disagrees with
 them, as the package check does.
-:func:`write_registry` writes a registry file in the order of the format.
+:class:`RegistryWriter` writes a registry file in the order its rows are given,
+:func:`write_registry` a table of them at once.
 :func:`resolve` finds every row of an ID, through a package or through one
 of its manifests, each with the content the package holds about the ID.
 
@@ -29,7 +30,6 @@ import os
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -77,6 +77,7 @@ from .package import (
 )
 
 __all__ = [
+    "RegistryWriter",
     "Resolution",
     "non_event_rows",
     "resolve",
@@ -334,169 +335,174 @@ def _held_rows(path: Path, at: str) -> _Held | None:
     return _Held(read.table, names.take(indices), rows)
 
 
-def _start_values(starts: pa.Array) -> pa.Array:
-    """A double per ``start``, equal for equal values and ordered as they are
-    wherever two doubles differ: a float's value, an int's or a fraction's
-    quotient as a double; null where the cell holds none of them."""
-    numerator = pc.cast(pc.struct_field(starts, "numerator"), pa.float64(), safe=False)
-    denominator = pc.cast(
-        pc.struct_field(starts, "denominator"), pa.float64(), safe=False
-    )
-    quotient = pc.divide(numerator, pc.coalesce(denominator, pa.scalar(1.0)))
-    return pc.coalesce(pc.struct_field(starts, "value"), quotient)
-
-
-def _is_number(kind: pa.DataType) -> bool:
-    """Whether a column holds numbers: a struct of the members of a number,
-    of their types, whatever their nullability."""
-    return pa.types.is_struct(kind) and [
-        (field.name, field.type) for field in kind
-    ] == [(field.name, field.type) for field in NUMBER_TYPE]
-
-
-_NO_RANKS = pa.table(
-    {"row": pa.array([], pa.int64()), "rank": pa.array([], pa.int64())}
-)
-
-
-def _exact_ranks(events: pa.Table, order: pa.Table) -> pa.Table:
-    """The rank of the exact value of each event row's ``start`` among the
-    rows of its timeline whose double (:func:`_start_values`) is the same,
-    for the rows where two distinct values share one; the other rows have
-    none. Only those rows are read in Python."""
-    starts = events.column("start").combine_chunks()
-    members = pa.table(
-        {
-            "timeline": order["timeline"],
-            "double": order["double"],
-            "numerator": pc.struct_field(starts, "numerator"),
-            "denominator": pc.struct_field(starts, "denominator"),
-            "value": pc.struct_field(starts, "value"),
-            "row": order["row"],
-        }
-    )
-    keys = ["timeline", "double"]
-    spellings = members.group_by(
-        [*keys, "numerator", "denominator", "value"]
-    ).aggregate([])
-    shared = spellings.group_by(keys).aggregate([([], "count_all")])
-    shared = shared.filter(pc.greater(shared["count_all"], 1)).select(keys)
-    if not len(shared):
-        return _NO_RANKS
-    ambiguous = members.join(shared, keys=keys, join_type="inner").to_pylist()
-    groups: dict[tuple[Any, Any], list[tuple[Fraction, int]]] = {}
-    for member in ambiguous:
-        value = (
-            Fraction(member["value"])
-            if member["value"] is not None
-            else Fraction(member["numerator"], member["denominator"] or 1)
-        )
-        groups.setdefault((member["timeline"], member["double"]), []).append(
-            (value, member["row"])
-        )
-    ranked_rows: list[int] = []
-    ranks: list[int] = []
-    for group in groups.values():
-        values = sorted({value for value, _ in group})
-        for value, row in group:
-            ranked_rows.append(row)
-            ranks.append(values.index(value))
-    return pa.table(
-        {"row": pa.array(ranked_rows, pa.int64()), "rank": pa.array(ranks, pa.int64())}
-    )
-
-
-def _event_order(events: pa.Table) -> pa.Array:
-    """The order of event rows: by ``timeline_id`` (code point), the exact
-    value of ``start``, then ``id``. A ``start`` column that is no number,
-    which the registry's table check reports, takes no part, nor does a
-    column of another type than strings."""
-    numbers = _is_number(events.schema.field("start").type)
-    starts = events.column("start").combine_chunks()
-    order = pa.table(
-        {
-            "timeline": _strings(events, "timeline_id"),
-            "double": _start_values(starts)
-            if numbers
-            else pa.nulls(len(events), pa.float64()),
-            "id": _strings(events, "id"),
-            "row": pa.array(range(len(events)), pa.int64()),
-        }
-    )
-    ranks = _exact_ranks(events, order) if numbers else _NO_RANKS
-    if len(ranks):
-        order = order.join(ranks, keys="row", join_type="left outer")
-    else:
-        order = order.append_column("rank", pa.nulls(len(order), pa.int64()))
-    order = order.set_column(
-        order.schema.get_field_index("rank"),
-        "rank",
-        pc.fill_null(order["rank"], 0),
-    )
-    order = order.sort_by(
-        [
-            ("timeline", "ascending"),
-            ("double", "ascending"),
-            ("rank", "ascending"),
-            ("id", "ascending"),
-        ]
-    )
-    return order["row"].combine_chunks()
-
-
-def _in_order(table: pa.Table) -> pa.Table:
-    """A registry's rows in the order of the format: the non-event rows by
-    ``location``, then ``id``; then the event rows (:func:`_event_order`)."""
-    non_event = is_non_event(_strings(table, "kind"))
-    non_events = table.filter(non_event).sort_by(
-        [("location", "ascending"), ("id", "ascending")]
-    )
-    events = table.filter(pc.invert(non_event))
-    events = events.take(_event_order(events))
-    return pa.concat_tables([non_events, events])
-
-
 _ROW_GROUP_SIZE = 65_536
 """The most rows a row group of a written registry holds, so that a reader
 filtering by ID or timeline skips the row groups whose statistics exclude
 them."""
 
 
-def _sorting_columns(table: pa.Table) -> tuple[pq.SortingColumn, ...]:
-    """The columns every row group of a registry in the order of the format
-    is sorted by, as a Parquet file declares them: ``location``, ``id`` for
-    non-event rows alone, ``timeline_id`` for event rows alone (their next
-    key, the exact value of ``start``, is no column Parquet orders by), none
-    for both, which no one column orders."""
-    non_event = is_non_event(_strings(table, "kind"))
-    if pc.all(non_event).as_py():
-        order = [("location", "ascending"), ("id", "ascending")]
-    elif not pc.any(non_event).as_py():
-        order = [("timeline_id", "ascending")]
-    else:
-        return ()
-    return pq.SortingColumn.from_ordering(table.schema, order)
+class RegistryWriter:
+    """Write a registry file row by row, in the order the rows are given.
+
+    Each :meth:`write` appends its rows. A column of the registry the rows
+    lack is written null; the registry's columns come first, in its order,
+    then any further column, every value as given. The first write fixes
+    the file's columns: a later one whose rows, so completed, have another
+    schema is refused. Rows are buffered into row groups of at most 65,536
+    rows, zstd-compressed, with the statistics of every column and the page
+    index, so that a reader filtering by ID or timeline reads only the row
+    groups and pages that may hold them; no sorting columns are declared,
+    since the rows keep the order they were given in and readers never rely
+    on it. The file states the type ``Registry`` and the format version in
+    its metadata, beside the first rows' own.
+
+    The file is written under a name starting with ``.`` beside ``path`` and
+    renamed over it by :meth:`close`. As a context manager the writer closes
+    on success and removes the unfinished file on an error.
+
+    Args:
+        path: The registry file.
+    """
+
+    def __init__(self, path: str | os.PathLike[str]) -> None:
+        self._target = Path(path)
+        self._temporary = self._target.with_name(f".{self._target.name}")
+        self._sink: pa.NativeFile | None = None
+        self._writer: pq.ParquetWriter | None = None
+        self._schema: pa.Schema | None = None
+        self._buffer: list[pa.Table] = []
+        self._buffered = 0
+        self._written = 0
+        self._closed = False
+
+    def __enter__(self) -> RegistryWriter:
+        return self
+
+    def __exit__(self, kind: type[BaseException] | None, *_: object) -> None:
+        if kind is None:
+            self.close()
+        else:
+            self._discard()
+
+    @property
+    def bytes_written(self) -> int:
+        """The bytes of the file written so far: those handed to the file
+        while it is open (a row group's last pages may still be held), the
+        whole file's after :meth:`close`."""
+        if self._sink is not None and not self._sink.closed:
+            return self._sink.tell()
+        return self._written
+
+    def write(self, rows: pa.Table | pa.RecordBatch) -> None:
+        """Append rows, in their order.
+
+        Raises:
+            ValueError: If the writer is closed, or the rows, completed with
+                the registry's columns, have another schema than the first
+                rows written.
+        """
+        if self._closed:
+            raise ValueError(f"the registry writer of '{self._target}' is closed")
+        table = rows if isinstance(rows, pa.Table) else pa.Table.from_batches([rows])
+        table = _with_registry_columns(table)
+        if self._writer is None:
+            self._open(table.schema)
+        assert self._schema is not None
+        if not table.schema.equals(self._schema, check_metadata=False):
+            raise ValueError(
+                f"rows of another schema than the first rows of '{self._target}': "
+                f"{table.schema.remove_metadata()} is not "
+                f"{self._schema.remove_metadata()}"
+            )
+        if not len(table):
+            return
+        self._buffer.append(table.replace_schema_metadata(self._schema.metadata))
+        self._buffered += len(table)
+        if self._buffered >= _ROW_GROUP_SIZE:
+            self._flush(whole_groups=True)
+
+    def close(self) -> Path:
+        """Finish the file and rename it over ``path``.
+
+        Returns:
+            The path written.
+        """
+        if self._closed:
+            return self._target
+        try:
+            if self._writer is None:
+                self._open(REGISTRY_SCHEMA)
+            self._flush(whole_groups=False)
+            assert self._writer is not None and self._sink is not None
+            self._writer.close()
+            self._written = self._sink.tell()
+            self._sink.close()
+            os.replace(self._temporary, self._target)
+        except BaseException:
+            self._discard()
+            raise
+        self._closed = True
+        return self._target
+
+    def _open(self, schema: pa.Schema) -> None:
+        self._schema = schema.with_metadata(
+            {
+                **(schema.metadata or {}),
+                TYPE_METADATA_KEY.encode(): b"Registry",
+                VERSION_METADATA_KEY.encode(): SCHEMA_VERSION.encode(),
+            }
+        )
+        self._target.parent.mkdir(parents=True, exist_ok=True)
+        self._sink = pa.OSFile(str(self._temporary), "wb")
+        self._writer = pq.ParquetWriter(
+            self._sink,
+            self._schema,
+            compression="zstd",
+            write_statistics=True,
+            write_page_index=True,
+        )
+
+    def _flush(self, whole_groups: bool) -> None:
+        """Write the buffered rows as row groups of 65,536 rows; with
+        ``whole_groups`` keep the rows short of one, else write them too."""
+        if not self._buffered:
+            return
+        assert self._writer is not None
+        table = pa.concat_tables(self._buffer)
+        size = (
+            self._buffered - self._buffered % _ROW_GROUP_SIZE
+            if whole_groups
+            else self._buffered
+        )
+        self._writer.write_table(table.slice(0, size), row_group_size=_ROW_GROUP_SIZE)
+        rest = table.slice(size)
+        self._buffer = [rest] if len(rest) else []
+        self._buffered = len(rest)
+
+    def _discard(self) -> None:
+        """Abandon the file: close what is open and remove the unfinished file."""
+        self._closed = True
+        self._buffer, self._buffered = [], 0
+        try:
+            if self._writer is not None:
+                self._writer.close()
+        except Exception:  # noqa: BLE001 - the file is removed below either way
+            pass
+        finally:
+            if self._sink is not None and not self._sink.closed:
+                self._sink.close()
+            self._temporary.unlink(missing_ok=True)
 
 
 def write_registry(rows: pa.Table, path: str | os.PathLike[str]) -> Path:
-    """Write a registry file: every row, in the order of the format.
+    """Write a registry file: every row, in the order given.
 
-    The non-event rows come first, sorted by ``location``, then ``id``; then
-    the event rows, sorted by ``timeline_id``, the exact value of ``start``
-    (``2/4`` and ``1/2`` are one value), then ``id``; strings by code point,
-    nulls last. Readers never rely on the order. Every value is written as
-    given, a further column included; a column of the registry the table
-    lacks is written null. The file states the type ``Registry`` and the
-    format version in its metadata, beside the table's own, and is written
-    under a name starting with ``.`` beside ``path``, then renamed over it.
-
-    The file is written in row groups of at most 65,536 rows,
-    zstd-compressed, with the statistics of every column and the page
-    index, so that a reader filtering by ID or timeline reads only the row
-    groups and pages that may hold them. It declares the columns its row
-    groups are sorted by: ``location`` and ``id`` where it holds non-event
-    rows alone, ``timeline_id`` where it holds event rows alone, none where
-    it holds both, since no column orders the two runs together.
+    Every value is written as given, a further column included; a column of
+    the registry the table lacks is written null. The file is written as
+    :class:`RegistryWriter` writes it: row groups of at most 65,536 rows,
+    zstd, statistics and the page index, the type ``Registry`` and the
+    format version in its metadata, beside the table's own, under a name
+    starting with ``.`` beside ``path``, then renamed over it.
 
     Args:
         rows: The registry's rows, every one, non-event and event rows alike.
@@ -505,29 +511,9 @@ def write_registry(rows: pa.Table, path: str | os.PathLike[str]) -> Path:
     Returns:
         The path written.
     """
-    target = Path(path)
-    table = _in_order(_with_registry_columns(rows))
-    metadata = {
-        **(table.schema.metadata or {}),
-        TYPE_METADATA_KEY.encode(): b"Registry",
-        VERSION_METADATA_KEY.encode(): SCHEMA_VERSION.encode(),
-    }
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(f".{target.name}")
-    try:
-        pq.write_table(
-            table.replace_schema_metadata(metadata),
-            temporary,
-            row_group_size=_ROW_GROUP_SIZE,
-            compression="zstd",
-            write_statistics=True,
-            write_page_index=True,
-            sorting_columns=_sorting_columns(table),
-        )
-        os.replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return target
+    with RegistryWriter(path) as writer:
+        writer.write(rows)
+    return Path(path)
 
 
 def _with_registry_columns(table: pa.Table) -> pa.Table:
@@ -660,12 +646,13 @@ def _of_part(table: pa.Table, part: str) -> pa.Table:
 
 def _same_rows(before: pa.Table, after: pa.Table) -> bool:
     """Whether two runs of non-event rows hold the same rows, cell for cell,
-    in the order of the format."""
+    whatever their order (each run compared by ``location``, then ``id``)."""
     if len(before) != len(after):
         return False
-    before = _in_order(before)
+    keys = [("location", "ascending"), ("id", "ascending")]
+    before = before.sort_by(keys)
     try:
-        after = _in_order(after).select(before.column_names).cast(before.schema)
+        after = after.sort_by(keys).select(before.column_names).cast(before.schema)
     except (KeyError, pa.ArrowInvalid, pa.ArrowNotImplementedError):
         return False
     return before.equals(after)

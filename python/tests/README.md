@@ -4589,33 +4589,42 @@ written, `the registry 'registry.parquet' cannot be rewritten: the column
 string>>`, its bytes unchanged, which the command prints after
 `timetoshare: `, exit 1: no rewrite converts a column's values.
 
-**The order of a registry file.** `write_registry` writes every row it is
-given, the non-event rows first, by `location`, then `id`, then the event
-rows by `timeline_id`, the exact value of `start` and `id`, strings by code
-point. The proof is an input whose order is the reverse of the expected one
-and whose starts a double cannot tell apart: on one fraction timeline the
-starts `1/3` and `6004799503160661/18014398509481984` (the double nearest
-1/3, read exactly, a smaller value), `2/4` and `1/2` (one value, so ordered
-by ID), and on one int timeline `9007199254740993` and `9007199254740992`
-(2^53 + 1 and 2^53, one double); the file holds the rows in exactly the
-order the test lists by hand. A registry whose `start` column holds
-strings, which its table check refuses, is still written whole, its event
-rows by timeline and ID, every value kept. Writing the shared package fixture's rows
-reversed gives back its file's rows in its order, and
-`write_non_event_rows` over a copy of the shared package leaves its
-registry's table equal to the fixture's, metadata included.
+**The order of a registry file.** A writer writes rows in the order it
+receives them and never sorts; readers never rely on the order. The proof
+is an input no sort would leave as it is: event rows before non-event
+rows, timelines and starts out of every order (on one fraction timeline
+`2/1` before `1/3` before `6004799503160661/18014398509481984`, the double
+nearest 1/3, and `2/4` before `1/2`; on an int timeline 2^53 + 1 before
+2^53), IDs descending; `write_registry` gives back exactly those rows in
+exactly that order, every value as written (`2/4` stays `(2, 4)`), with
+the file metadata `timetoshare:type` `Registry` and `timetoshare:version`
+`0.2.0`. A registry whose `start` column holds strings, which its table
+check refuses, is still written whole, in its order, every value kept.
+`RegistryWriter` fed the same rows in three writes of one, four and seven
+rows (a table, a record batch, a table) writes the same rows in the same
+order. A column of the registry the rows lack is written null and the
+columns follow the registry's order, then a further column (`velocity`);
+a second write whose rows have another schema (`velocity` a string) is
+refused with `ValueError`; a write after `close` is refused. An error
+inside the `with` block leaves neither the file nor the file starting with
+`.` beside it; a writer closed without a write writes an empty registry in
+the registry's columns. Writing the shared package fixture's rows reversed
+gives back those rows reversed, and `write_non_event_rows` over a copy of
+the shared package leaves its registry holding the fixture's rows, the same
+set of rows, with its metadata.
 
 **The row groups of a registry file.** A reader filtering by ID or
 timeline skips only the row groups whose statistics exclude them, so the
 proof reads the written file's Parquet footer, not its rows: 200,000 event
-rows on one timeline give exactly ceil(200000 / 65536) = 4 row groups of
-65,536, 65,536, 65,536 and 3,392 rows, every column chunk compressed with
-zstd, with its statistics, its column index and its offset index (the page
-index), and every row group declaring the one sorting column
-`timeline_id`, ascending, nulls last. A file of non-event rows alone
-declares `location`, then `id`; a file holding both kinds of row declares
-none, since no column orders the two runs together and a false declaration
-would mislead a reader that trusts it.
+rows on one timeline, given to `RegistryWriter` in 2,000 writes of 100
+rows (so the writer must buffer them to fill its row groups), give exactly
+ceil(200000 / 65536) = 4 row groups of 65,536, 65,536, 65,536 and 3,392
+rows, every column chunk compressed with zstd, with its statistics, its
+column index and its offset index (the page index), no row group declaring
+a sorting column, and the rows read back in the written order.
+`bytes_written` is 0 before the first write, never decreases from write to
+write, has grown past the 4 bytes of the Parquet header once the first row
+group is written, and equals the file's size on disk after `close`.
 
 **Stale non-event rows.** `stale_non_event_rows` of a freshly written
 package is empty. Then each difference gives one problem, code
@@ -4659,8 +4668,8 @@ message, which `--check` prints after `timetoshare: `, exit 1. A copy of
 the MatchClaim table is not read, and its non-event rows are not compared.
 
 **The names are public.** `timetoshare.tables` exports `Resolution`,
-`resolve`, `non_event_rows`, `write_non_event_rows`, `stale_non_event_rows`
-and `write_registry`,
+`resolve`, `non_event_rows`, `write_non_event_rows`, `stale_non_event_rows`,
+`write_registry` and `RegistryWriter`,
 each the object `timetoshare.tables.registry` holds, and
 `ELEMENT_KINDS`, the non-event kinds but `MatchClaim` and `Parse`.
 

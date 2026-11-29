@@ -15,8 +15,9 @@ keeping the rows of some timelines or IDs (``read_table``), checks a table
 (alone, or against a manifest, every row then the manifest's: a shared file
 is read filtered first), checks a package whole (``package_problems``),
 keys and writes a locator (``locator_keys``, ``locator_text``), resolves an
-ID (``resolve``), writes a registry file in the order of the
-format (``write_registry``) and builds, rewrites and checks its non-event rows
+ID (``resolve``), writes a registry file in the order its rows are
+given (``RegistryWriter``, ``write_registry``) and builds, rewrites and
+checks its non-event rows
 (``non_event_rows``, ``write_non_event_rows``, ``stale_non_event_rows``),
 checks the succession rule
 between a table and the one written over it, and derives the
@@ -106,6 +107,7 @@ from .package import (
     table_files,
 )
 from .registry import (
+    RegistryWriter,
     Resolution,
     non_event_rows,
     resolve,
@@ -155,6 +157,7 @@ __all__ = [
     "TABLES_DOCUMENT",
     "AlignmentAnchor",
     "PotentialMatchStamp",
+    "RegistryWriter",
     "Resolution",
     "TableCode",
     "TableError",
