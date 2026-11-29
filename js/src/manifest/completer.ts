@@ -12,9 +12,9 @@
  * Completing and ordering a part reads nothing around it but its axis: a
  * timeline reads its own members and its parent's axis (its `offset` lies on
  * it), a region and a flow-control element their timeline's axis, a named
- * timestamp, an elision and a FlowMap the axis of the one timeline or
- * virtual timeline they name, and every other part only itself. Each part
- * is remembered with the axis it was read on, and read again on another.
+ * timestamp, an elision, a FlowMap and a metric map the axis of the one
+ * timeline or virtual timeline they name, and every other part only itself.
+ * Each part is remembered with the axis it was read on, and read again on another.
  * The lists are put in canonical order from their parts' sort keys, and a
  * list already in canonical order is given back as it is, since a stable
  * sort leaves it so.
@@ -32,7 +32,14 @@
  * and every value it gives, must never be changed afterwards.
  */
 
-import { complete, completeOne, type Kind, missingDefaults, visitMap } from "../defaults.js";
+import {
+  complete,
+  completeOne,
+  type Kind,
+  missingDefaults,
+  visitMap,
+  visitMetricMap,
+} from "../defaults.js";
 import {
   clone,
   isJsonObject,
@@ -66,6 +73,7 @@ import {
   respellChunks,
   respellElision,
   respellFlowControl,
+  respellMetricMap,
   respellRegion,
   respellTimelineMembers,
   respellTimestamp,
@@ -212,6 +220,7 @@ class Reading {
   readonly #measureMaps = new Memo();
   readonly #flowMaps = new Memo();
   readonly #virtual = new Memo();
+  readonly #metricMaps = new Memo();
   readonly #timestamps = new Memo();
   readonly #matchstamps = new Memo();
   readonly #elisions = new Memo();
@@ -354,31 +363,57 @@ class Reading {
       byId,
     );
     const axisNamed = namedAxes(value, namedTimelines(value));
-    const lists: readonly [string, Memo | undefined, (copy: JsonObject) => void, boolean][] = [
+    // Each list of the manifest ordered by id: its key, the memo of its entries (none where an
+    // entry is kept as it is), whether an entry is respelled on the axis of the timeline it
+    // names, and what finishes a copy of an entry, given that axis (`undefined` where the
+    // entry names no one timeline, and is left as `respell` leaves it).
+    const lists: readonly [
+      string,
+      Memo | undefined,
+      boolean,
+      (copy: JsonObject, axis: Context) => void,
+    ][] = [
       [
         "groups",
         this.#groups,
+        false,
         (copy) => {
           completeOne(copy, "group");
           orderMembers(copy, "group");
         },
-        false,
       ],
-      ["measure_maps", this.#measureMaps, (copy) => completeOne(copy, "measure_map"), false],
+      ["measure_maps", this.#measureMaps, false, (copy) => completeOne(copy, "measure_map")],
       // A resource has no defaults and holds no list in canonical order.
-      ["resources", undefined, () => {}, false],
-      ["flow_maps", this.#flowMaps, (copy) => completeOne(copy, "flow_map"), true],
+      ["resources", undefined, false, () => {}],
+      [
+        "flow_maps",
+        this.#flowMaps,
+        true,
+        (copy, axis) => {
+          completeOne(copy, "flow_map");
+          if (axis !== undefined) respellChunks(copy, axis);
+        },
+      ],
       [
         "virtual_timelines",
         this.#virtual,
+        false,
         (copy) => {
           completeOne(copy, "virtual_timeline");
           respellVirtual(copy);
         },
-        false,
+      ],
+      [
+        "metric_maps",
+        this.#metricMaps,
+        true,
+        (copy, axis) => {
+          visitMetricMap(copy, completeOne);
+          if (axis !== undefined) respellMetricMap(copy, axis);
+        },
       ],
     ];
-    for (const [key, memo, finish, named] of lists) {
+    for (const [key, memo, named, finish] of lists) {
       if (!Object.hasOwn(value, key)) continue;
       made[key] = ordered(
         value[key],
@@ -386,10 +421,7 @@ class Reading {
         (entry) => {
           if (memo === undefined) return entry;
           const axis = named ? axisNamed(entry.timeline) : undefined;
-          return this.#part(memo, entry, axis, (copy) => {
-            finish(copy);
-            if (axis !== undefined) respellChunks(copy, axis);
-          });
+          return this.#part(memo, entry, axis, (copy) => finish(copy, axis));
         },
         byId,
       );
@@ -402,8 +434,8 @@ class Reading {
 }
 
 /**
- * The IDs of timelines a manifest's named timestamps, elisions and FlowMaps
- * name, the parts respelled on the axis of the timeline they name.
+ * The IDs of timelines a manifest's named timestamps, elisions, FlowMaps and
+ * metric maps name, the parts respelled on the axis of the timeline they name.
  */
 function namedTimelines(manifest: JsonObject): Set<string> {
   const named = new Set<string>();
@@ -419,5 +451,6 @@ function namedTimelines(manifest: JsonObject): Set<string> {
     note(graphical.elisions);
   }
   note(manifest.flow_maps);
+  note(manifest.metric_maps);
   return named;
 }

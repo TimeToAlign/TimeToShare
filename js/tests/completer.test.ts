@@ -101,7 +101,14 @@ function listsOf(manifest: JsonObject): [string, Path, unknown[]][] {
   if (Array.isArray(roots)) {
     for (const [index, root] of roots.entries()) visit(root, ["timelines", index]);
   }
-  for (const kind of ["groups", "measure_maps", "resources", "flow_maps", "virtual_timelines"]) {
+  for (const kind of [
+    "groups",
+    "measure_maps",
+    "resources",
+    "flow_maps",
+    "virtual_timelines",
+    "metric_maps",
+  ]) {
     add(kind, [kind], manifest[kind]);
   }
   const { graphical } = manifest;
@@ -176,6 +183,65 @@ function editsOf(manifest: JsonObject): unknown[] {
   return edits;
 }
 
+/** Whether `value` is a number of any kind, or a Fraction pair. */
+function isNumeric(value: unknown): boolean {
+  if (value instanceof JsonFloat || typeof value === "number" || typeof value === "bigint") {
+    return true;
+  }
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((member) => typeof member === "number" && Number.isInteger(member))
+  );
+}
+
+/** The path to every number and Fraction pair in `value`, below `path`. */
+function numbersIn(value: unknown, path: Path): Path[] {
+  if (isNumeric(value)) return [path];
+  if (Array.isArray(value))
+    return value.flatMap((item, index) => numbersIn(item, [...path, index]));
+  if (!isJsonObject(value)) return [];
+  return keysOf(value).flatMap((key) => numbersIn(value[key], [...path, key]));
+}
+
+/** The path to every layer of a metric map's meters and hypermeters, below `path`. */
+function layersIn(metricMap: JsonObject, path: Path): [Path, JsonObject][] {
+  const found: [Path, JsonObject][] = [];
+  for (const member of ["meters", "hypermeters"]) {
+    const definitions = metricMap[member];
+    if (!isJsonObject(definitions)) continue;
+    for (const name of keysOf(definitions)) {
+      const layers = (definitions[name] as JsonObject).layers as JsonObject[];
+      for (const [index, layer] of layers.entries()) {
+        found.push([[...path, member, name, "layers", index], layer]);
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * `manifest` with every position its metric maps state as a number (an oscillator's `from`, a
+ * tempo entry's `at`, an item of a tempo map's `times`) given as `position`.
+ */
+function withPositions(manifest: JsonObject, position: unknown): JsonObject {
+  let edited: unknown = manifest;
+  for (const [index, metricMap] of (manifest.metric_maps as JsonObject[]).entries()) {
+    for (const at of numbersIn(metricMap, ["metric_maps", index])) {
+      const [last, before] = [at.at(-1), at.at(-2)];
+      if (last === "from" || last === "at" || before === "times") {
+        edited = changedAt(edited, at, () => position);
+      }
+    }
+  }
+  return edited as JsonObject;
+}
+
+/** The fixtures holding `metric_maps`. */
+const metricFixtures = manifests.filter((name) =>
+  Array.isArray((loads(fixtureText(name)) as JsonObject).metric_maps),
+);
+
 describe("a completer that remembers", () => {
   it("completes and orders every fixture and its minimal twin as the oracle does", () => {
     const completer = createCompleter();
@@ -236,4 +302,74 @@ describe("a completer that remembers", () => {
     expect(outcome(() => canonicalOrder(complete(value)))).not.toBe(made);
     expectAgreement(createCompleter(), value);
   });
+
+  it("covers the bundle of metric maps and its minimal twin", () => {
+    expect(metricFixtures).toEqual([
+      "bundles/bundle_metric_maps",
+      "bundles/bundle_metric_maps.minimal",
+    ]);
+  });
+
+  it.each(metricFixtures)(
+    "reads every edit inside a metric map of %s as the oracle does",
+    (name) => {
+      const fixture = loads(fixtureText(name)) as JsonObject;
+      const completer = createCompleter();
+      expectAgreement(completer, fixture);
+      const before = completer.completeOrdered(fixture) as JsonObject;
+      const given = before.metric_maps as JsonObject[];
+      const metricMaps = fixture.metric_maps as JsonObject[];
+      for (const [index, metricMap] of metricMaps.entries()) {
+        const path = ["metric_maps", index];
+        const edits = numbersIn(metricMap, path).flatMap((at) => [
+          changedAt(fixture, at, unspelled),
+          changedAt(fixture, at, () => 2),
+          changedAt(fixture, at, () => [4, 2]),
+        ]);
+        for (const [at, layer] of layersIn(metricMap, path)) {
+          const weight = Object.hasOwn(layer, "weight") ? undefined : new JsonFloat(1);
+          edits.push(changedAt(fixture, [...at, "weight"], () => weight));
+        }
+        for (const edit of edits) {
+          expectAgreement(completer, edit);
+          const made = (completer.completeOrdered(edit) as JsonObject).metric_maps as JsonObject[];
+          for (const [other, kept] of given.entries()) {
+            if (other !== index) expect(made[other]).toBe(kept);
+          }
+        }
+      }
+    },
+  );
+
+  it.each(metricFixtures)(
+    "reads every edit beside the metric maps of %s as the oracle does",
+    (name) => {
+      const fixture = loads(fixtureText(name)) as JsonObject;
+      for (const position of [undefined, 2, [4, 2]]) {
+        const base = position === undefined ? fixture : withPositions(fixture, position);
+        const completer = createCompleter();
+        expectAgreement(completer, base);
+        const before = completer.completeOrdered(base) as JsonObject;
+        const kept = before.metric_maps as JsonObject[];
+        for (const index of (base.timelines as JsonObject[]).keys()) {
+          const renamed = changedAt(base, ["timelines", index, "name"], () => "renamed");
+          expectAgreement(completer, renamed);
+          const made = (completer.completeOrdered(renamed) as JsonObject).metric_maps;
+          expect((made as JsonObject[]).every((map, at) => map === kept[at])).toBe(true);
+        }
+        // A part is remembered on the axis it was read on last, so the changed axes come after
+        // the renames: reading a metric map again on its first axis gives an equal value, not
+        // the same object, where the fixture is not complete.
+        for (const [index, root] of (before.timelines as JsonObject[]).entries()) {
+          for (const numberType of ["int", "float", "fraction"]) {
+            if (numberType === root.number_type) continue;
+            expectAgreement(
+              completer,
+              changedAt(base, ["timelines", index, "number_type"], () => numberType),
+            );
+          }
+        }
+      }
+    },
+  );
 });

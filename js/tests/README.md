@@ -517,8 +517,8 @@ which keeps the order of keys and of items and the kind of every number
   the path to the element it changes, every other part shared with the
   value the completer has read: for every timeline at any depth, every
   region, flow-control element and conversion map of one, every group,
-  MeasureMap, resource, FlowMap, virtual timeline, named timestamp,
-  MatchStamp and elision, each member removed in turn, and each member
+  MeasureMap, resource, FlowMap, virtual timeline, metric map, named
+  timestamp, MatchStamp and elision, each member removed in turn, and each member
   given the value the same member has on the next element of the same kind
   in document order, where it differs (an offset moving a child among its
   siblings, a unit changing the axis its children's offsets lie on, an ID
@@ -529,6 +529,35 @@ which keeps the order of keys and of items and the kind of every number
   depth. Each edit's outcome is the oracle's.
 - **Parts kept.** After each edit of a fixture, every root the edit did
   not copy is the object the completer gave for it before.
+- **Metric maps.** A metric map is completed (each layer of its meters and
+  hypermeters gains `weight`) and respelled on the axis of the timeline it
+  names (an oscillator's `from`, a tempo entry's `at`, a tempo map's
+  `times`), and only there: its other numbers (`bpm`, `grouping`, `pulse`,
+  an address's `measure`) keep their spelling. Every fixture holding
+  `metric_maps` (the bundle of metric maps and its minimal twin, the list
+  asserted exactly) is read by a fresh completer, then edited in two ways,
+  each edit's outcome the oracle's:
+  - *inside a metric map*: every number and Fraction pair in it, one at a
+    time, spelled otherwise (`unspelled` at that path), given as the
+    integer `2` and given as the unreduced pair `[4, 2]` (the fixture's
+    positions are addresses or non-integral floats, which no axis
+    respells; `2` on a seconds axis becomes `2.0`, `[4, 2]` on a quarters
+    axis `[2, 1]`, and either stays as given at a `bpm` or a `grouping`),
+    and every layer's `weight` removed where it is stated, or stated as
+    the float `1.0` where it is not (a default kept as given, its kind
+    included); every other metric map is the object the completer gave
+    for it before;
+  - *elsewhere, every metric map shared*, on the fixture as it is and on
+    the fixture with every numeric position (`from`, `at`, an item of
+    `times`) given as `2`, then as `[4, 2]`, each read first by a fresh
+    completer: each root renamed, where every metric map is the object the
+    completer gave for it before, and each root given each number type
+    other than its own, which changes the axis the metric map naming it is
+    respelled on, so that metric map is read again on the new axis. A part
+    is remembered on the axis it was read on last, so the renames come
+    first.
+  Taking the metric-map respelling, its timelines' lookup, its completion
+  or its memo out of the completer each fails at least four of these cases.
 - **Parts read once.** A completer that read a manifest gives the same
   value again after a member deep inside it is changed in place, where the
   oracle gives another: it does not read again what it read, which is why

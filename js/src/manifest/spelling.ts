@@ -199,8 +199,8 @@ export function respell(manifest: unknown): void {
   }
 }
 
-/** Respell the positions a metric map states on its timeline's axis. */
-function respellMetricMap(metricMap: JsonObject, axis: Axis): void {
+/** Respell the positions a metric map states on `axis`, its timeline's. */
+export function respellMetricMap(metricMap: JsonObject, axis: Axis): void {
   for (const reading of objects(metricMap.readings)) {
     for (const oscillator of objects(reading.oscillators))
       respellMembers(oscillator, ["from"], axis);

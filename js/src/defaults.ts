@@ -107,6 +107,18 @@ export function visitMap(map: JsonObject, pass: Pass): void {
   for (const entry of nested) if (isJsonObject(entry)) visitMap(entry, pass);
 }
 
+/** Apply a pass to every layer of a metric map's meters and hypermeters. */
+export function visitMetricMap(metricMap: JsonObject, pass: Pass): void {
+  for (const member of ["meters", "hypermeters"]) {
+    const definitions = metricMap[member];
+    if (!isJsonObject(definitions)) continue;
+    for (const definition of Object.values(definitions)) {
+      if (!isJsonObject(definition)) continue;
+      for (const layer of objects(definition, "layers")) pass(layer, "metric_layer");
+    }
+  }
+}
+
 /** Apply a pass to a timeline and to everything it holds. */
 function visitTimeline(timeline: JsonObject, pass: Pass): void {
   pass(timeline, "timeline");
@@ -128,16 +140,7 @@ function visitManifest(manifest: unknown, pass: Pass): void {
   for (const measureMap of objects(manifest, "measure_maps")) pass(measureMap, "measure_map");
   for (const flowMap of objects(manifest, "flow_maps")) pass(flowMap, "flow_map");
   for (const virtual of objects(manifest, "virtual_timelines")) pass(virtual, "virtual_timeline");
-  for (const metricMap of objects(manifest, "metric_maps")) {
-    for (const member of ["meters", "hypermeters"]) {
-      const definitions = metricMap[member];
-      if (!isJsonObject(definitions)) continue;
-      for (const definition of Object.values(definitions)) {
-        if (!isJsonObject(definition)) continue;
-        for (const layer of objects(definition, "layers")) pass(layer, "metric_layer");
-      }
-    }
-  }
+  for (const metricMap of objects(manifest, "metric_maps")) visitMetricMap(metricMap, pass);
   const { graphical } = manifest;
   if (!isJsonObject(graphical)) return;
   pass(graphical, "graphical");
