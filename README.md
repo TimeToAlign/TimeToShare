@@ -1334,9 +1334,11 @@ ways, and the answer is always a list:
   manifests gives one answer per manifest.
 
 An ID that nothing holds gives the empty list. Python's
-`timetoshare.tables.resolve(path, id)` answers both ways, `path` a
-manifest file or a package root and `id` bare or written with its `#`,
-which is stripped once ([Packages](#packages)).
+`timetoshare.tables.resolve(path, id)` and the command `timetoshare
+resolve PATH ID` answer both ways, `path` a manifest file or a package
+root and `id` bare or written with its `#`, which is stripped once, each
+answer with the content the package holds about the ID
+([Packages](#packages)).
 
 #### Written in a file
 
@@ -1657,9 +1659,9 @@ it, not in its subfolders, none starting with `.` or `_` (a file being
 written, a `_delta_log`); their schemas are unified by column name, a
 column a file lacks reading as null, and one column of two Arrow types in
 two files is refused. A folder has no `size` and no `integrity`
-(`folder_descriptor`). The registry is a resource like any other, but
-always one Parquet file, never a folder (`registry_not_a_file`,
-[Packages](#packages)).
+(`folder_descriptor`). The registry is a resource like any other, one
+Parquet file or a folder whose files are its parts ([The
+registry](#the-registry)).
 
 A manifest names the registry by one resource of type `Registry`, whose
 `timelines` are the timelines whose event rows it keeps, and the
@@ -1693,11 +1695,16 @@ stands for any other ID: a manifest element, a MatchClaim or a
 parse, and says where it lies. A non-event row of a manifest
 element holds no name: the manifest holds it. The non-event rows are the
 rows whose `kind` is one of the registry's `non_event_kinds`, a filter
-on the registry, not a part or a file of their own. A package has one
-registry, one Parquet file holding every row, its event rows and its
-non-event rows, named in `package.yaml` by its table entry of type
-`Registry` (by convention `registry.parquet` at the package root) and in
-each manifest by a resource of that type ([Resources](#resources)). It
+on the registry's rows, not a part or a file of their own. A package has
+one registry holding every row, its event rows and its non-event rows,
+named in `package.yaml` by its table entry of type `Registry` (by
+convention `registry.parquet` at the package root) and in each manifest
+by a resource of that type ([Resources](#resources)). The registry is
+one Parquet file, or a folder, its `url` ending in `/`, whose Parquet
+files are its **parts**, read as one table as every folder is: every
+rule of the registry holds over the rows of all its parts together, so
+that an ID held in two parts is held twice, and which rows a part holds
+is the writer's choice. It
 holds one row per ID and one column per property, each of the Arrow type
 given; a column whose Null is "never" holds a value in every row, and one whose
 Null is "event row" holds a value in every event row:
@@ -1712,8 +1719,7 @@ Null is "event row" holds a value in every event row:
 | `start` | number | event row | the event's position on the axis of the root of its timeline; null on a non-event row |
 | `duration` | number | allowed | the event's duration on the same axis, never negative; null for an instant and on a non-event row |
 | `parse_id` | string | event row | the ID of the parse that made the event, a row of the Parse table ([The Parse table](#the-parse-table)); null on a non-event row |
-| `locator` | string | allowed | the parser's pointer to the event in its source file and, where the source states a key of its own for the event (an ID, a key column, a measure key), that key as part of it (below); null where the parser gives none and on a non-event row |
-| `vanished_in` | string | allowed | the ID of the parse, an update, that no longer found the event in its source (below); null while the event is found, and on a non-event row |
+| `locator` | `list<struct<name: string, value: string>>` | allowed | where the parser found the event in its source file, a list of named steps from the outermost to the innermost, and, where the source states a key of its own for the event (an ID, a key column, a measure key), that key as one more step (below); null where the parser gives none and on a non-event row |
 | `projection_of` | `struct<timeline_id: string, event_id: string>` | allowed | on a Projection row, the event the Projection stands for, an object and never a joined string: both members given, the timeline another than the Projection's own, the event never a sentinel's reserved string, and never a position of it (below); null where no such event is known, and on every row whose `kind` is not `Projection` |
 
 A **number** is `struct<numerator: int64, denominator: int64, value:
@@ -1785,23 +1791,33 @@ pre-parsed table of the row's `kind` lies at it. An absolute URI, one
 with a scheme such as `https://example.org/events/note_1`, names a
 resource outside the package, which the package check does not follow.
 
-**Locators and updates.** A `locator` is the parser's pointer to the
-event in its source file, such as a MIDI track and the index of the
-message, an `xml:id` or a row of a CSV file. Where the source states a key
-of its own for the event, an ID, a key column or a measure key, the
-locator holds that key as part of it, so that an original key survives
-where it is not the event's ID. A locator is otherwise opaque text,
-written by the parser that made the row; no reader parses it. Within one
-parse a locator is given once. An **update** is a new parse of the
+**Locators and updates.** A `locator` says where the parser found the
+event in its source file, as a list of **steps** from the outermost to
+the innermost, each a `name` and a `value`, both strings. The names of
+the steps are data, as their values are, so that the locators of many
+parsers lie side by side in one column. Where the source states a key of
+its own for the event, an ID, a key column or a measure key, that key is
+one more step, so that an original key survives where it is not the
+event's ID:
+
+| Source | Locator |
+| --- | --- |
+| a note of a MIDI file | `[{name: "track", value: "1"}, {name: "message", value: "4"}]` |
+| a row of a CSV file with an ID column of its own | `[{name: "row", value: "3"}, {name: "key", value: "n12"}]` |
+| a note of a MusicXML file | `[{name: "part", value: "P1"}, {name: "measure", value: "12"}, {name: "note", value: "3"}]` |
+| an element of an MEI file | `[{name: "xml:id", value: "note_123"}]` |
+
+Two locators are the same where their steps are, name and value, in
+order; within one parse a locator is given once, an empty list being a
+locator like any other. An **update** is a new parse of the
 source: it runs the parser again over a changed source file and is
 recorded as a parse of its own. It matches the events it finds to the
 rows of the earlier parse by
 their locators: a matched row keeps its ID and takes the update's
 values, an event without a match is added under a new ID, and a row no
-event matches is kept, its `vanished_in` naming the update. A row is
-removed only by a new major version of the dataset ([Versions of a
-dataset](#versions-of-a-dataset)), so that every ID the registry once
-held stays resolvable until then.
+event matches is removed from the registry: no column records that an
+event was not found again. Removing a row removes an ID, a major step of
+the dataset ([Versions of a dataset](#versions-of-a-dataset)).
 
 **IDs.** An event, a MatchClaim and a parse ID is held by one row
 among all the event rows and the non-event rows of MatchClaims and
@@ -1810,11 +1826,17 @@ non-event rows of one `location`: the same element ID may stand in two manifests
 of the package, as their identity rules allow ([Identity](#identity)), and
 resolving it through the package root gives both.
 
-**Order.** A writer of the registry writes its non-event rows first,
-sorted by `location`, then `id`, and then its event rows, sorted by
-`timeline_id` (by code point), then `start` (by exact value), then `id`,
-so that a filter on a timeline, a location or an ID skips the row groups
-that hold none of it. Readers never rely on the order.
+**Order.** A writer of the registry writes each file's non-event rows
+first, sorted by `location`, then `id`, and then its event rows, sorted
+by `timeline_id` (by code point), then `start` (by exact value), then
+`id`, so that a filter on a timeline, a location or an ID skips the row
+groups that hold none of it. Readers never rely on the order. Python's
+`write_registry` writes row groups of at most 65,536 rows, compressed
+with zstd, with the statistics of every column and the page index, and
+declares in the file the columns its row groups are sorted by only where
+that is true: `location`, then `id`, in a file of non-event rows alone,
+`timeline_id` in a file of event rows alone, and none in a file holding
+both, since no column orders the two runs together.
 
 ### The Parse table
 
@@ -1920,10 +1942,10 @@ column whose Null is "never" holds a value in every row:
 | `id` | string | never | the MatchClaim's ID, never changed once given (below) |
 
 The columns may stand in any order, and a table may hold further
-columns, which are kept and never checked. A provenance that every row shares is stated once, as JSON
-under the key `timetoshare:provenance` of the file's schema metadata; the
-`provenance` of every row is then null, and a row stating its own is
-refused.
+columns, which are kept and never checked. A MatchClaim's provenance
+lies in its row's `provenance` cell alone, and MatchClaims of one aligner
+each state it in their own rows; a file's metadata states no
+provenance.
 
 The table uses three struct types:
 
@@ -2137,7 +2159,7 @@ other row an event row:
 | --- | --- | --- | --- |
 | A column of the type is missing or of another type | `schema_violation` | the column, row `None` | as in the MatchClaim table |
 | `id` or `kind` is null; in an event row `timeline_id`, `unit`, `number_type`, `start` or `parse_id`; in a non-event row `location` | `schema_violation` | the column | `'<name>' is null` |
-| A non-event row states `unit`, `number_type`, `start`, `duration`, `parse_id`, `locator` or `vanished_in` | `schema_violation` | the column | `a non-event row has no '<name>'` |
+| A non-event row states `unit`, `number_type`, `start`, `duration`, `parse_id` or `locator` | `schema_violation` | the column | `a non-event row has no '<name>'` |
 | An ID is empty, holds a control character or is a reserved string | `invalid_id` | `id` | as in the MatchClaim table |
 | An event, MatchClaim or parse ID repeats such an ID of an earlier row | `duplicate_id` | `id` | `the ID '<id>' is given twice` |
 | A manifest element's ID repeats the ID of an earlier element row of the same `location` | `duplicate_id` | `id` | `the ID '<id>' is given twice at '<location>'` |
@@ -2146,7 +2168,7 @@ other row an event row:
 | An event row's unit and number type are not those of its timeline in the manifest, the axis of its root, or not those of an earlier row of its timeline | `axis_mismatch` | `unit` where the units differ, else `number_type` | an axis message (below) |
 | `start`, then `duration`, is malformed | `invalid_coordinate` | the number | a number's message (below) |
 | A well-formed `duration` is negative | `invalid_duration` | `duration` | `the duration is negative` |
-| A `locator` repeats the locator of an earlier row of the same parse | `duplicate_locator` | `locator` | `the locator '<locator>' is given twice in the parse '<id>'` |
+| A `locator` repeats the locator of an earlier row of the same parse, its steps the same, name and value, in order | `duplicate_locator` | `locator` | `the locator '<locator>' is given twice in the parse '<id>'`, each step written `name=value` and the steps joined by `, `, such as `track=1, message=4` |
 | `projection_of` is set on a row whose `kind` is not `Projection`, an event row or a non-event row | `invalid_projection_of` | `projection_of` | `'projection_of' is set on a row of the kind '<kind>'` |
 | On a Projection row, a member of `projection_of` is null or empty | `invalid_projection_of` | `projection_of.timeline_id`, `projection_of.event_id` | `the projected event has no timeline_id`, `the projected event has no event_id` |
 | `projection_of.event_id` is a reserved string, `NOMATCH_SENTINEL` or `CHUNK_SENTINEL` | `invalid_projection_of` | `projection_of.event_id` | `'<string>' is reserved for a sentinel` |
@@ -2177,7 +2199,6 @@ The MatchClaim table:
 | An ID is empty or holds a control character | `invalid_id` | `id` | `the ID is empty`, `the ID '<id>' holds a control character` |
 | An ID is a reserved string, `NOMATCH_SENTINEL` or `CHUNK_SENTINEL` (in an event ID column such a string is its sentinel) | `invalid_id` | `id` | `'<string>' is reserved for a sentinel` |
 | An ID repeats the ID of an earlier row | `duplicate_id` | `id` | `the ID '<id>' is given twice` |
-| The file's provenance is no JSON text, no object or no provenance entry | `invalid_provenance` | `provenance`, row `None` | `the file's provenance is no JSON text`, `the file's provenance is no object`, `the file's provenance <pointer>: <problem>` |
 | A timeline names no timeline and no virtual timeline of the manifest | `unknown_timeline` | `timeline_a_id`, `timeline_b_id` | `the manifest has no timeline '<id>'` |
 | Both timelines are one | `claim_timelines` | `timeline_b_id` | `both sides are '<id>'` |
 | An event ID that is not a reserved string is empty or holds a control character | `invalid_id` | `event_a_id`, `event_b_id` | `the event ID is empty`, `the event ID '<id>' holds a control character` |
@@ -2192,7 +2213,6 @@ The MatchClaim table:
 | A coordinate of an anchor (the start anchor's before the end anchor's, `coordinate_a` before `coordinate_b`) is null or malformed | `invalid_coordinate` | the cell, such as `start_anchor.coordinate_b` | a cell's message (below) |
 | Such a coordinate lies off its timeline's axis | `axis_mismatch` | the cell | an axis message (below) |
 | `certainty` lies outside [0, 1] | `invalid_certainty` | `certainty` | `the certainty <value> lies outside [0, 1]` |
-| A row states a provenance where the file states one | `invalid_provenance` | `provenance` | `the provenance is stated in the file's metadata and in the row` |
 | A row's provenance is no provenance entry | `invalid_provenance` | `provenance` | `the provenance <pointer>: <problem>` |
 
 A cell's message names the first of: an anchor's coordinate that is null
@@ -2235,8 +2255,7 @@ stand for under the manifest's `@context` where a manifest is given, an
 actor that expands to nothing as written.
 
 **Unknown keys.** The `provenance` column holds the members of the entry
-alone, so a row cannot state a key the entry does not declare, and the
-file's provenance stating one is refused (`invalid_provenance`). In a
+alone, so a row cannot state a key the entry does not declare. In a
 manifest, the same key in a `provenance` entry is an unknown key,
 reported as a warning that refuses nothing ([Unknown
 keys](#unknown-keys)): the one provenance entry is open in a manifest
@@ -2300,7 +2319,7 @@ open:
 | `id` | no | the package's IRI where it is published, such as its repository or its DOI |
 | `name`, `meta` | no | its name and free-form metadata, as a manifest's |
 | `manifests` | yes | the manifests, each once, each a descriptor ([Resources](#resources)): its `url`, and optionally its `media_type`, `size` and `integrity` |
-| `tables` | yes | the tables, each a descriptor with the `type` of its rows: `Registry` for the registry, exactly one entry, a file; `Parse` for the Parse table; `MatchClaim` for the MatchClaim table; and an event type for a pre-parsed table of it, such as `MidiNote`. An entry is **local** when its `url` is a relative URL resolving inside the package's root, to a file or a folder, and **external** when it is an absolute URI, with a scheme such as `https://`, which the package check does not follow. Each type other than `Registry` has at most one local entry, beside which any number of external entries of that type may stand |
+| `tables` | yes | the tables, each a descriptor with the `type` of its rows: `Registry` for the registry, exactly one entry, a file or a folder of its parts; `Parse` for the Parse table; `MatchClaim` for the MatchClaim table; and an event type for a pre-parsed table of it, such as `MidiNote`. An entry is **local** when its `url` is a relative URL resolving inside the package's root, to a file or a folder, and **external** when it is an absolute URI, with a scheme such as `https://`, which the package check does not follow. Each type other than `Registry` has at most one local entry, beside which any number of external entries of that type may stand |
 
 - **URLs** are resolved against the address of the document stating
   them: an entry of `package.yaml` against the package's root, a
@@ -2308,7 +2327,7 @@ open:
   parse's `source` against the package's root. A URL leading
   outside the package names nothing in it. A `url` ending in `/` names a
   folder, read as one table ([Resources](#resources)); a folder has no
-  `size` and no `integrity`. The registry is never a folder.
+  `size` and no `integrity`.
 - **The manifests are listed one by one**, never by a pattern.
 - **A package keeps its tables in one place**, one local table of each
   type, which its manifests share: a manifest of a package names these
@@ -2334,11 +2353,8 @@ open:
   checked against them on its own axis. A MatchClaim belongs to every
   manifest holding both its timelines.
 - **A file's metadata** states its type (`timetoshare:type`, such as
-  `Registry`) and its format version (`timetoshare:version`); a
-  MatchClaim file may state the provenance its rows share
-  (`timetoshare:provenance`, [The MatchClaim
-  table](#the-matchclaim-table)). Nothing else of a file's metadata is
-  read.
+  `Registry`) and its format version (`timetoshare:version`). Nothing
+  else of a file's metadata is read.
 - **A manifest alone**, its resources naming files beside it, without a
   `package.yaml`, stays valid unchanged: it is a package of one manifest,
   whose root is the manifest's folder. Checked against that manifest, a
@@ -2384,13 +2400,10 @@ applies to the row groups of the files, so that a lookup of a few IDs
 in a registry sorted as a writer sorts it reads only the row groups
 that may hold them; `timelines` and `ids` together keep the rows both
 keep. Given `columns`, only those of the columns the files hold are read,
-in their order, while the filters may name others; a MatchClaim file's
-shared provenance is then not filled in. A manifest's rows of one resource are therefore `read_table` of
+in their order, while the filters may name others. A manifest's rows of one resource are therefore `read_table` of
 the resource's URL with its `timelines`, which the table checks against
 the manifest then pass, and an event's content is `read_table` of its
-`location` with its `id`. A MatchClaim file's shared provenance is
-filled into the `provenance` cell of each of its own rows before the
-files are joined, so that no reader of a folder loses it. The table's
+`location` with its `id`. The table's
 type is what its files state, else `type`; where both are stated they
 agree, and the table returned states its type alone in its metadata. An
 empty folder gives no rows, in the declared columns of a table type
@@ -2406,9 +2419,6 @@ path that is neither a file nor a folder, and a `TableError` for:
 | No file states a type and no `type` is given | `table_type` | none | `the table names no type: no file states 'timetoshare:type'` |
 | One column has two Arrow types in two files, nullability and the names of list items not compared | `column_type_mismatch` | the column | `the column '<name>' is <type> in '<file>' and <type> in '<file>'` |
 | `timelines` is given and the files lack a column naming a row's timeline, or `ids` is given and they lack `id` | `schema_violation` | that column | `the table has no column '<name>'` |
-| A MatchClaim file's provenance is no provenance entry | `invalid_provenance` | `provenance` | the file's provenance message ([Checking the tables](#checking-the-tables)), followed by `, in '<file>'` |
-| A MatchClaim row states its own provenance beside the file's | `invalid_provenance` | `provenance`, at its row in the table read | `the provenance is stated in the file's metadata and in the row` |
-| A MatchClaim file states a shared provenance and its `provenance` column is of another type than the declared one, so that the provenance cannot be filled in | `schema_violation` | `provenance` | `the column 'provenance' is <type>, not <type>, in '<file>'` |
 
 **Resolving an ID.** Python's `timetoshare.tables.resolve(path, id)`
 resolves an ID as [Identity](#identity) states, `path` a manifest file or
@@ -2417,20 +2427,101 @@ a package root, the folder holding `package.yaml`, and returns a list of
 `kind` and the `location` of what the ID names, as the registry states
 them, the `manifest` it was found through or, through the package root,
 an element's own manifest, a path from the package root (`None` for
-another row found through the root), and the registry `row` as a
-dictionary of its columns. Through a
+another row found through the root), the registry `row` as a dictionary
+of its columns, and the `content` (below). Through a
 manifest, its element comes first, then the registry rows with the ID
 that belong to it: an event row of a timeline its registry resource
 lists, a MatchClaim of a table its MatchClaim resources name, a
 parse one of its event rows names. Through the package root every
 registry row with the ID is returned. A manifest without a resource of
 type `Registry` resolves its own elements alone, with `row` `None`, and so
-does an element the registry holds no non-event row of. Each registry is read with the filter of
+does an element the registry holds no non-event row of. Each registry,
+a file or every part of a folder, is read with the filter of
 the ID pushed into the reader (`read_table` with `ids`), so that a lookup
 reads only the row groups that may hold the ID; a Parse row found
 through a manifest is kept where an event row of the timelines its
 registry resource lists names it, a read of the `parse_id` column
 alone with those `timelines` pushed into the reader.
+
+A resolution's `content` is everything the package holds about the ID,
+as a JSON value: `registry`, the registry row in JSON forms (`None` where
+`row` is), and for a manifest element `element`, its mapping as its
+manifest writes it, else `table`, the row of the ID in the table its
+`location` names, every column, read with the filter of the ID pushed
+into the reader: an event's row of its pre-parsed table, a MatchClaim's
+row of its MatchClaim table, a parse's row of the Parse table; `None`
+where no such row lies in the package, as for a Projection or an event
+only re-parsable from its source file. In these JSON forms a number takes
+the form its number type selects, as on a timeline's own axis ([Values on
+a timeline's own axis](#values-on-a-timelines-own-axis)): a JSON integer
+for `int`, a JSON number for `float`, a pair `[numerator, denominator]`
+as written for `fraction`, a registry row's `start` and `duration` taking
+the row's `number_type`; a coordinate cell is `{unit, number_type,
+value}`, any other struct an object of its members and a list an array,
+so that a `locator` is an array of its steps, each `{name, value}`.
+Resolutions compare equal by their other four attributes.
+`Resolution.to_dict()` gives the five attributes as a JSON value, and
+`to_json()` that value as pretty JSON text.
+
+`timetoshare resolve PATH ID`, `PATH` a package root or a manifest file
+and `ID` bare or written `#id`, prints every resolution as a pretty JSON
+array of `to_dict()` values. It exits 0 when the ID resolves, 1 when
+nothing holds it (the array empty, and one line on standard error saying
+so), and 2 when `PATH` is neither a package root nor a file or the
+package cannot be read, with one line on standard error starting
+`timetoshare:`. In the shared package fixture,
+`fixtures/packages/0.2.0/shared/` (below):
+
+```console
+$ timetoshare resolve . note_1
+[
+  {
+    "content": {
+      "registry": {
+        "duration": [1, 1],
+        "id": "note_1",
+        "kind": "Note",
+        "location": "tables/Note/",
+        "locator": null,
+        "number_type": "fraction",
+        "parse_id": "parse_3",
+        "projection_of": null,
+        "start": [0, 1],
+        "timeline_id": "clt_1",
+        "unit": "quarters"
+      },
+      "table": {
+        "id": "note_1",
+        "midi_pitch": 60
+      }
+    },
+    "kind": "Note",
+    "location": "tables/Note/",
+    "manifest": null,
+    "row": {
+      "duration": {
+        "denominator": 1,
+        "numerator": 1,
+        "value": null
+      },
+      "id": "note_1",
+      "kind": "Note",
+      "location": "tables/Note/",
+      "locator": null,
+      "number_type": "fraction",
+      "parse_id": "parse_3",
+      "projection_of": null,
+      "start": {
+        "denominator": 1,
+        "numerator": 0,
+        "value": null
+      },
+      "timeline_id": "clt_1",
+      "unit": "quarters"
+    }
+  }
+]
+```
 
 **Building the non-event rows.** The non-event rows of the registry follow from the
 manifests, the MatchClaim tables and the Parse table of the package:
@@ -2441,22 +2532,38 @@ each with the `location` and, for an element, the `timeline_id`
 [The registry](#the-registry) gives them. `timetoshare registry
 [--check] [PACKAGE]`, `PACKAGE` a folder holding `package.yaml` (by
 default the current folder), rebuilds them and rewrites them inside the
-registry file, keeping its event rows unchanged in value and writing
-the rows in the writer's order ([The registry](#the-registry)); the
+registry, keeping its event rows unchanged in value; the
 non-event rows at a manifest or table that could not be read cannot be
-rebuilt and are kept as they were; it writes a new file beside the old
-one and renames it into place, prints `wrote <file>` and exits 0. With
+rebuilt and are kept as they were. A registry that is one file is
+written whole, its rows in the writer's order ([The
+registry](#the-registry)). In a registry that is a folder of parts, each
+row stays in the part holding it: a non-event row still derived is
+rewritten there (in the first part holding it, by file name, where two
+do), one no longer derived is removed from its part, a new one goes into
+the first part by file name, and event rows never move between parts;
+each part whose rows change is written whole in the writer's order, its
+further columns kept, and a part whose rows do not change is not
+written, so that its bytes stay as they are. Each file is written beside
+the old one and renamed into place. The command then prints `wrote
+<path>`, the registry's path from the package root, a file's or a
+folder's, and exits 0. With
 `--check` it changes nothing; where the non-event rows differ from what it would write, it
 prints one line per `stale_non_event_row` problem (below), `<file>: row
 <row>: stale_non_event_row: <message>` (`<file>: stale_non_event_row:
-<message>` for a missing row), and
+<message>` for a missing row), `<file>` the registry's file holding the
+row, or, for a missing row, the registry's own path, and
 exits 1, else it prints nothing and exits 0. A folder without
-`package.yaml`, or a `package.yaml` listing no registry, two, or one
-whose `url` names a folder, exits 1 with one line on standard error
+`package.yaml`, a `package.yaml` listing no registry or two, a registry
+outside the package, a registry folder holding no part (to write
+into, without `--check`), a file of the
+registry that is a Git LFS pointer, or parts that cannot be read as one
+table exits 1 with one line on standard error
 starting `timetoshare:`. Python's `write_non_event_rows(package_root)`
-writes as the command does and returns the registry file's path, and `stale_non_event_rows(package_root)`
-lists the problems `--check` prints, each `file` the registry file's
-path from the package root.
+writes as the command does and returns the registry's path, a file or a
+folder, and `stale_non_event_rows(package_root)`
+lists the problems `--check` prints, each `file` the path from the
+package root of the registry's file holding the row, or of the registry
+itself for a missing row.
 
 ```console
 $ timetoshare registry --check
@@ -2484,18 +2591,21 @@ order:
 
 1. `package.yaml` itself, by `validate_package`; a problem there ends the
    check, another version being reported as `version_mismatch`. Then its
-   tables by type: no table of the type `Registry`, a second one, a
-   registry entry whose `url` names a folder, which is then not read, and
+   tables by type: no table of the type `Registry`, a second one, and
    a second local table of any other type; only the first registry and
-   the first local Parse table are read.
-2. Manifest by manifest, as listed: a missing manifest, a manifest
-   that is not valid, with its validation's code and path, and a
-   resource of type `Registry` whose `url` names a folder.
+   the first local Parse table are read. The registry, one file or a
+   folder of parts, is read as one table: every rule below holds over the
+   rows of all its parts together, and a problem of a row is placed in
+   the part holding it.
+2. Manifest by manifest, as listed: a missing manifest, and a manifest
+   that is not valid, with its validation's code and path.
 3. Table by table and file by file, external entries not followed: a
    missing file or folder, a file an
    earlier entry of the same type reaches already, such as a file entry
    inside a listed folder (the later entry reads its other files only, so
-   that no row is read twice), a file of another type or version, a
+   that no row is read twice), a file that is a Git LFS pointer, its
+   content not fetched (no file of its entry is then read, so that no
+   rule reports anything of its rows), a file of another type or version, a
    column of two Arrow types (whose rows are then not read), and a table
    of another type than the registry, the Parse table and the
    MatchClaim table that holds no `id` column of strings without a null,
@@ -2505,9 +2615,9 @@ order:
    the table below lists them, each over every row in the order of the
    entries, their files and their rows. They read the identifying
    columns of each table: `id`, `kind`, `location`, `timeline_id`,
-   `unit`, `number_type`, `parse_id`, `locator`, `vanished_in` and
-   `projection_of` of the registry (read whole once, for these columns and
-   its table check), `id` of the Parse table and of the pre-parsed
+   `unit`, `number_type`, `parse_id` and `projection_of` of the registry
+   (read whole once, for these columns and its table check), `id` of the
+   Parse table and of the pre-parsed
    tables, and `id`, `timeline_a_id` and `timeline_b_id` of the
    MatchClaim tables. The
    non-event rows are compared as `timetoshare registry --check` compares them, by
@@ -2533,11 +2643,11 @@ order:
 | `package.yaml` lists no table of the type `Registry` | `missing_registry` | `package.yaml`, `tables` | `the package lists no table of the type Registry` |
 | `package.yaml` lists a second table of the type `Registry` | `duplicate_registry` | `package.yaml`, the later entry's `type` | `the package lists a second table of the type Registry, first at <pointer>` |
 | `package.yaml` lists a second local table of one type other than `Registry` | `duplicate_table` | `package.yaml`, the later local entry's `type` | `the package lists a second local table of the type <type>, first at <pointer>` |
-| A table entry of the type `Registry` in `package.yaml`, or a manifest's resource of that type, has a `url` ending in `/`, naming a folder | `registry_not_a_file` | `package.yaml` or the manifest, the entry's or the resource's `url` | `the registry '<url>' names a folder; a registry is one Parquet file` |
 | A manifest `package.yaml` lists is missing | `missing_file` | `package.yaml`, the entry's `url` | `no manifest lies at '<url>' in the package` |
 | A manifest declares another version than the package | `version_mismatch` | the manifest, `timetoshare` | `the manifest declares the version '<version>', the package '<version>'` |
 | A table's file or folder is missing | `missing_file` | `package.yaml`, the entry's `url` | `no file lies at '<url>' in the package` (`no folder lies at …`) |
 | A file an earlier table entry of the same type reaches | `duplicate_url` | `package.yaml`, the later entry's `url` | `the file '<file>' is read by the table '<earlier url>' already` |
+| A table's file is a Git LFS pointer, its content not fetched: smaller than 1024 bytes, its first line `version https://git-lfs.github.com/spec/v1`; no file of its entry is read | `lfs_pointer` | `package.yaml`, the entry's `url` | `the file '<file>' is a Git LFS pointer: its content was not fetched; run git lfs pull` |
 | A file states another type than its entry | `table_type` | the file, `[]` | `the file holds the type <type>, its table the type <type>` |
 | A file declares another version than the package | `version_mismatch` | the file, `[]` | `the file declares the version '<version>', the package '<version>'` |
 | One column has two Arrow types in two files | `column_type_mismatch` | the folder, the column | `the column '<name>' is <type> in '<file>' and <type> in '<file>'` |
@@ -2548,12 +2658,12 @@ order:
 | Such a timeline is held by no manifest | `unknown_timeline` | the row, the column | `no manifest of the package has the timeline '<id>'` |
 | An event row's timeline is listed by no manifest's `Registry` resource naming the registry, a MatchClaim's by no manifest's `MatchClaim` resource naming its table | `unlisted_timeline` | the row, the column | `the timeline '<id>' of '<manifest>' is listed by no resource of the type <type> naming this table` |
 | An event row states a unit and a number type the format admits that are not its timeline's in a manifest holding it, its root's axis, reported once per distinct axis | `axis_mismatch` | the row, `unit` where the units differ, else `number_type` | `a coordinate in <unit> (<number type>) on the timeline '<id>' in <unit> (<number type>)` |
-| An event row's `parse_id` or `vanished_in` names no row of the Parse table | `unknown_parse` | the row, the column | `no parse of the package has the ID '<id>'` |
+| An event row's `parse_id` names no row of the Parse table | `unknown_parse` | the row, `parse_id` | `no parse of the package has the ID '<id>'` |
 | An event row's `location`, a relative reference, names no table entry of its `kind` (an absolute URI names a resource outside the package and is not checked) | `unknown_location` | the row, `location` | `the location '<location>' names no table of the type <kind> in the package` |
 | An event row's `location` names a table that holds no row of its `id` | `missing_content` | the row, `location` | `the table '<location>' holds no row of the ID '<id>'` |
 | A row of a pre-parsed table has an `id` no event row of the table's type has | `unregistered_id` | that table's file and row, `id` | `no event row of the type <type> in the registry has the ID '<id>'` |
 | A Projection row's `projection_of` names a timeline no manifest holds | `unknown_timeline` | the registry's row, `projection_of.timeline_id` | `no manifest of the package has the timeline '<id>'` |
-| A non-event row stands for nothing a manifest element, a MatchClaim or a parse gives at its `location`, or repeats an earlier non-event row there; its `kind` or `timeline_id` differs from what they give; or a row they give is missing, one problem per row | `stale_non_event_row` | the registry file, the row (`None` for a missing row), `id` for an extra or a missing row, else the differing column | `the registry holds the non-event row of the ID '<id>' at '<location>', which no manifest or table holds there`, `the non-event row of the ID '<id>' at '<location>' has the <column> <value>, not <value>`, `the registry lacks the non-event row of the ID '<id>' at '<location>'` |
+| A non-event row stands for nothing a manifest element, a MatchClaim or a parse gives at its `location`, or repeats an earlier non-event row there; its `kind` or `timeline_id` differs from what they give; or a row they give is missing, one problem per row | `stale_non_event_row` | the registry's file holding the row, at that row, or the registry itself for a missing row, row `None`; `id` for an extra or a missing row, else the differing column | `the registry holds the non-event row of the ID '<id>' at '<location>', which no manifest or table holds there`, `the non-event row of the ID '<id>' at '<location>' has the <column> <value>, not <value>`, `the registry lacks the non-event row of the ID '<id>' at '<location>'` |
 | No manifest holds both timelines of a MatchClaim | `claim_across_manifests` | the row, `timeline_b_id` | `no manifest of the package holds both the timeline '<id>' and the timeline '<id>'` |
 
 In the message of a differing non-event row, each `<value>` is written as
@@ -3529,7 +3639,8 @@ else:
   `NOMATCH_SENTINEL` and `CHUNK_SENTINEL` hold the reserved strings of
   the two sentinels ([The MatchClaim table](#the-matchclaim-table)), and
   `NUMBER_TYPE`, `COORDINATE_TYPE`, `ANCHOR_TYPE`, `PROJECTION_OF_TYPE`,
-  `INTEGRITY_TYPE` and `PROVENANCE_TYPE` declare the struct types; `NUMBER_KEYS` holds a
+  `INTEGRITY_TYPE` and `PROVENANCE_TYPE` declare the struct types and
+  `LOCATOR_TYPE` the list of steps of a locator; `NUMBER_KEYS` holds a
   number's members and `NUMBER_MEMBERS` the members each number type
   fills; `number_cell(value, number_type)` writes a number's
   members, raising `ValueError` for a value its number type does not
@@ -3550,19 +3661,21 @@ else:
   `TableError` ([Checking the tables](#checking-the-tables) gives every
   rule);
   `check_succession` and `succession_problems` check the succession rule;
-  `row_provenance(table)` gives each row's provenance, its own or the
-  file's. `read_table(path, *, timelines=None, ids=None, columns=None,
+  `row_provenance(table)` gives each row's provenance, its
+  `provenance` cell. `read_table(path, *, timelines=None, ids=None, columns=None,
   type=None)` reads a table, a file or a folder of files
   (`table_files(path)`), keeping the rows of the timelines and the IDs
   given and the columns named, `resolve(path, id)` resolves an ID through
   a manifest or a package root into a list of `Resolution`s, each its
-  `kind`, `location`, `manifest` and registry `row`;
+  `kind`, `location`, `manifest`, registry `row` and `content`, with
+  `to_dict()` and `to_json()`;
   `non_event_rows(package_root)` builds the registry's non-event rows
   from the package's sources, `write_registry(rows, path)` writes a
   registry file in the writer's order ([The registry](#the-registry)),
   writing beside it and then replacing it, and returns its path,
-  `write_non_event_rows(package_root)` rewrites the registry file with
-  those rows, keeping the values of its event rows, and returns its path,
+  `write_non_event_rows(package_root)` rewrites the registry, a file or
+  the parts of a folder, with those rows, keeping the values of its event
+  rows, and returns its path,
   and `stale_non_event_rows(package_root)` lists where the registry's
   non-event rows disagree with them ([Packages](#packages));
   `ELEMENT_KINDS` names the non-event kinds of manifest elements, `NON_EVENT_KINDS` those and `MatchClaim` and
@@ -3839,9 +3952,10 @@ Tables are compared row by row, rows matched by their `id`: the rows of a
 MatchClaim table and the event rows of the registry, a Projection's
 among them. A row removed is a major step, a row added a
 minor one, a row with a changed cell a minor one (an edit), and a row
-whose provenance differs in beliefs alone a patch. An event row whose
-`vanished_in` is newly set, an update no longer finding its event, is a
-minor step, since the row is kept ([The registry](#the-registry)); a
+whose provenance differs in beliefs alone a patch. An event an update no
+longer finds is removed from the registry, so its removed ID is a major
+step ([The registry](#the-registry)); a `locator` is compared step by
+step, name and value, in order; a
 Projection moved to another position, or standing for another event,
 is a changed cell of its registry row. The non-event rows of the registry are not compared: the manifests, the
 MatchClaim tables and the Parse table they follow are. Comparing

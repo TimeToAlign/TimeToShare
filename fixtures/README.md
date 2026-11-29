@@ -597,7 +597,8 @@ then the event rows of both parses, sorted by timeline, start and
 ID: the notes of both scores, made without a source file, Bach's by a
 score editor (`parse_3`) and Handel's by a tool (`parse_2`), Bach's
 Projections, made from the source file `bach/alignment.csv` (`parse_1`),
-each with its locator, and Handel's, made by the tool (`parse_2`), the
+each with its locator, its row of the source file as one step (the
+first's `[{name: row, value: "1"}]`), and Handel's, made by the tool (`parse_2`), the
 two on the child `clt_3` stored at their positions on its root `clt_2`. Each Projection's row names the
 event it stands for in its `projection_of`, and its `location` is null:
 a Projection lies in the registry alone. The Parse
@@ -606,9 +607,8 @@ source file's digest. The pre-parsed table of notes `tables/Note/`
 holds each note's MIDI pitch (`midi_pitch`) in two files, `part_a.parquet`
 and `part_b.parquet`, whose rows interleave the two manifests'. The
 folder of
-MatchClaims `tables/MatchClaim/` holds one file, which states one
-provenance for every row (`timetoshare:provenance`), filled into the rows
-by a reader of the folder. Each manifest's resources name the registry,
+MatchClaims `tables/MatchClaim/` holds one file, each row stating the
+aligner's provenance in its own `provenance` cell. Each manifest's resources name the registry,
 with the timelines whose event rows it keeps, and the MatchClaims, with
 the timelines whose MatchClaims it reads; neither names the table of
 notes or the Parse table. Every file states its type
@@ -619,8 +619,10 @@ the IDs of the rows read for the resource's timelines, sorted, and under
 `.` for the package root), an `id` and the `found` list of `Resolution`s,
 each its `kind`, `location`, `manifest` and the registry `row`, in the
 order `resolve` returns them: through a manifest, its element first, then
-the registry rows belonging to it in the registry file's order; through
-the package root, every row of the ID in the registry's order.
+the registry rows belonging to it in the registry's order; through
+the package root, every row of the ID in the registry's order. The
+content of each resolution (`Resolution.content`) is not listed; the
+tests of `resolve` state it.
 
 `acceptances/<case>/` are the shared package with one change each that
 the package check accepts, beside an `expected.yaml` listing no problem
@@ -633,6 +635,7 @@ resolutions of some IDs:
 | `recording_resource` | Bach's manifest names a recording in the folder `bach/` (`Audio`, `bach/recording.flac`, `audio/flac`), a resource naming no table, which `package.yaml` does not list; the registry holds a non-event row of the resource |
 | `timeline_in_two_manifests` | Handel's manifest holds a timeline `dpt_1`, as Bach's does, and keeps its event rows too; `dpt_1` resolves through each manifest to its own element, and through the package root to both, and Bach's `projection_1` resolves through Handel's manifest |
 | `re_parsable_event` | an onset of Bach's parse, `onset_9`, has no pre-parsed content: its `location` is null, its content re-parsable from the parse's source file; it resolves through Bach's manifest with the location `None` |
+| `registry_in_parts` | the registry is the folder `registry/` of two parts, named so by `package.yaml` and both manifests: `part_a.parquet` holds the non-event rows, `part_b.parquet` the event rows; read as one table, every resource reads the rows it reads in the shared package, and every ID resolves as there |
 | `external_table_entry` | `package.yaml` lists, beside the local table of notes, an external table of notes, `https://example.org/tables/notes.parquet`, which the package check does not follow; the rows read are the shared package's |
 
 `rejections/<case>/` are the shared package with one change each, beside
@@ -655,15 +658,15 @@ order (`code`, `file` from the package's root, `row` in that file or null,
 | `file_in_a_listed_folder` | `package.yaml` lists a file of the folder of notes as a table of its own, a second local table of notes | `duplicate_table`, `duplicate_url` |
 | `registry_missing` | `package.yaml` lists no registry | `missing_registry` |
 | `registry_listed_twice` | `package.yaml` lists a second registry | `duplicate_registry` |
-| `registry_folder` | `package.yaml` names the registry `registry/`, a folder | `registry_not_a_file` |
+| `registry_id_in_two_parts` | the registry in two parts as in `registry_in_parts`, and the event row of Handel's `projection_5` in both | `duplicate_id` |
+| `registry_lfs_pointer` | `registry.parquet` is a Git LFS pointer, its content never fetched; no row of it is read | `lfs_pointer` |
 | `parse_table_listed_twice` | `package.yaml` lists a second Parse table | `duplicate_table` |
 | `event_table_listed_twice` | `package.yaml` lists a second local table of notes, under another URL | `duplicate_table` |
 | `unknown_parse` | an event row of Handel's names `parse_9`, which the Parse table does not hold | `unknown_parse` |
-| `vanished_in_an_unknown_parse` | an event row of Handel's vanished in `parse_4`, which the Parse table does not hold | `unknown_parse` |
 | `unknown_location` | a note's event row names `tables/Box/`, which `package.yaml` does not list, as its content's table | `unknown_location` |
 | `missing_content` | a note's event row names the pre-parsed notes, which hold no row of its ID | `missing_content` |
 | `unregistered_id` | a pre-parsed note has an ID no event row of the registry has | `unregistered_id` |
-| `locator_twice` | two event rows of Bach's parse give the locator `row 1` | `duplicate_locator` |
+| `locator_twice` | two event rows of Bach's parse give the locator `[{name: row, value: "1"}]`, which the message writes `row=1` | `duplicate_locator` |
 | `registry_id_twice` | an onset of Handel's has the ID `claim_1`, a MatchClaim's | `duplicate_id` |
 | `non_event_row_with_a_position` | a non-event row states a position | `schema_violation` |
 | `stale_non_event_row` | the non-event rows give Bach's score timeline the kind of a virtual timeline, hold a region the manifest does not hold, and lack the group Handel's manifest gained | `stale_non_event_row` (three rows) |
@@ -1140,7 +1143,6 @@ its table changes and refuses to replace the files while the tag
 | `registry_row_removed` | the event `note_2` removed from the registry | `removed_row`, major |
 | `registry_row_added` | an event `note_3` added | `added_row`, minor |
 | `registry_projection_moved` | the start of the Projection `proj_1` moved | `edited_row`, minor |
-| `registry_row_vanished` | the `vanished_in` of `note_2` set | `vanished_row`, minor |
 | `registry_non_event_rows_only` | the timeline `score` renamed in the manifest; its non-event row stays as it was, the registry holding no name | `label`, patch (the manifest's finding alone) |
 | `projection_row_edited` | the `projection_of` of `proj_1` edited in its registry row | `edited_row`, minor |
 | `projection_row_removed` | `proj_1` removed from the registry | `removed_row`, major |
