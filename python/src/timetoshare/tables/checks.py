@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import Any, Literal
 
@@ -411,14 +411,16 @@ class _Found:
 
     Each problem is added with the row it is read at and the place of its
     rule in the reading of a row; the list is ordered by row, then place,
-    then the order of adding.
+    then the order of adding. A table read in batches sets ``offset`` to the
+    row its batch starts at, and its rules add the rows of the batch.
     """
 
     def __init__(self) -> None:
         self._found: list[tuple[int, int, int, TableProblem]] = []
+        self.offset = 0
 
     def add(self, row: int, place: int, problem: TableProblem) -> None:
-        """Add a problem read at ``row`` by the rule at ``place``.
+        """Add a problem read at ``row`` (of the batch) by the rule at ``place``.
 
         Raises:
             AssertionError: If the problem has no message.
@@ -426,7 +428,13 @@ class _Found:
         if problem.message is None:
             # A rule's mask flagged a cell its message helper finds sound.
             raise AssertionError(f"no message for '{problem.code}' at row {row}")
+        if self.offset:
+            row += self.offset
+            problem = replace(problem, row=row)
         self._found.append((row, place, len(self._found), problem))
+
+    def __bool__(self) -> bool:
+        return bool(self._found)
 
     def problems(self) -> list[TableProblem]:
         """The problems added, by row, then place, then the order of adding."""
@@ -584,7 +592,11 @@ def _number_held(number: pa.Array, number_type: pa.Array) -> pa.Array:
     )
 
 
-def _mismatched(cells: pa.Table, manifest: _Manifest | None) -> list[dict[str, Any]]:
+def _mismatched(
+    cells: pa.Table,
+    manifest: _Manifest | None,
+    seen: dict[Any, tuple[Any, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """The cells whose axis is not the axis of their timeline's cells.
 
     ``cells`` holds one row per cell stating an axis: its ``order`` of
@@ -592,8 +604,10 @@ def _mismatched(cells: pa.Table, manifest: _Manifest | None) -> list[dict[str, A
     the cell being sound), and whatever its caller words a problem with. A
     timeline's cells have the axis of the manifest's timeline where a
     manifest is given (a timeline it lacks checks none), else the axis of
-    the first cell read on the timeline. Each mismatched cell is returned
-    with that axis added, as ``expected_unit`` and ``expected_number_type``.
+    the first cell read on the timeline: in ``seen``, where given, the axis
+    of each timeline read in an earlier batch, to which this batch adds the
+    timelines it reads first. Each mismatched cell is returned with that
+    axis added, as ``expected_unit`` and ``expected_number_type``.
 
     The manifest's axes are read in Python, one per timeline in the order
     the timelines are first read, as a reading row by row reads them: a
@@ -603,8 +617,9 @@ def _mismatched(cells: pa.Table, manifest: _Manifest | None) -> list[dict[str, A
     timelines = _array(cells, "timeline")
     codes = _dense(timelines)
     firsts = _firsts(codes)
+    keys = timelines.take(firsts).to_pylist()
     if manifest is not None:
-        axes = [manifest.axis(key) for key in timelines.take(firsts).to_pylist()]
+        axes = [manifest.axis(key) for key in keys]
     else:
         axes = list(
             zip(
@@ -613,6 +628,10 @@ def _mismatched(cells: pa.Table, manifest: _Manifest | None) -> list[dict[str, A
                 strict=True,
             )
         )
+        if seen is not None:
+            axes = [
+                seen.setdefault(key, axis) for key, axis in zip(keys, axes, strict=True)
+            ]
     plain = [
         axis is not None and all(isinstance(part, str) for part in axis)
         for axis in axes
@@ -1094,11 +1113,10 @@ def is_non_event(kinds: pa.Array | pa.ChunkedArray) -> pa.Array:
     return _held(pc.is_in(kinds, value_set=_NON_EVENT_KINDS))
 
 
-def _registry_null_problems(table: pa.Table) -> list[TableProblem]:
+def _registry_null_problems(found: _Found, table: pa.Table) -> None:
     """A null where no row holds one (``id``, ``kind``); in an event row, a
     null where an event row holds none; in a non-event row, a ``location``
     that is null or a column stated that a non-event row leaves null."""
-    found = _Found()
     kinds = _array(table, "kind")
     non_event = is_non_event(kinds)
     event = _all(pc.is_valid(kinds), _not(non_event))
@@ -1130,23 +1148,6 @@ def _registry_null_problems(table: pa.Table) -> list[TableProblem]:
                         f"a non-event row has no '{key}'",
                     ),
                 )
-    return found.problems()
-
-
-def _scoped_duplicates(
-    found: _Found, keys: pa.Array, ids: pa.Array, among: pa.Array, message: Any
-) -> None:
-    """An ID given again within one scope: among the rows of ``among``, a
-    row whose key a row before it holds, at that later row."""
-    rows = _indices(among)
-    scoped = keys.take(rows)
-    first = _first_rows(scoped, scoped)
-    again = _held(pc.not_equal(first, _int_range(len(scoped))))
-    later = rows.filter(again).to_pylist()
-    for row, value in zip(later, _at(ids, later), strict=True):
-        found.add(
-            row, 0, TableProblem("duplicate_id", row, ("id",), message(row, value))
-        )
 
 
 def _int_range(length: int) -> pa.Array:
@@ -1191,90 +1192,244 @@ def registry_problems(
     stand for an event of another manifest than the one it is read for, so
     a package's reader gives them. Non-event rows are checked against the
     manifests by the package check."""
-    problems = _schema_problems(table, REGISTRY_SCHEMA)
-    if problems:
-        return problems
-    _readable(table, REGISTRY_SCHEMA.names)
-    problems = _registry_null_problems(table)
-    if problems:
-        return problems
-    found = _Found()
-    ids = _array(table, "id")
-    kinds = _array(table, "kind")
-    non_event = is_non_event(kinds)
-    event = _not(non_event)
-    malformed = _malformed(ids)
-    rows = _rows(malformed)
-    for row, value in zip(rows, _at(ids, rows), strict=True):
-        found.add(
-            row,
-            0,
-            TableProblem("invalid_id", row, ("id",), _id_problem(value, "the ID")),
-        )
-    element = _held(pc.is_in(kinds, value_set=_ELEMENT_KINDS))
-    sound = _not(malformed)
-    _scoped_duplicates(
-        found,
-        ids,
-        ids,
-        _all(sound, _not(element)),
-        lambda row, value: f"the ID '{value}' is given twice",
+    check = _RegistryCheck(
+        table.schema, manifest, projected_timelines=projected_timelines
     )
-    locations = _array(table, "location")
-    _scoped_duplicates(
-        found,
-        pc.binary_join_element_wise(locations, ids, _KEY_SEPARATOR),
-        ids,
-        _all(sound, element),
-        lambda row, value: (
-            f"the ID '{value}' is given twice at '{locations[row].as_py()}'"
-        ),
-    )
-    axes = None if manifest is None else _Manifest(manifest)
-    timelines = _array(table, "timeline_id")
-    if axes is not None:
-        _unknown_problems(found, axes.ids, timelines, 1, ("timeline_id",), event)
-    _event_numbers(found, table, timelines, axes, event)
-    _locator_problems(found, table, event)
-    if projected_timelines is not None:
-        projected = pa.array(list(projected_timelines), pa.string())
-        message = _NO_PACKAGE_TIMELINE
-    else:
-        projected = None if axes is None else axes.ids
-        message = _NO_TIMELINE
-    _projection_problems(found, table, kinds, timelines, projected, message)
-    return found.problems()
+    if check.schema_problems:
+        return check.schema_problems
+    check.feed(table)
+    return check.problems()
 
 
-def _locator_problems(found: _Found, table: pa.Table, event: pa.Array) -> None:
-    """A locator given twice in one parse, at place 5 of its later row: two
-    locators are one where their steps are, name and value, in order (an
-    empty list is a locator like any other)."""
-    locators = _array(table, "locator")
-    parses = _array(table, "parse_id")
-    stated = _all(event, pc.is_valid(locators))
-    rows = _indices(stated)
-    if not len(rows):
-        return
-    keys = pc.binary_join_element_wise(
-        parses.take(rows), locator_keys(locators.take(rows)), _KEY_SEPARATOR
-    )
-    first = _first_rows(keys, keys)
-    later = rows.filter(_held(pc.not_equal(first, _int_range(len(keys))))).to_pylist()
-    for row, locator, parse in zip(
-        later, _at(locators, later), _at(parses, later), strict=True
-    ):
-        found.add(
-            row,
-            5,
-            TableProblem(
-                "duplicate_locator",
+class _RegistryCheck:
+    """The check of :func:`registry_problems` over a registry read in
+    batches: the batches are fed in the order of the rows, and
+    :meth:`problems` lists what the check of the whole table lists.
+
+    A batch's rows are checked as they come; what a rule needs of the rows
+    before is carried: the axis of each timeline's first event row, and,
+    for the rules of IDs given twice, the IDs of the rows they compare (an
+    element's with its ``location``) and the keys of the locators, with
+    their rows, which :meth:`problems` compares. No batch is held.
+
+    Args:
+        schema: The registry's schema, the columns every batch holds.
+        manifest: As :func:`registry_problems`'s.
+        projected_timelines: As :func:`registry_problems`'s.
+
+    """
+
+    def __init__(
+        self,
+        schema: pa.Schema,
+        manifest: Mapping[str, Any] | None = None,
+        *,
+        projected_timelines: Collection[str] | None = None,
+    ) -> None:
+        self.schema_problems = _schema_problems(schema.empty_table(), REGISTRY_SCHEMA)
+        """The problems of the schema; where there are any, no batch is read."""
+        self._manifest = None if manifest is None else _Manifest(manifest)
+        if projected_timelines is not None:
+            self._projected = pa.array(list(projected_timelines), pa.string())
+            self._message = _NO_PACKAGE_TIMELINE
+        else:
+            self._projected = None if self._manifest is None else self._manifest.ids
+            self._message = _NO_TIMELINE
+        self._rows = 0
+        self._unreadable: dict[str, pa.ChunkedArray] = {}
+        self._nulls = _Found()
+        self._found = _Found()
+        self._axes: dict[Any, tuple[Any, Any]] = {}
+        self._ids: list[tuple[pa.Array, pa.Array]] = []
+        self._elements: list[tuple[pa.Array, pa.Array, pa.Array]] = []
+        self._locators: list[tuple[pa.Array, pa.Array]] = []
+        self._parses: dict[str, int] = {}
+
+    def feed(self, batch: pa.Table | pa.RecordBatch) -> None:
+        """Check the next rows of the registry, in the columns of its schema."""
+        table = batch
+        if isinstance(batch, pa.RecordBatch):
+            table = pa.Table.from_batches([batch])
+        offset, self._rows = self._rows, self._rows + len(table)
+        if self.schema_problems:
+            return
+        for name in REGISTRY_SCHEMA.names:
+            column = table.column(name)
+            if name not in self._unreadable and not all(
+                _utf8(chunk) for chunk in column.chunks
+            ):
+                self._unreadable[name] = column
+        if self._unreadable:
+            return
+        self._nulls.offset = offset
+        _registry_null_problems(self._nulls, table)
+        if self._nulls:
+            return
+        self._found.offset = offset
+        self._check(table, offset)
+
+    def problems(self) -> list[TableProblem]:
+        """Every problem of the rows fed, as :func:`registry_problems` lists them.
+
+        Raises:
+            UnicodeDecodeError: Where a string the rows state is no UTF-8:
+                the first in the order of the columns, then of the rows.
+        """
+        if self.schema_problems:
+            return self.schema_problems
+        for name in REGISTRY_SCHEMA.names:
+            if name in self._unreadable:
+                self._unreadable[name].to_pylist()
+        if self._nulls:
+            return self._nulls.problems()
+        self._found.offset = 0
+        self._duplicates()
+        return self._found.problems()
+
+    def _check(self, table: pa.Table, offset: int) -> None:
+        """The rules of a batch's rows; what the rules of IDs and locators
+        given twice compare is kept."""
+        found = self._found
+        ids = _array(table, "id")
+        kinds = _array(table, "kind")
+        non_event = is_non_event(kinds)
+        event = _not(non_event)
+        malformed = _malformed(ids)
+        rows = _rows(malformed)
+        for row, value in zip(rows, _at(ids, rows), strict=True):
+            found.add(
                 row,
-                ("locator",),
-                f"the locator '{locator_text(locator)}' is given twice in the "
-                f"parse '{parse}'",
-            ),
+                0,
+                TableProblem("invalid_id", row, ("id",), _id_problem(value, "the ID")),
+            )
+        element = _held(pc.is_in(kinds, value_set=_ELEMENT_KINDS))
+        sound = _not(malformed)
+        start = _int(offset)
+        rows = _indices(_all(sound, _not(element)))
+        self._ids.append((pc.add(rows, start), ids.take(rows)))
+        rows = _indices(_all(sound, element))
+        self._elements.append(
+            (pc.add(rows, start), ids.take(rows), _array(table, "location").take(rows))
         )
+        timelines = _array(table, "timeline_id")
+        if self._manifest is not None:
+            _unknown_problems(
+                found, self._manifest.ids, timelines, 1, ("timeline_id",), event
+            )
+        _event_numbers(found, table, timelines, self._manifest, event, self._axes)
+        self._keep_locators(table, event, start)
+        _projection_problems(
+            found, table, kinds, timelines, self._projected, self._message
+        )
+
+    def _keep_locators(
+        self, table: pa.Table, event: pa.Array, start: pa.Scalar
+    ) -> None:
+        """The key of each event row's locator within its parse, with its row:
+        the parse numbered in the order the parses are first read, its number
+        and the locator's key (:func:`locator_keys`) joined."""
+        locators = _array(table, "locator")
+        rows = _indices(_all(event, pc.is_valid(locators)))
+        if not len(rows):
+            return
+        parses = _array(table, "parse_id").take(rows)
+        for parse in pc.unique(parses).to_pylist():
+            self._parses.setdefault(parse, len(self._parses))
+        known = pa.array(list(self._parses), pa.string())
+        numbers = pc.index_in(parses, value_set=known)
+        keys = pc.binary_join_element_wise(
+            pc.cast(numbers, pa.string()),
+            locator_keys(locators.take(rows)),
+            _KEY_SEPARATOR,
+        )
+        self._locators.append((pc.add(rows, start), keys))
+
+    def _duplicates(self) -> None:
+        """An ID given again: an event, MatchClaim or Parse ID among all of
+        these rows, an element's at its ``location``; a locator given again
+        in its parse. Each at its later row."""
+        rows, ids = self._joined(self._ids, 2)
+        later = self._again(ids)
+        for row, value in zip(_at(rows, later), _at(ids, later), strict=True):
+            self._found.add(
+                row,
+                0,
+                TableProblem(
+                    "duplicate_id", row, ("id",), f"the ID '{value}' is given twice"
+                ),
+            )
+        rows, ids, locations = self._joined(self._elements, 3)
+        later = self._again(pc.binary_join_element_wise(locations, ids, _KEY_SEPARATOR))
+        for row, value, location in zip(
+            _at(rows, later), _at(ids, later), _at(locations, later), strict=True
+        ):
+            self._found.add(
+                row,
+                0,
+                TableProblem(
+                    "duplicate_id",
+                    row,
+                    ("id",),
+                    f"the ID '{value}' is given twice at '{location}'",
+                ),
+            )
+        rows, keys = self._joined(self._locators, 2)
+        parses = list(self._parses)
+        later = self._again(keys)
+        for row, key in zip(_at(rows, later), _at(keys, later), strict=True):
+            number, locator = key.split("\x00", 1)
+            self._found.add(
+                row,
+                5,
+                TableProblem(
+                    "duplicate_locator",
+                    row,
+                    ("locator",),
+                    f"the locator '{locator_text(_locator_of_key(locator))}' is given "
+                    f"twice in the parse '{parses[int(number)]}'",
+                ),
+            )
+
+    @staticmethod
+    def _joined(parts: list[tuple[pa.Array, ...]], width: int) -> tuple[pa.Array, ...]:
+        """The arrays kept of every batch, one array per member, the rows first."""
+        if not parts:
+            return (_int_range(0), *(pa.array([], pa.string()),) * (width - 1))
+        return tuple(
+            pa.concat_arrays([part[member] for part in parts])
+            for member in range(width)
+        )
+
+    @staticmethod
+    def _again(keys: pa.Array) -> list[int]:
+        """The positions whose key a position before holds."""
+        first = _first_rows(keys, keys)
+        return _rows(pc.not_equal(first, _int_range(len(keys))))
+
+
+def _locator_of_key(key: str) -> list[dict[str, str | None] | None]:
+    """The steps of a locator from its key (:func:`locator_keys`)."""
+    steps: list[dict[str, str | None] | None] = []
+    at = 0
+
+    def spelled() -> str | None:
+        nonlocal at
+        if key[at] == "-":
+            at += 1
+            return None
+        colon = key.index(":", at)
+        length = int(key[at:colon])
+        at = colon + 1 + length
+        return key[colon + 1 : at]
+
+    while at < len(key):
+        if key[at] == "~":
+            steps.append(None)
+            at += 1
+            continue
+        name = spelled()
+        steps.append({"name": name, "value": spelled()})
+    return steps
 
 
 _COLON = pa.scalar(":")
@@ -1376,10 +1531,13 @@ def _event_numbers(
     timelines: pa.Array,
     manifest: _Manifest | None,
     event: pa.Array,
+    seen: dict[Any, tuple[Any, Any]] | None = None,
 ) -> None:
     """The problems of an event row's axis (place 2), ``start`` (3) and
     ``duration`` (4): its row states the unit and the number type of both,
-    never null here; a row without an axis has no numbers checked."""
+    never null here; a row without an axis has no numbers checked. ``seen``
+    carries the axis of each timeline's first row across batches
+    (:func:`_mismatched`)."""
     unit, number_type = _array(table, "unit"), _array(table, "number_type")
     admitted = _axis_admitted(unit, number_type)
     rows = _rows(_all(event, _not(admitted)))
@@ -1408,7 +1566,7 @@ def _event_numbers(
             "number_type": number_type.take(stated),
         }
     )
-    for cell in _mismatched(axes, manifest):
+    for cell in _mismatched(axes, manifest, seen):
         column = "unit" if cell["expected_unit"] != cell["unit"] else "number_type"
         found.add(
             cell["row"],
