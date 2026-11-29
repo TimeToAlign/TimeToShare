@@ -2,8 +2,8 @@
 
 TimeToShare! is an exchange format for the structures of musical
 timelines: their axes, extents, nesting, groups, conversion maps, regions,
-flow control, MeasureMaps, FlowMaps and virtual timelines, without their
-events. Music-research
+flow control, MeasureMaps, metric maps, FlowMaps and virtual timelines,
+without their events. Music-research
 software trades these structures in it like a currency. The format
 expresses the TimeToAlign! model
 ([TISMIR](https://doi.org/10.5334/tismir.296)); the Python library
@@ -82,6 +82,7 @@ groups beside ungrouped timelines. The smallest manifest is
 | `meta` | no | an object of anything an application wants to record |
 | `groups` | no | timeline groups whose members name timelines of the manifest |
 | `measure_maps` | no | the MeasureMaps the conversion maps read, each with an ID; they belong to no timeline |
+| `metric_maps` | no | the metric maps, each one timeline's meters, hypermeters, readings and tempo maps ([Metric maps](#metric-maps)) |
 | `resources` | no | the files beside the manifest that hold data for its timelines, such as the MatchClaim table ([Resources](#resources)) |
 | `flow_maps` | no | the FlowMaps, each one order in which stretches of one root timeline are played ([FlowMaps and virtual timelines](#flowmaps-and-virtual-timelines)) |
 | `virtual_timelines` | no | the virtual timelines, each the statement that a map was applied to a timeline ([FlowMaps and virtual timelines](#flowmaps-and-virtual-timelines)) |
@@ -769,13 +770,151 @@ long, the length both validators compare with the sum of its chunks. The expecte
 `fixtures/flows/0.2.0/sonata_exposition.yaml` state these runs and
 sections.
 
+### Metric maps
+
+A metric map states how one timeline is counted: its meters and
+hypermeters, the readings that place them on the timeline, and the tempo
+maps that place a reading's positions in seconds. The manifest's
+`metric_maps` hold them, each `{id, timeline, meters?, hypermeters?,
+readings?, tempo_maps?}`; `timeline` names a timeline of the manifest, at
+any depth, and a timeline has at most one metric map. A metric map refers
+to no MeasureMap: its measures are those of its readings, and the
+libraries compare the two.
+
+```yaml
+metric_maps:
+  - id: "#metric_map_1"
+    timeline: "#score"
+    meters:
+      four_four:
+        layers:
+          - {pulse: [1, 4], role: beat}
+          - {grouping: 2, name: half}
+          - {grouping: 2, role: measure}
+    hypermeters:
+      four_bars:
+        layers:
+          - {pulse: [1, 1], role: hyperbeat}
+          - {grouping: 2, name: two bars}
+          - {grouping: 2, role: hypermeasure}
+    readings:
+      - id: "#reading_1"
+        name: the edition's markings
+        oscillators:
+          - id: "#oscillator_1"
+            meter: four_four
+            until: {measure: 9}
+          - id: "#oscillator_2"
+            meter: four_four
+            hypermeter: {use: four_bars, cycle_shift: [1, 1]}
+            from: {"#oscillator_1": {measure: 9}}
+    tempo_maps:
+      - id: "#tempo_map_1"
+        kind: tempo_indication
+        entries:
+          - {at: {"#oscillator_1": {measure: 1}}, bpm: 120, per: [1, 4]}
+```
+
+**Meters and hypermeters.** `meters` and `hypermeters` are objects of
+named definitions, each `{layers, start_beat?, cycle_shift?}`; the two
+kinds are built in exactly the same way. `layers` lists the layers
+bottom-up. The first states `pulse`, the note value of the lowest layer as
+a Fraction in whole notes (`[1, 4]` a quarter, `[1, 1]` a whole note), or
+`unknown` for a source that counts beats without stating their note value;
+every later layer states `grouping`, how many units of the layer below
+make one of its units: a positive integer, or a list of sizes that cycles
+(`[3, 2]`), each size a positive integer or a positive Fraction pair. A
+layer may state `role`, one role or a list (`beat` and `measure` in a
+meter, `hyperbeat` and `hypermeasure` in a hypermeter), `name`, `weight`
+(a number, default 1) and `phase_shift`. `start_beat` is the beat an
+oscillator begins on when it does not begin at a cycle start, an integer
+or a Fraction from 1 (`[5, 3]`: two thirds through beat 1); `cycle_shift`
+moves every tick of the list later against the cycle start, and
+`phase_shift` one layer's ticks alone. A shift is a Fraction in whole
+notes, and an integer count of pulses only under a pulse of `unknown`
+note value. Every layer ticks where one of its units begins; a point's
+weight is the sum of the weights of the layers ticking there.
+
+**Readings and oscillators.** `readings` lists the readings, each `{id,
+name?, provenance?, varies?, oscillators}`, at least one oscillator. An
+oscillator is `{id, meter?, hypermeter?, from?, until?, provenance?}`, one
+use of a meter, a hypermeter or both over a stretch of the timeline; each
+of `meter` and `hypermeter` is a definition's name or `{use, start_beat?,
+cycle_shift?, overrides?}`, the definition used with those keys
+overridden for this oscillator. A reading may vary another of the same
+metric map (`varies`): its oscillators are added to the varied reading's,
+and `overrides`, only in a reading that varies another, switches off for
+the oscillator's stretch every meter (on `meter`) or hypermeter (on
+`hypermeter`) of the readings it varies, where it is `true`, or only their
+oscillators using the definition it names. The `provenance` of a reading or an
+oscillator is a non-empty list of entries of `provenance.schema.json`
+about the element itself ([Provenance and beliefs](#provenance-and-beliefs)).
+
+**Addresses.** A place is named by an **address**, counts on the layers
+of one oscillator: `{"#oscillator_1": {measure: 9, beat: 3}}`, the key the
+oscillator's ID, the counts keyed by a layer's role, its name, or `pulse`,
+the key of the oscillator's lowest layer (its meter's first, or its
+hypermeter's where it uses no meter). Within one oscillator every key is
+answered by exactly one layer, its meter's and its hypermeter's taken
+together, and no layer but the first is named `pulse`. The count on the
+address's highest layer is 0 or more (0 is what lies before the first
+cycle start, the pickup); every other count is 1 or more. The first
+oscillator of a reading that varies none has no `from`, and starts where
+the timeline starts, or states a position on the timeline's axis; every
+other oscillator starts at an address on an oscillator listed before it,
+in its reading or in a reading it varies (whose oscillators come first).
+`until` is an address of the same kind, or counts alone, which count on
+the oscillator itself (`until: {measure: 9}`); without `until` the
+oscillator runs on, and an oscillator coming in later overlaps it. A
+tempo entry's `at` is an address on any oscillator of the metric map, or
+a position on the axis.
+
+**Tempo maps.** `tempo_maps` lists clocks, each `{id, kind, …}`: `kind`
+`steady` (a grid at a rate), `modelled` (a performance model with ramps)
+and `tempo_indication` (a score's marking, its words in `text`) hold
+`entries`, each `{at, bpm?, per?, to_bpm?, mean_at?, text?}`, `per` the
+note value the rate `bpm` is stated for (the two stand together),
+`to_bpm` and `mean_at` a ramp's target rate and its shape; an entry of a
+steady or modelled tempo map states `bpm` and `per`, one of a tempo
+indication those, `text` or all three. `observed` holds `per` (`pulse`, a role or a layer name of an
+oscillator that begins a reading) and `times`, one position per tick of
+that layer, increasing strictly.
+
+Positions on the axis, an oscillator's `from`, a tempo entry's `at` and
+the `times`, are own-axis values of the metric map's timeline ([Values on
+a timeline's own axis](#values-on-a-timelines-own-axis)); counts, note
+values and shifts are not. The metric map's ID and the IDs of its
+readings, oscillators and tempo maps are unique across the manifest
+([Identity](#identity)). Both validators check, after the schema, what it
+cannot express, metric map by metric map in document order, its
+definitions (the meters before the hypermeters, each kind by name in
+code-point order), then its readings in order, then its tempo maps in
+order:
+
+| Rule | Code | Location | Message |
+| --- | --- | --- | --- |
+| A metric map's `timeline` names no timeline of the manifest, or one an earlier metric map names | `metric_map_timeline` | the `timeline` | `'<id>' names no timeline of this manifest` (`'<id>' has the metric map '<id>' already: a timeline has at most one metric map`) |
+| A definition's first layer states no `pulse`, or a later layer states one or no `grouping`; a role of the other kind of definition; a role or name on two layers, or a later layer named `pulse`; a shift in the form the pulse rules out; a `start_beat` below 1; a key answering to a layer of an oscillator's meter and to one of its hypermeter | `metric_definition` | the layer, key or reference | `layer 1 of the meter 'four_four' has no grouping: every layer but the first groups units of the layer below` |
+| `varies` names no reading of the metric map, or a reading varies itself through others; an oscillator states neither `meter` nor `hypermeter`, or uses no definition of its kind; `overrides` in a reading that varies none, or naming no definition; the first oscillator of a reading that varies none starts at an address, or a later one at a position | `metric_reading` | the key | `'five_four' names no meter of the metric map 'metric_map_1'` |
+| An address names no earlier oscillator of its reading or of a reading it varies (an `until`: or the oscillator itself), or a tempo entry's address no oscillator of the metric map; it counts on a key the oscillator's layers do not answer to, or a count below its highest layer is 0; `until` and `from` count on one key of one oscillator and `until` does not count more | `metric_address` | the address's key or count | `'bar' is no role or layer name of oscillator 'oscillator_1'` |
+| An observed tempo map's `per` names no layer of an oscillator beginning a reading, or its `times` do not increase strictly | `tempo_map` | the `per` or the time | `times[2] [2, 1] of 'tempo_map_2' does not exceed the one before it` |
+
+Whether an `until` lies after its `from` where the two count on different
+layers or on different oscillators is not checked by the validators,
+which do not resolve positions: the libraries that place a reading check
+it. The fixture `bundles/bundle_metric_maps` holds metric maps of every
+kind, and the rejection cases `metric_*` and `tempo_map_*` the rules
+([fixture guide](fixtures/README.md)).
+
 ### Values on a timeline's own axis
 
 A coordinate on its timeline's own axis is written as its value alone:
 `length`, a child's `offset` (on the parent's axis), a root's `offset`,
 region `start` and `end`, the `coordinate` of every flow-control
-element, the `by` of every destination and of every `after`, and the
-gaps of every FlowMap of a root; a virtual timeline's `length` lies on the
+element, the `by` of every destination and of every `after`, the
+gaps of every FlowMap of a root, and in a metric map an oscillator's
+`from`, a tempo entry's `at` and an observed tempo map's `times` on its
+timeline's axis; a virtual timeline's `length` lies on the
 virtual timeline's own axis, and is read and written by its own
 `number_type` alike. The value is represented as the axis's number type selects, that
 is `number_type`, or the unit's default when it is absent: a JSON integer
@@ -860,7 +999,7 @@ both forms.
 
 | Object | Key: default |
 | --- | --- |
-| manifest | `id`: absent (without a `name` too, an anonymous bundle); `name`: `null`; `meta`: `{}`; `groups`, `measure_maps`, `resources`: `[]`; `flow_maps`, `virtual_timelines`, `graphical`: absent |
+| manifest | `id`: absent (without a `name` too, an anonymous bundle); `name`: `null`; `meta`: `{}`; `groups`, `measure_maps`, `resources`: `[]`; `flow_maps`, `virtual_timelines`, `metric_maps`, `graphical`: absent |
 | resource | `media_type`, `size`, `integrity`: absent |
 | timeline | `name`: `null`; `number_type`: the unit's default (the unit table of [The timeline](#the-timeline)); `offset`: absent on a root, required on a child; `locked`: `false`; `is_segment_line`: `false`; `meta`: `{}`; `children`, `conversion_maps`, `regions`, `flow_control`: `[]` |
 | region | `name`: `null`; `meta`: `{}` |
@@ -872,6 +1011,7 @@ both forms.
 | a `LinearMap` besides (`linear_map`) | `scalar`: 1; `offset`: 0 |
 | a `TableMap` besides (`table_map`) | `kind`: `"linear"`; `extrapolate`: `"none"` |
 | MeasureMap (`measure_map`) | `name`: `null`; `meta`: `{}` |
+| layer of a metric map's meter or hypermeter (`metric_layer`) | `weight`: 1 |
 | group | `name`: `null`; `meta`: `{}` |
 | graphical | `styles`: `{}`; `rules`: `[]`; `order`: `{}`; `timestamps`, `matchstamps`, `elisions`: `[]` |
 | named timestamp (`timestamp`) | `matchstamp`, `groupstamp`: `false`; `display`: `["wedge", "name", "cross_section"]`, on a match timestamp `["cross_section"]` |
@@ -1117,16 +1257,17 @@ open: the MatchClaim table refuses a key its provenance does not declare
 ### Identity
 
 Every timeline, group, MeasureMap, conversion map, region,
-flow-control element, resource, FlowMap, virtual timeline, named
-timestamp, named MatchStamp, alignment anchor and elision carries an `id`,
+flow-control element, resource, FlowMap, virtual timeline, metric map,
+reading, oscillator, tempo map, named timestamp, named MatchStamp,
+alignment anchor and elision carries an `id`,
 which identifies it, and so may the manifest. A `name`, where an element has
 one, is what is displayed, and it may repeat. An ID is any non-empty string without control characters
 (U+0000 to U+001F): `/`, spaces, colons and URIs are allowed. Every ID is
 unique across the whole manifest: the manifest's own, and the IDs of every
 timeline (root or descendant), group, MeasureMap, conversion map at any
 depth of nesting, region, flow-control element, resource, FlowMap,
-virtual timeline, named timestamp, named MatchStamp, alignment anchor and
-elision. Two strings are reserved for the sentinels of the MatchClaim
+virtual timeline, metric map, reading, oscillator, tempo map, named
+timestamp, named MatchStamp, alignment anchor and elision. Two strings are reserved for the sentinels of the MatchClaim
 table, `NOMATCH_SENTINEL` and `CHUNK_SENTINEL` ([The MatchClaim
 table](#the-matchclaim-table)): no element, event or Projection takes
 either as its ID. The manifest validators refuse either as an element's
@@ -1144,7 +1285,9 @@ timelines and virtual timelines inside that root's tree, a virtual
 timeline's `map` a FlowMap or a conversion map, its `timeline` a timeline
 or another virtual timeline and its `through` a group or a conversion map
 (which no validator resolves), a measure view's
-`measure_map` an entry of `measure_maps`, a group's `members` name
+`measure_map` an entry of `measure_maps`, a metric map's `timeline` a
+timeline, a reading's `varies` a reading of the same metric map, the key
+of an address an oscillator ([Metric maps](#metric-maps)), a group's `members` name
 timelines of the manifest, a key of `graphical.order` a group or a
 timeline, a named timestamp's `timeline` a timeline of the manifest, an
 elision's `timeline` a timeline of the manifest, a resource's `timelines`
@@ -1202,16 +1345,20 @@ followed by the ID: `"id": "#clt_1"`, `"members": ["#clt_1", "#clt_2"]`.
 Exactly one leading `#` is stripped to get the ID, so `##x` is the ID `#x`.
 The `#` stands on the manifest's own `id` and on the IDs of timelines at any
 depth, groups, MeasureMaps, conversion maps (nested ones included), regions,
-flow-control elements, resources, FlowMaps, virtual timelines, named
-timestamps (`#timestamp_1`), named MatchStamps, alignment anchors and
-elisions; and on the references: a group's `members`, the keys of
+flow-control elements, resources, FlowMaps, virtual timelines, metric
+maps, readings, oscillators, tempo maps, named timestamps
+(`#timestamp_1`), named MatchStamps, alignment anchors and elisions; and on
+the references: a group's `members`, the keys of
 `graphical.order` and the member IDs of a group's entry, a named
 timestamp's `timeline`, an elision's `timeline`, a resource's
 `timelines`, an alignment anchor's `timestamps`, an address's `id`, a
 selector's `within`, the `to` of a jump's destination, the `jump` and
 `to` of an `after`, a FlowMap's `timeline` and the IDs among its
-`chunks`, a virtual timeline's `map`, `timeline` and `through`, and a
-measure view's `measure_map`. The IDs of MatchClaims in a MatchStamp's
+`chunks`, a virtual timeline's `map`, `timeline` and `through`, a
+measure view's `measure_map`, a metric map's `timeline`, a reading's
+`varies`, and the key of every address that names an oscillator (in an
+oscillator's `from` and `until` and a tempo entry's `at`; the counts an
+`until` states alone are keyed by layers and stay bare). The IDs of MatchClaims in a MatchStamp's
 `match_claims` are written bare (`claim_27`), as their table holds them.
 Inside `statements` and `provenance` a value
 naming an element, `{"id": "#cpt_1"}`, is an IRI reference, written and
@@ -1253,7 +1400,8 @@ folder has no `size` and no `integrity`, nor the rules of named
 MatchStamps ([Named MatchStamps](#named-matchstamps)), nor the rules of
 flow control, FlowMaps and virtual timelines ([Flow
 control](#flow-control)), nor the use of the property `flow` ([Drawing a
-manifest](#drawing-a-manifest)), nor the representation of
+manifest](#drawing-a-manifest)), nor the rules of metric maps ([Metric
+maps](#metric-maps)), nor the representation of
 own-axis values, so both validators check them after the schema. Each
 finding is one problem, located by a path into the manifest and named by a
 stable code:
@@ -1281,7 +1429,7 @@ stable code:
 | A segment does not start where the one before it ends, or the first at 0 | `segment_line` | the segment's `offset` | `segment '<id>' of segment line '<id>' does not start where the one before it ends` (`… does not start at 0`) |
 | The last segment does not end at the segment line's length, both known | `segment_line` | the segment line's `length` | `the segments of segment line '<id>' do not end at its length` |
 | An ID of a root's tree repeats an ID of an earlier root's tree | `duplicate_id` | the later occurrence | `'<id>' is not unique in the manifest, first at <pointer>` |
-| A group ID, a MeasureMap ID, a named timestamp's ID, an elision's ID, a named MatchStamp's ID, an alignment anchor's ID, a resource's ID, a FlowMap's ID or a virtual timeline's ID repeats an earlier ID of the manifest | `duplicate_id` | that element's `id` | `'<id>' is not unique in the manifest, first at <pointer>` |
+| A group ID, a MeasureMap ID, a named timestamp's ID, an elision's ID, a named MatchStamp's ID, an alignment anchor's ID, a resource's ID, a FlowMap's ID, a virtual timeline's ID, or the ID of a metric map, a reading, an oscillator or a tempo map repeats an earlier ID of the manifest | `duplicate_id` | that element's `id` | `'<id>' is not unique in the manifest, first at <pointer>` |
 | The manifest's ID repeats another ID of the manifest | `manifest_id` | `id` | `'<id>' is not unique in the manifest, first at <pointer>`, the pointer naming the first occurrence of that ID |
 | A member names no timeline and no virtual timeline of the manifest | `group_member` | the member | `'<id>' names no timeline or virtual timeline of this manifest` |
 | A member lies inside an earlier member of its group, or contains one | `group_member` | the later member | `member '<id>' lies inside member '<earlier id>' of the same group` (`… contains member …`) |
@@ -1344,7 +1492,9 @@ repeated across roots (root by root, each ID of its tree in identity order,
 the IDs of the maps other maps hold last), the group IDs, the MeasureMap
 IDs, the named timestamps' IDs, the elisions' IDs, the named MatchStamps'
 IDs, each followed by its anchors' IDs, the resources' IDs, the
-FlowMaps' IDs, the virtual timelines' IDs, the manifest's ID; members
+FlowMaps' IDs, the virtual timelines' IDs, the metric maps' IDs, each
+followed by those of its readings, oscillators and tempo maps, the
+manifest's ID; members
 (member by member: dangling, nested); the entries of `graphical.order` in
 code-point order of their keys: an order's strangers first, in its order,
 then what it misses, a display order's members in the order of the group's
@@ -1364,9 +1514,10 @@ order, each its `timeline`, then its chunks in order (none where the
 `timeline` names no root), then whether it is a second canonical FlowMap;
 then the virtual timelines, in array order, each its `map`, then its
 `timeline`, then the ring it lies in, then the FlowMap of another root,
-else its length; and last the property `flow`: the styles setting it, in
+else its length; then the property `flow`: the styles setting it, in
 code-point order of their names, then rule by rule in array order the
-rule's `select`, then its value, address by address. Before the schema, both validators refuse flow control written
+rule's `select`, then its value, address by address; and last the metric
+maps, in the order of [Metric maps](#metric-maps). Before the schema, both validators refuse flow control written
 in the earlier form (`flow_control_form`, [Flow control](#flow-control)),
 root by root, each timeline's elements before its children's. A repeated anchor ID is a
 `duplicate_id` wherever the earlier ID stands, and a repeated ID within
@@ -1384,7 +1535,9 @@ axis, are own-axis values as well, and a virtual timeline's `length` one
 on its own axis: the representation rule reads the timelines (each
 flow-control element's `coordinate`, then the `by` of its `ends.after`
 and of each destination and its `after`), then the timestamps, the
-elisions, the FlowMaps' gaps and last the virtual timelines' lengths. `<pointer>`
+elisions, the FlowMaps' gaps, the virtual timelines' lengths and last the
+metric maps' positions (reading by reading each oscillator's `from`, then
+tempo map by tempo map each entry's `at` and each of its `times`). `<pointer>`
 is a JSON pointer in URI fragment form, such as `#/timelines/0/id`, as Python's
 `json_pointer(path)` and npm's `jsonPointer(path)` render a path. Both
 packages write the messages above alike, a bare ID verbatim in single quotes
@@ -2697,7 +2850,7 @@ order keys cannot express are put in this order:
 - `flow_control` by coordinate, then ID, and every jump's `targets` by
   place: the destination without a place first, then those with `by`, by
   value, then those with `to`, by ID;
-- `resources`, `flow_maps` and `virtual_timelines` by ID;
+- `resources`, `flow_maps`, `virtual_timelines` and `metric_maps` by ID;
 - `graphical.timestamps` by `timeline` (code point), then coordinate,
   then ID, and every timestamp's `display` in the order `wedge`, `name`,
   `id`, `coordinate`, `cross_section`, followed by any other strings by
@@ -2725,7 +2878,8 @@ is not a string. A `display` is put in order whatever it holds, and a
 member that should hold an ordered array but holds no array, such as
 `children: "x"`, has nothing to order and is written as given. No other
 array is reordered: a FlowMap's `chunks`, which are in the order they
-are played, `graphical` rules, display orders,
+are played, a metric map's readings, their oscillators, its tempo maps
+and their entries and times, a layer list, `graphical` rules, display orders,
 conversion-map payloads, MeasureMap rows, the values of every pair of
 `statements`, and every `provenance` keep their order.
 

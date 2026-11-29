@@ -58,10 +58,12 @@ Three kinds of element may carry statements, each in an object
 the manifest as a whole, every timeline at any depth (children and
 segments included) and every region. No other element carries
 `statements`: a group, a conversion map, a MeasureMap, a flow-control
-element, a FlowMap and a named timestamp have none, and the validators
-refuse the two keys on a group (section 12). A flow-control element and a
-FlowMap carry `provenance` alone, whose entries are about the element
-itself and name no pair (section 9); they are no subjects of statements.
+element, a FlowMap, a metric map with its readings and oscillators, and a
+named timestamp have none, and the validators refuse the two keys on a
+group (section 12). A flow-control element, a FlowMap, and a reading or an
+oscillator of a metric map carry `provenance` alone, whose entries are
+about the element itself and name no pair (section 9); they are no
+subjects of statements.
 
 As the subject of statements, each of these elements stands for a thing:
 
@@ -437,13 +439,18 @@ its property and its value:
 
 The same entry, without `property` and `value`, annotates a MatchClaim in
 the `provenance` column of the MatchClaim table (README, "Provenance and
-beliefs"), and a flow-control element or a FlowMap in its `provenance`
-(README, "Flow control"); `provenance.schema.json` defines it once for
-all of them. Such an entry is about the element itself: how it was made
+beliefs"), a flow-control element or a FlowMap in its `provenance`
+(README, "Flow control"), and a reading or an oscillator of a metric map
+in its `provenance` (README, "Metric maps"); `provenance.schema.json`
+defines it once for all of them. Such an entry is about the element itself: how it was made
 (`imported` by a loader, `manual` where a person added it, `inferred`) and
-who believes it. JSON-LD reads none of it, since `flow_control` and
-`flow_maps` are no terms of the context, so it needs the `@context` only
-for the prefixes it uses.
+who believes it. JSON-LD reads none of it, since `flow_control`,
+`flow_maps` and `metric_maps` are no terms of the context, so it needs the
+`@context` only for the prefixes it uses. A reading imported from a file
+names the file in `basis` (`basis: [rekordbox.xml]`) and says what of it
+was read in `note`; a reading a person states is `manual`, and one a tool
+derives, such as a default reading of a score's time signatures,
+`inferred`.
 
 **Stated pairs and candidates.** A pair listed in `statements` is stated
 by the manifest, and its entry, where it has one, annotates it. An entry
@@ -746,8 +753,8 @@ with the code `schema`:
 - a value object with both `@language` and `@type`, or with neither; an
   empty node; a node whose `id` is a blank-node label (`_:b0`);
 - an empty `provenance`, an entry of a subject without `property` or
-  `value` (an entry of a flow-control element or a FlowMap names no
-  pair), an empty `beliefs`, a belief without `actor`, `belief` or `date`, a
+  `value` (an entry of a flow-control element, a FlowMap, a reading or an
+  oscillator names no pair), an empty `beliefs`, a belief without `actor`, `belief` or `date`, a
   belief, method or match outside its words, a `property` that is no IRI,
   and a date not written `YYYY-MM-DD`.
 
@@ -764,7 +771,8 @@ order, and last, entry by entry, the actors of its beliefs against each
 other and the entry against the earlier ones. After the last subject come
 the provenance entries about elements, those of the flow-control
 elements, root by root and each timeline's before its children's, then
-those of the FlowMaps: each entry's keys in code-point order, and then,
+those of the FlowMaps, then those of the metric maps, reading by reading,
+each reading's before its oscillators': each entry's keys in code-point order, and then,
 entry by entry, the actors of its beliefs against each other. Of the
 rules below, `iri` (a compact IRI), `dangling_target`, `calendar_date` and
 `belief_actor` apply to these entries. Last, rule by rule, comes the
@@ -794,7 +802,8 @@ reference to another document and is not resolved. The `#` references of
 statements and provenance name any ID of the manifest: the manifest's
 own, a timeline's, a group's, a MeasureMap's, a conversion map's at any
 depth, a region's, a flow-control element's, a resource's, a FlowMap's, a
-virtual timeline's, a named timestamp's, an elision's, a named
+virtual timeline's, a metric map's, a reading's, an oscillator's, a tempo
+map's, a named timestamp's, an elision's, a named
 MatchStamp's or an alignment anchor's. The
 Gregorian calendar's years run from 1 to 9999, so `2026-02-30` is refused.
 The messages are the same in both packages, but for a `schema` problem,
