@@ -19,7 +19,6 @@ resolutions:
           start: null
           timeline_id: null
           unit: null
-          vanished_in: null
     id: dpt_1
     path: bach.tts.yaml
   -
@@ -40,7 +39,6 @@ resolutions:
           start: null
           timeline_id: null
           unit: null
-          vanished_in: null
     id: dpt_1
     path: handel.tts.yaml
   -
@@ -66,7 +64,6 @@ resolutions:
             value: null
           timeline_id: dpt_1
           unit: samples
-          vanished_in: null
     id: projection_1
     path: handel.tts.yaml
   -
@@ -87,7 +84,6 @@ resolutions:
           start: null
           timeline_id: null
           unit: null
-          vanished_in: null
       -
         kind: Timeline
         location: handel.tts.yaml
@@ -104,6 +100,5 @@ resolutions:
           start: null
           timeline_id: null
           unit: null
-          vanished_in: null
     id: dpt_1
     path: "."

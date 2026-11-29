@@ -102,7 +102,6 @@ describe("validatePackage", () => {
       "unknown_location",
       "unknown_parse",
       "unregistered_id",
-      "vanished_in_an_unknown_parse",
       "version_mismatch",
     ]);
   });

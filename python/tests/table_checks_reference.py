@@ -403,7 +403,6 @@ _NON_EVENT_EMPTY = (
     "duration",
     "parse_id",
     "locator",
-    "vanished_in",
 )
 
 

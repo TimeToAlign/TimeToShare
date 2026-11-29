@@ -791,7 +791,6 @@ def test_every_rejection_is_stated() -> None:
         "unknown_location",
         "unknown_parse",
         "unregistered_id",
-        "vanished_in_an_unknown_parse",
         "version_mismatch",
     ]
 
@@ -848,9 +847,6 @@ EXPECTED = {
         ("duplicate_table", "package.yaml", None, ["tables", 4, "type"])
     ],
     "unknown_parse": [("unknown_parse", "registry.parquet", 30, ["parse_id"])],
-    "vanished_in_an_unknown_parse": [
-        ("unknown_parse", "registry.parquet", 30, ["vanished_in"])
-    ],
     "unknown_location": [("unknown_location", "registry.parquet", 18, ["location"])],
     "missing_content": [("missing_content", "registry.parquet", 21, ["location"])],
     "unregistered_id": [("unregistered_id", "tables/Note/part_b.parquet", 3, ["id"])],

@@ -50,7 +50,6 @@ REGISTRY = pa.schema(
         ("duration", NUMBER),
         ("parse_id", pa.string()),
         ("locator", pa.string()),
-        ("vanished_in", pa.string()),
         (
             "projection_of",
             pa.struct([("timeline_id", pa.string()), ("event_id", pa.string())]),
@@ -265,7 +264,6 @@ def event(
         "duration": None,
         "parse_id": parse,
         "locator": locator,
-        "vanished_in": None,
         "projection_of": projection_of,
     }
 
@@ -384,7 +382,6 @@ def row(id: str, kind: str, location: str, timeline=None) -> dict:
         "duration": None,
         "parse_id": None,
         "locator": None,
-        "vanished_in": None,
         "projection_of": None,
     }
 

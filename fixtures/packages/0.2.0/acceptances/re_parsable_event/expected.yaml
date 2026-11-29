@@ -22,6 +22,5 @@ resolutions:
             value: null
           timeline_id: dpt_1
           unit: samples
-          vanished_in: null
     id: onset_9
     path: bach.tts.yaml

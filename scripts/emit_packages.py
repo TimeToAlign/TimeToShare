@@ -1014,10 +1014,6 @@ def _unknown_parse(package: Package) -> None:
     package.event("projection_3")["parse_id"] = "parse_9"
 
 
-def _vanished_in_an_unknown_parse(package: Package) -> None:
-    package.event("projection_3")["vanished_in"] = "parse_4"
-
-
 def _unknown_location(package: Package) -> None:
     package.event("note_2")["location"] = "tables/Box/"
 
@@ -1347,20 +1343,6 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
                 30,
                 ["parse_id"],
                 "no parse of the package has the ID 'parse_9'",
-            ),
-        ],
-    ),
-    "vanished_in_an_unknown_parse": (
-        _vanished_in_an_unknown_parse,
-        "An event row of Handel's vanished in parse_4, which the Parse "
-        "table does not hold.",
-        [
-            problem(
-                "unknown_parse",
-                REGISTRY,
-                30,
-                ["vanished_in"],
-                "no parse of the package has the ID 'parse_4'",
             ),
         ],
     ),

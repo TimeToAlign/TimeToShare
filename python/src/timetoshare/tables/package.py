@@ -594,8 +594,8 @@ def package_problems(path: str | os.PathLike[str]) -> list[PackageProblem]:
       no manifest's ``MatchClaim`` resource naming its table lists;
     - ``axis_mismatch``: an event row whose unit and number type are not
       its timeline's in a manifest holding it, once per distinct axis;
-    - ``unknown_parse``: an event row's ``parse_id`` or
-      ``vanished_in`` naming no row of the Parse table;
+    - ``unknown_parse``: an event row's ``parse_id`` naming no row of the
+      Parse table;
     - ``unknown_location``: an event row's ``location``, a relative
       reference, naming no table entry of the row's kind; a ``location``
       that is an absolute URI names a resource outside the package and is
@@ -881,7 +881,6 @@ _REGISTRY_COLUMNS = (
     "number_type",
     "parse_id",
     "locator",
-    "vanished_in",
 )
 _CLAIM_COLUMNS = ("id", "timeline_a_id", "timeline_b_id")
 _COMPARED = ("kind", "timeline_id")
@@ -1540,23 +1539,19 @@ class _Check:
             )
 
     def _parses(self, events: pa.Table, parses: pa.Table) -> None:
-        """An event row's ``parse_id`` or ``vanished_in`` naming no
-        parse."""
-        known = _array(parses, "id")
-        for column in ("parse_id", "vanished_in"):
-            values = _array(events, column)
-            unknown = pc.and_(
-                pc.is_valid(values), pc.invert(pc.is_in(values, value_set=known))
-            )
-            self._add_rows(
-                "unknown_parse",
-                events,
-                unknown,
-                column,
-                lambda row, column=column: (
-                    f"no parse of the package has the ID '{row[column]}'"
-                ),
-            )
+        """An event row's ``parse_id`` naming no parse."""
+        values = _array(events, "parse_id")
+        unknown = pc.and_(
+            pc.is_valid(values),
+            pc.invert(pc.is_in(values, value_set=_array(parses, "id"))),
+        )
+        self._add_rows(
+            "unknown_parse",
+            events,
+            unknown,
+            "parse_id",
+            lambda row: f"no parse of the package has the ID '{row['parse_id']}'",
+        )
 
     def _locations(self, events: pa.Table) -> pa.Table:
         """Each event row with a location, resolved against the package's

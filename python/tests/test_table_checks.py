@@ -291,7 +291,6 @@ _KEY_POOLS = {
     "event_a_id": "event",
     "event_b_id": "event",
     "event_id": "event",
-    "vanished_in": "parse_id",
     "event_a_name": "name",
     "event_b_name": "name",
     "timeline_a_id": "timeline",

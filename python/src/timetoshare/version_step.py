@@ -1293,14 +1293,13 @@ class _RowChange:
     step: str
     id: str
     timelines: tuple[Any, ...]
-    vanished_in: Any = None
 
 
 def _row_changes(
     old: Any, new: Any, old_timelines: Any = None, new_timelines: Any = None
 ) -> list[_RowChange]:
     """The rows of two states of a table paired by ``id``: removed, added,
-    edited or newly vanished, each with its timelines (each row's, the
+    or edited, each with its timelines (each row's, the
     table's ``timeline_id`` unless given)."""
     import pyarrow as pa
     import pyarrow.compute as pc
@@ -1332,8 +1331,7 @@ def _row_changes(
     )
     taken_old = both.column("o_min").combine_chunks()
     taken_new = both.column("n_min").combine_chunks()
-    other = pa.repeat(pa.scalar(False), len(both))
-    vanished = pa.repeat(pa.scalar(False), len(both))
+    changed = pa.repeat(pa.scalar(False), len(both))
     names = [n for n in old.column_names if n != "id"]
     names += [n for n in new.column_names if n != "id" and n not in names]
     for name in names:
@@ -1344,35 +1342,13 @@ def _row_changes(
                 cells.append(table.column(name).combine_chunks().take(taken))
             else:
                 cells.append(pa.nulls(len(both), kind))
-        differs = _differs(*cells)
-        if name == "vanished_in":
-            vanished = pc.and_(differs, pc.is_null(cells[0]))
-            other = pc.or_(other, pc.and_(differs, pc.invert(vanished)))
-        else:
-            other = pc.or_(other, differs)
+        changed = pc.or_(changed, _differs(*cells))
     olds = old_timelines.take(taken_old)
     news = new_timelines.take(taken_new)
-    vanished_in = _strings_of(new, "vanished_in").take(taken_new)
-    changed = pc.or_(other, vanished)
-    edited = pc.indices_nonzero(changed).to_pylist()
     ids = both.column("id").combine_chunks()
-    others = other.to_pylist()
-    for index in edited:
+    for index in pc.indices_nonzero(changed).to_pylist():
         timelines = tuple(dict.fromkeys((news[index].as_py(), olds[index].as_py())))
-        if others[index]:
-            changes.append(
-                _RowChange("edited_row", "minor", ids[index].as_py(), timelines)
-            )
-        else:
-            changes.append(
-                _RowChange(
-                    "vanished_row",
-                    "minor",
-                    ids[index].as_py(),
-                    timelines,
-                    vanished_in[index].as_py(),
-                )
-            )
+        changes.append(_RowChange("edited_row", "minor", ids[index].as_py(), timelines))
     return changes
 
 
@@ -1468,8 +1444,6 @@ def _placed(registry: _Registry, change: _RowChange) -> list[Finding]:
     found = []
     for namer in namers.values():
         detail = f"row {change.id} of {namer.url}"
-        if change.kind == "vanished_row":
-            detail += f", vanished in the parse {change.vanished_in}"
         found.append(Finding(change.kind, change.step, namer.path, change.id, detail))
     return found
 
@@ -1495,13 +1469,12 @@ def tree_step(old_root: Path, new_root: Path) -> StepReport:
     A registry, the table of the type ``Registry`` that a ``package.yaml``
     lists or a manifest's resource names (one Parquet file), is
     compared once by its event rows, a Projection's among them: a row
-    removed is major, one added minor, a cell changed minor (``edited_row``:
-    a Projection moved, or its ``projection_of`` changed, is a changed
-    cell), ``vanished_in``
-    newly set and nothing else changed minor (``vanished_row``). Non-event rows
-    are not compared: the manifests and tables they are derived from are. A
-    finding lies at each manifest whose Registry resource lists the row's
-    timeline, else at the
+    removed is major (an event a parse of an update no longer finds is
+    removed from the registry), one added minor, a cell changed minor
+    (``edited_row``: a Projection moved, or its ``projection_of`` changed,
+    is a changed cell). Non-event rows are not compared: the manifests and
+    tables they are derived from are. A finding lies at each manifest whose
+    Registry resource lists the row's timeline, else at the
     ``package.yaml`` listing the registry. Rows are paired by their first
     occurrence of an ``id``; a row without one is not compared.
 

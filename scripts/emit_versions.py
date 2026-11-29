@@ -70,7 +70,6 @@ def event(
     kind: str = "MidiNote",
     duration: Fraction | None = Fraction(1),
     locator: str | None = None,
-    vanished_in: str | None = None,
     projection_of: str | None = None,
 ) -> dict[str, Any]:
     """An event row on the quarters timeline ``score``, of the first parse; a
@@ -86,7 +85,6 @@ def event(
         "duration": None if duration is None else number(duration),
         "parse_id": "parse_1",
         "locator": locator,
-        "vanished_in": vanished_in,
         "projection_of": None
         if projection_of is None
         else {"timeline_id": "take", "event_id": projection_of},
@@ -164,11 +162,6 @@ def _projection_moved(tree: Tree) -> None:
     tree.rows(REGISTRY)[2]["start"] = number(Fraction(5, 2))
 
 
-def _row_vanished(tree: Tree) -> None:
-    tree.rows(REGISTRY)[1]["vanished_in"] = "parse_2"
-    tree.rows(PARSES).append(parse("parse_2", "2026-11-28T00:00:00Z"))
-
-
 def _non_event_rows_only(tree: Tree) -> None:
     """No row changes: the manifest renames its timeline, by hand."""
 
@@ -185,7 +178,6 @@ CASES: dict[str, Callable[[Tree], None]] = {
     "registry_row_removed": _row_removed,
     "registry_row_added": _row_added,
     "registry_projection_moved": _projection_moved,
-    "registry_row_vanished": _row_vanished,
     "registry_non_event_rows_only": _non_event_rows_only,
     "projection_row_edited": _projection_edited,
     "projection_row_removed": _projection_removed,

@@ -193,7 +193,6 @@ def event(
         "duration": number(duration),
         "parse_id": "parse_1",
         "locator": None,
-        "vanished_in": None,
         "projection_of": None,
     }
     row.update(members)
@@ -353,7 +352,6 @@ def test_the_registry_and_parse_columns() -> None:
         "duration",
         "parse_id",
         "locator",
-        "vanished_in",
         "projection_of",
     )
     projection_of = REGISTRY_SCHEMA.field("projection_of").type
@@ -449,7 +447,6 @@ def test_the_registry_and_parse_schemas_field_by_field() -> None:
         ("duration", _NUMBER, True),
         ("parse_id", pa.string(), True),
         ("locator", pa.string(), True),
-        ("vanished_in", pa.string(), True),
         (
             "projection_of",
             pa.struct([("timeline_id", pa.string()), ("event_id", pa.string())]),
@@ -556,7 +553,6 @@ def test_the_column_types_are_published_as_data() -> None:
         ("duration", "number"),
         ("parse_id", "string"),
         ("locator", "string"),
-        ("vanished_in", "string"),
         ("projection_of", "projection_of"),
     ]
     assert columns["Parse"] == [
@@ -1786,7 +1782,6 @@ REGISTRY_CASES = [
             ("duration", number(q(1))),
             ("parse_id", "parse_1"),
             ("locator", "bar 1"),
-            ("vanished_in", "parse_1"),
         )
     ),
     (
@@ -1939,14 +1934,12 @@ def test_each_registry_rule(
         ),
         lambda rows: rows[2].update(parse_id="parse_2", locator=rows[0]["locator"]),
         lambda rows: rows[0].update(kind="MidiNote", location=None, projection_of=None),
-        lambda rows: rows[1].update(vanished_in="parse_2"),
     ],
     ids=[
         "the_valid_registry",
         "element_id_at_two_locations",
         "locator_in_two_parses",
         "event_re_parsable_only",
-        "vanished_row_kept",
     ],
 )
 def test_each_admitted_registry(change: Callable[[list[dict]], None] | None) -> None:

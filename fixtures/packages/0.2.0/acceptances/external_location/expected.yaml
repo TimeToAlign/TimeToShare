@@ -25,6 +25,5 @@ resolutions:
             value: null
           timeline_id: clt_1
           unit: quarters
-          vanished_in: null
     id: note_1
     path: bach.tts.yaml

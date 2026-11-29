@@ -2843,7 +2843,7 @@ extraction's are without fontTools. What proves them:
   `event_a_id`, `event_a_name`, `event_b_id`, `event_b_name`, `id`;
   `REGISTRY_COLUMNS` `id`,
   `kind`, `location`, `timeline_id`, `unit`, `number_type`, `start`,
-  `duration`, `parse_id`, `locator`, `vanished_in`, `projection_of` (no
+  `duration`, `parse_id`, `locator`, `projection_of` (no
   `name`: an element's name is its manifest's, an event's its pre-parsed
   table's);
   `PARSE_COLUMNS` `id`, `source`, `source_integrity` (the struct
@@ -3024,7 +3024,7 @@ extraction's are without fontTools. What proves them:
   or `kind` is null (`schema_violation`, `'<column>' is null`, row by row,
   column by column in the table's order); a non-event row whose `location` is
   null, or which states a `unit`, `number_type`, `start`, `duration`,
-  `parse_id`, `locator` or `vanished_in` (`schema_violation`, `a
+  `parse_id` or `locator` (`schema_violation`, `a
   non-event row has no 'start'`; a `projection_of` there is the
   `invalid_projection_of` above); an event, MatchClaim or Parse row
   holding an ID another of these rows holds (`the ID 'projection_2' is
@@ -3041,8 +3041,8 @@ extraction's are without fontTools. What proves them:
   (`duplicate_locator`, `the locator 'track 0, message 4' is given twice in
   the parse 'parse_1'`), while one locator in two parses,
   an event row without a location (re-parsable only, or of a kind such as
-  `Projection` that has no pre-parsed table), another event kind
-  (`MidiNote`) and a row with `vanished_in` stated are admitted; non-event rows
+  `Projection` that has no pre-parsed table) and another event kind
+  (`MidiNote`) are admitted; non-event rows
   are never checked against a manifest (a Region of another manifest on a
   timeline it lacks passes). A Parse row whose `id`, `parser`,
   `parser_version`, `minter`, `id_length` or `date` is null
@@ -3447,7 +3447,6 @@ What proves them (`test_packages.py`, needs pyarrow):
 | `parse_table_listed_twice` | `duplicate_table` | `package.yaml`, null, `[tables, 4, type]` |
 | `event_table_listed_twice` | `duplicate_table` | `package.yaml`, null, `[tables, 4, type]` |
 | `unknown_parse` | `unknown_parse` | `registry.parquet`, 30, `[parse_id]` |
-| `vanished_in_an_unknown_parse` | `unknown_parse` | `registry.parquet`, 30, `[vanished_in]` |
 | `unknown_location` | `unknown_location` | `registry.parquet`, 18, `[location]` |
 | `missing_content` | `missing_content` | `registry.parquet`, 21, `[location]` |
 | `unregistered_id` | `unregistered_id` | `tables/Note/part_b.parquet`, 3, `[id]` |
@@ -3702,7 +3701,7 @@ with the same message. What proves it (`test_table_checks.py`):
   anchor's coordinate, a provenance member, a belief, a projected event's
   member); any member set to a value of a pool written for its key (a
   registry row's `kind` an event type, a non-event kind, empty or null, its
-  `location`, `parse_id`, `vanished_in`, `locator` and `projection_of`
+  `location`, `parse_id`, `locator` and `projection_of`
   from small pools that repeat, a `projection_of` thus reaching rows of
   other kinds and the Projection's own timeline; IDs
   empty, holding a control character or a sentinel's string (in an `id`
@@ -4115,7 +4114,7 @@ however it is written: the same repository with the manifest as
 `base.tts.json`, or in YAML with `resources` in flow style and the URL
 double-quoted with an escape (`"take\x5f1.flac"`), materialises the same
 two files and gives the same finding; for every manifest and
-`package.yaml` of `fixtures/` (228 documents naming 420 files, both
+`package.yaml` of `fixtures/` (221 documents naming 406 files, both
 counts exact, so a fixture added or dropped is seen), the files found
 named are exactly those the `url`s of its resources or tables name as
 `loads` reads it. Hostile YAML is read so that it names every file
@@ -4591,7 +4590,6 @@ which lies in the registry alone), the
 | `registry_row_removed` | the event `note_2` removed from the registry | `removed_row`, major |
 | `registry_row_added` | an event `note_3` added | `added_row`, minor |
 | `registry_projection_moved` | the start of the Projection `proj_1` moved | `edited_row`, minor |
-| `registry_row_vanished` | `vanished_in` of `note_2` set | `vanished_row`, minor |
 | `registry_non_event_rows_only` | the timeline `score` renamed, its non-event row rewritten | `label`, patch (the manifest's finding alone) |
 | `projection_row_edited` | the `projection_of` of `proj_1` edited (`onset_2` for `onset_1`) | `edited_row`, minor |
 | `projection_row_removed` | `proj_1` removed from the registry | `removed_row`, major |
@@ -4601,18 +4599,18 @@ row's timeline (`score.tts.yaml`, scope `score`). The cases' manifests
 validate and their registries' non-event rows are not stale (`stale_non_event_rows`
 empty). Their
 other Parquet files are `scripts/emit_versions.py`'s: for each case the
-script names (exactly the seven), each tree's event rows of the registry
+script names (exactly the six), each tree's event rows of the registry
 (its rows whose kind is no non-event kind, in the file's order) and Parse
 table equal, cell for cell and with their metadata, the tables the script
 builds from its literal rows.
 Inline: an event row whose timeline no manifest's Registry resource lists
 lies at `package.yaml`; with two manifests listing one timeline, a removed
-row is reported at both; a vanished row's detail names the parse
-(`row note_2 of registry.parquet, vanished in the parse parse_2`); without
+row is reported at both; an event a parse of an update no longer finds is
+removed from the registry, a removed row (no column records it); without
 pyarrow a changed registry is `changed_table`, undetermined, at the
 `package.yaml` listing it, and the step does not rise. `git_step` reads
 the registry file from git and gives each case's `expected.yaml` for the
 staged change of `registry_row_removed` and `projection_row_edited`.
 The suggested commit type follows the step (`remove(score)!: ` for the
-removed row, `feat(score): ` for an added, moved, vanished or edited one;
-a vanished row counts as an edit) and no case gives a hint.
+removed row, `feat(score): ` for an added, moved or edited one) and no
+case gives a hint.

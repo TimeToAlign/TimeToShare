@@ -441,7 +441,6 @@ def _projection(
         "duration": members(duration),
         "parse_id": PARSE,
         "locator": None,
-        "vanished_in": None,
         "projection_of": None
         if of is None
         else {"timeline_id": of[0], "event_id": of[1]},

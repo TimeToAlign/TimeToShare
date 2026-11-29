@@ -131,7 +131,6 @@ def test_the_cases_cover_the_table() -> None:
         "registry_projection_moved",
         "registry_row_added",
         "registry_row_removed",
-        "registry_row_vanished",
         "resource_moved",
         "resource_removed",
         "timeline_removed",
@@ -688,20 +687,6 @@ def test_a_row_two_manifests_list_lies_at_both(tmp_path: Path) -> None:
     )
 
 
-def test_a_vanished_row_names_the_parse(tmp_path: Path) -> None:
-    pytest.importorskip("pyarrow")
-    case = VERSIONS / "registry_row_vanished"
-    assert tree_step(case / "old", case / "new").findings == (
-        Finding(
-            "vanished_row",
-            "minor",
-            "score.tts.yaml",
-            "note_2",
-            "row note_2 of registry.parquet, vanished in the parse parse_2",
-        ),
-    )
-
-
 def test_without_pyarrow_a_changed_registry_is_undetermined(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -727,7 +712,6 @@ def test_without_pyarrow_a_changed_registry_is_undetermined(
         ("registry_row_removed", "remove(score)!: "),
         ("registry_row_added", "feat(score): "),
         ("registry_projection_moved", "feat(score): "),
-        ("registry_row_vanished", "feat(score): "),
         ("projection_row_edited", "feat(score): "),
     ],
 )
@@ -958,7 +942,7 @@ def test_the_named_files_are_those_loads_reads() -> None:
             or path.name == "package.yaml"
         )
     )
-    assert len(documents) == 228
+    assert len(documents) == 221
     named = 0
     for path in documents:
         relative = path.relative_to(fixtures).as_posix()
@@ -967,7 +951,7 @@ def test_the_named_files_are_those_loads_reads() -> None:
         named += len(expected)
         found = _named_tables(relative, text)
         assert (found is not None and sorted(found)) == expected, relative
-    assert named == 420
+    assert named == 406
 
 
 HEADER = "timetoshare: 0.2.0\n"
