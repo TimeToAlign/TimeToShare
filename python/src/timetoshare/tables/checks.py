@@ -28,6 +28,7 @@ from .columns import (
     BELIEF_KEYS,
     COORDINATE_KEYS,
     ELEMENT_KINDS,
+    LOCATOR_TYPE,
     MATCH_CLAIM_REQUIRED,
     MATCH_CLAIM_SCHEMA,
     NON_EVENT_KINDS,
@@ -52,6 +53,8 @@ __all__ = [
     "check_match_claims",
     "check_registry",
     "check_succession",
+    "locator_keys",
+    "locator_text",
     "parse_problems",
     "match_claim_problems",
     "registry_problems",
@@ -1254,7 +1257,7 @@ def _locator_problems(found: _Found, table: pa.Table, event: pa.Array) -> None:
     if not len(rows):
         return
     keys = pc.binary_join_element_wise(
-        parses.take(rows), _locator_keys(locators.take(rows)), _KEY_SEPARATOR
+        parses.take(rows), locator_keys(locators.take(rows)), _KEY_SEPARATOR
     )
     first = _first_rows(keys, keys)
     later = rows.filter(_held(pc.not_equal(first, _int_range(len(keys))))).to_pylist()
@@ -1268,7 +1271,7 @@ def _locator_problems(found: _Found, table: pa.Table, event: pa.Array) -> None:
                 "duplicate_locator",
                 row,
                 ("locator",),
-                f"the locator '{_locator_text(locator)}' is given twice in the "
+                f"the locator '{locator_text(locator)}' is given twice in the "
                 f"parse '{parse}'",
             ),
         )
@@ -1288,18 +1291,50 @@ def _spelled(values: pa.Array) -> pa.Array:
     )
 
 
-def _locator_keys(locators: pa.Array) -> pa.Array:
-    """A string per locator of the registry's ``locator`` column, equal for
-    two locators exactly when their steps are, name and value, in order;
-    null for a null locator.
+def locator_keys(locators: pa.Array | pa.ChunkedArray) -> pa.Array:
+    """One string per locator, equal for two locators exactly when their
+    steps are, name and value, in order; null for a null locator.
 
     Each step is its name and its value, each spelled with its length
-    before it, so that no two lists of steps share a key; a null step, name
-    or value has a spelling of its own.
+    before it, so that no two lists of steps share a key (an empty list's
+    key is the empty string); a null step, name or value has a spelling of
+    its own. Column-wise: the steps are spelled once and joined per list,
+    never a scan per row.
+
+    Args:
+        locators: Locators of the registry's ``locator`` column
+            (:data:`~timetoshare.tables.LOCATOR_TYPE`), chunked or not; a
+            column of nulls alone may be of the null type.
+
+    Returns:
+        A string array, one key per locator.
+
+    Raises:
+        TypeError: If *locators* is no list of ``{name, value}`` steps.
+
+    Examples:
+        >>> import pyarrow as pa
+        >>> from timetoshare.tables import LOCATOR_TYPE
+        >>> keys = locator_keys(
+        ...     pa.array([[{"name": "row", "value": "3"}], [], None], LOCATOR_TYPE)
+        ... )
+        >>> keys.to_pylist()
+        ['3:row1:3', '', None]
     """
-    offsets = locators.offsets
+    if isinstance(locators, pa.ChunkedArray):
+        locators = locators.combine_chunks()
+    if pa.types.is_null(locators.type):
+        return pa.nulls(len(locators), pa.string())
+    try:
+        lists = locators.cast(LOCATOR_TYPE)
+    except (pa.ArrowInvalid, pa.ArrowNotImplementedError) as error:
+        raise TypeError(
+            f"a locator is a list of steps, each a {{name, value}} struct of "
+            f"strings ({LOCATOR_TYPE}), not {locators.type}"
+        ) from error
+    offsets = lists.offsets
     first = offsets[0].as_py()
-    steps = locators.values.slice(first, offsets[-1].as_py() - first)
+    steps = lists.values.slice(first, offsets[-1].as_py() - first)
     spelled = pc.if_else(
         pc.is_valid(steps),
         pc.binary_join_element_wise(
@@ -1309,17 +1344,25 @@ def _locator_keys(locators: pa.Array) -> pa.Array:
         ),
         _NULL_STEP,
     )
-    lists = pa.ListArray.from_arrays(pc.subtract(offsets, offsets[0]), spelled)
+    per_list = pa.ListArray.from_arrays(pc.subtract(offsets, offsets[0]), spelled)
     return pc.if_else(
-        pc.is_valid(locators),
-        pc.binary_join(lists, _EMPTY),
+        pc.is_valid(lists),
+        pc.binary_join(per_list, _EMPTY),
         pa.scalar(None, pa.string()),
     )
 
 
-def _locator_text(locator: Sequence[Mapping[str, Any]] | None) -> str:
-    """A locator as a problem's message writes it: each step ``name=value``,
-    the steps joined by ``, `` (``track=1, message=4``); a null step ``-``."""
+def locator_text(locator: Sequence[Mapping[str, Any] | None] | None) -> str:
+    """A locator as a message writes it: each step ``name=value``, the steps
+    joined by ``, `` (``track=1, message=4``); a null locator or step ``-``.
+
+    Examples:
+        >>> row, key = {"name": "row", "value": "3"}, {"name": "key", "value": "n12"}
+        >>> locator_text([row, key])
+        'row=3, key=n12'
+        >>> locator_text(None)
+        '-'
+    """
     if locator is None:
         return "-"
     return ", ".join(

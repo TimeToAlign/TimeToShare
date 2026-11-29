@@ -64,6 +64,8 @@ from timetoshare.tables import (  # noqa: E402
     check_succession,
     coordinate_value,
     fixture_path,
+    locator_keys,
+    locator_text,
     match_claim_problems,
     number_cell,
     parse_problems,
@@ -860,6 +862,48 @@ def test_a_locator_of_text_is_another_type() -> None:
         "the column 'locator' is string, not "
         "list<item: struct<name: string, value: string>>"
     )
+
+
+def _steps(*pairs: tuple[str | None, str | None] | None) -> list[Any]:
+    """A locator of *pairs*, each a ``(name, value)`` step or None."""
+    return [
+        None if pair is None else {"name": pair[0], "value": pair[1]} for pair in pairs
+    ]
+
+
+def test_a_locator_s_key_is_written_out_from_the_rule() -> None:
+    locators = pa.array(
+        [
+            _steps(("row", "3")),
+            _steps(("ab", "c")),
+            _steps(("a", "bc")),
+            [],
+            None,
+            _steps(None),
+            _steps(("row", None)),
+        ],
+        LOCATOR_TYPE,
+    )
+    assert locator_keys(locators).to_pylist() == [
+        "3:row1:3",
+        "2:ab1:c",
+        "1:a2:bc",
+        "",
+        None,
+        "~",
+        "3:row-",
+    ]
+    chunked = pa.chunked_array([locators.slice(0, 2), locators.slice(2)])
+    assert locator_keys(chunked).to_pylist() == locator_keys(locators).to_pylist()
+    assert locator_keys(pa.nulls(2)).to_pylist() == [None, None]
+    with pytest.raises(TypeError, match="a locator is a list of steps"):
+        locator_keys(pa.array(["row=3"]))
+
+
+def test_a_locator_s_text() -> None:
+    assert locator_text(_steps(("row", "3"), ("key", "n12"))) == "row=3, key=n12"
+    assert locator_text(None) == "-"
+    assert locator_text(_steps(("row", "3"), None)) == "row=3, -"
 
 
 def test_an_anchor_cell_holding_its_timelines_is_another_type() -> None:
