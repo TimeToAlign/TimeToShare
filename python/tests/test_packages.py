@@ -1495,16 +1495,18 @@ def test_a_large_package_checks_each_row_once(
     rows[15000] = {**rows[15000], "id": "onset_11"}
     _write_table(registry, [*non_events, *rows], REGISTRY_SCHEMA, "Registry")
     calls: list[tuple[str, str | None, int, set[str]]] = []
-    registry_check = package_module._WHOLE["Registry"]
     claim_check = package_module.match_claim_problems
-
     projected: list[list[str]] = []
 
-    def registry(table: Any, projected_timelines: list[str]) -> Any:
-        seen = set(table.column("timeline_id").to_pylist())
-        calls.append(("Registry", None, len(table), seen))
-        projected.append(projected_timelines)
-        return registry_check(table, projected_timelines=projected_timelines)
+    class Recorded(package_module._RegistryCheck):
+        def __init__(self, schema: Any, *, projected_timelines: list[str]) -> None:
+            projected.append(projected_timelines)
+            super().__init__(schema, projected_timelines=projected_timelines)
+
+        def feed(self, batch: Any) -> None:
+            seen = set(batch.column("timeline_id").to_pylist())
+            calls.append(("Registry", None, len(batch), seen))
+            super().feed(batch)
 
     def claims(table: Any, manifest: Any) -> Any:
         seen = {
@@ -1515,7 +1517,8 @@ def test_a_large_package_checks_each_row_once(
         calls.append(("MatchClaim", manifest.get("name"), len(table), seen))
         return claim_check(table, manifest)
 
-    monkeypatch.setitem(package_module._WHOLE, "Registry", registry)
+    monkeypatch.setattr(package_module, "_RegistryCheck", Recorded)
+    monkeypatch.setattr(package_module, "_BATCH_ROWS", 8192)
     monkeypatch.setattr(package_module, "match_claim_problems", claims)
     found = _problems(directory)
     assert found == [
@@ -1529,7 +1532,9 @@ def test_a_large_package_checks_each_row_once(
         }
     ]
     assert calls == [
-        ("Registry", None, 20017, {"dpt_1", "dpt_2", None}),
+        ("Registry", None, 8192, {"dpt_1", "dpt_2", None}),
+        ("Registry", None, 8192, {"dpt_1", "dpt_2"}),
+        ("Registry", None, 3633, {"dpt_1", "dpt_2"}),
         ("MatchClaim", "Bach", 3, {"clt_1", "dpt_1"}),
         ("MatchClaim", "Handel", 2, {"clt_2", "dpt_2"}),
     ]
