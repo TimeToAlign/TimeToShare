@@ -3166,6 +3166,16 @@ extraction's are without fontTools. What proves them:
   from 0 rather than from the rows before, or a row placed by its place
   among one manifest's rows instead of in the table, each moves or drops
   one of them.
+- **The package check holds the IDs it compares once.** It reads the
+  registry's and the MatchClaim tables' IDs for its own rule of IDs given
+  twice, so the table checks it feeds batch by batch carry none: over the
+  rejections `registry_id_twice` and `registry_id_in_two_parts` and a copy
+  of `shared/` with a MatchClaim given again in a second part, every
+  registry and MatchClaim check the package check makes holds no ID (nor
+  an element's ID with its location), each package gives exactly one
+  problem, `duplicate_id`, and the problems equal, in order, those of the
+  same package checked with table checks forced to carry their IDs and
+  check them, whose `duplicate_id` the package rule reported already.
 - **The sentinels are reserved strings, read by `is_synchronous`.** An
   event ID column holds an event's ID or one of the two strings
   `timetoshare.tables` exports, `NOMATCH_SENTINEL` and `CHUNK_SENTINEL`

@@ -1386,6 +1386,58 @@ def test_a_match_claim_id_twice_is_reported_once(tmp_path: Path) -> None:
     ]
 
 
+def test_the_package_check_holds_the_ids_it_compares_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = _copied(tmp_path)
+    claims = pq.read_table(directory / "tables" / "MatchClaim" / "part_a.parquet")
+    _write_table(
+        directory / "tables" / "MatchClaim" / "part_b.parquet",
+        claims.slice(0, 1).to_pylist(),
+        MATCH_CLAIM_SCHEMA,
+        "MatchClaim",
+    )
+    roots = [
+        package_fixture_path("rejections", "registry_id_twice"),
+        package_fixture_path("rejections", "registry_id_in_two_parts"),
+        directory,
+    ]
+    made: list[Any] = []
+    originals = {
+        name: getattr(package_module, name)
+        for name in ("_RegistryCheck", "_MatchClaimCheck")
+    }
+
+    def recording(cls: type, forced: bool | None) -> type:
+        class Recorded(cls):  # type: ignore[misc, valid-type]
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                if forced is not None:
+                    kwargs["duplicates"] = forced
+                super().__init__(*args, **kwargs)
+                made.append(self)
+
+        return Recorded
+
+    def checked(forced: bool | None) -> list[list[Any]]:
+        for name, original in originals.items():
+            monkeypatch.setattr(package_module, name, recording(original, forced))
+        return [package_problems(root / "package.yaml") for root in roots]
+
+    found = checked(None)
+    assert {type(check).__mro__[1].__name__ for check in made} == {
+        "_RegistryCheck",
+        "_MatchClaimCheck",
+    }
+    assert all(not check._ids for check in made)
+    assert all(not check._elements for check in made if hasattr(check, "_elements"))
+    assert [[problem.code for problem in problems] for problems in found] == [
+        ["duplicate_id"],
+        ["duplicate_id"],
+        ["duplicate_id"],
+    ]
+    assert found == checked(True)
+
+
 BOX = pa.schema([("id", pa.string()), ("label", pa.string())])
 """A pre-parsed table of another type: its IDs and a column of its own."""
 
@@ -1501,9 +1553,13 @@ def test_a_large_package_checks_each_row_once(
     projected: list[list[str]] = []
 
     class Recorded(package_module._RegistryCheck):
-        def __init__(self, schema: Any, *, projected_timelines: list[str]) -> None:
+        def __init__(
+            self, schema: Any, *, projected_timelines: list[str], duplicates: bool
+        ) -> None:
             projected.append(projected_timelines)
-            super().__init__(schema, projected_timelines=projected_timelines)
+            super().__init__(
+                schema, projected_timelines=projected_timelines, duplicates=duplicates
+            )
 
         def feed(self, batch: Any) -> None:
             seen = set(batch.column("timeline_id").to_pylist())
@@ -1511,9 +1567,9 @@ def test_a_large_package_checks_each_row_once(
             super().feed(batch)
 
     class Claims(package_module._MatchClaimCheck):
-        def __init__(self, schema: Any, manifest: Any) -> None:
+        def __init__(self, schema: Any, manifest: Any, *, duplicates: bool) -> None:
             self.name = manifest.get("name")
-            super().__init__(schema, manifest)
+            super().__init__(schema, manifest, duplicates=duplicates)
 
         def feed(self, batch: Any) -> None:
             seen = {
@@ -1871,9 +1927,9 @@ def test_two_manifests_share_a_match_claim_table_across_batches(
     fed: list[tuple[str, list[str]]] = []
 
     class Claims(package_module._MatchClaimCheck):
-        def __init__(self, schema: Any, manifest: Any) -> None:
+        def __init__(self, schema: Any, manifest: Any, *, duplicates: bool) -> None:
             self.name = manifest.get("name")
-            super().__init__(schema, manifest)
+            super().__init__(schema, manifest, duplicates=duplicates)
 
         def feed(self, batch: Any) -> None:
             fed.append((self.name, batch.column("id").to_pylist()))

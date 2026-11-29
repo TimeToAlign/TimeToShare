@@ -1839,8 +1839,10 @@ class _Check:
                 ),
             }
         ).filter(pc.is_valid(pc.field("check")))
+        # Its IDs given twice are found from the columns held (``_duplicates``).
         checks = [
-            _MatchClaimCheck(schema, self.manifests[number].value) for number in numbers
+            _MatchClaimCheck(schema, self.manifests[number].value, duplicates=False)
+            for number in numbers
         ]
         rows = self._feed(entry, schema, checks, owners)
         return {
@@ -1850,13 +1852,17 @@ class _Check:
 
     def _registry_check(self, entry: _Entry) -> None:
         """The registry's table check (:func:`registry_problems`), its
-        ``axis_mismatch`` left to the package rule; a Projection's projected
+        ``axis_mismatch`` left to the package rule, as is ``duplicate_id``,
+        which :meth:`_registry_duplicates` finds from the registry's columns
+        held, so that the check carries no ID; a Projection's projected
         timeline checked against the timelines of every manifest."""
         schema = self.registry_schema
         if schema is None:
             return
         check = _RegistryCheck(
-            schema, projected_timelines=self.timeline_ids.to_pylist()
+            schema,
+            projected_timelines=self.timeline_ids.to_pylist(),
+            duplicates=False,
         )
         self._feed(entry, schema, [check])
         checked = [

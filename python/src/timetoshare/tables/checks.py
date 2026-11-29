@@ -484,6 +484,9 @@ class _BatchedCheck:
 
     Args:
         schema: The table's schema, the columns every batch holds.
+        duplicates: Whether IDs given twice are checked (``duplicate_id``),
+            their IDs carried; the package check, which finds them from the
+            columns of the table it holds, checks them there instead.
 
     """
 
@@ -503,7 +506,7 @@ class _BatchedCheck:
         check.feed(table)
         return check.problems()
 
-    def __init__(self, schema: pa.Schema) -> None:
+    def __init__(self, schema: pa.Schema, *, duplicates: bool = True) -> None:
         self.schema_problems = _schema_problems(schema.empty_table(), self._SCHEMA)
         """The problems of the schema; where there are any, no batch is read."""
         self._rows = 0
@@ -511,6 +514,7 @@ class _BatchedCheck:
         self._nulls = _Found()
         self._found = _Found()
         self._ids: list[tuple[pa.Array, pa.Array]] = []
+        self._keep_ids = duplicates
 
     def feed(self, batch: pa.Table | pa.RecordBatch) -> None:
         """Check the next rows of the table, in the columns of its schema."""
@@ -580,8 +584,9 @@ class _BatchedCheck:
                 TableProblem("invalid_id", row, ("id",), _id_problem(value, "the ID")),
             )
         sound = _not(malformed)
-        kept = _indices(sound if among is None else _all(sound, among))
-        self._ids.append((pc.add(kept, start), ids.take(kept)))
+        if self._keep_ids:
+            kept = _indices(sound if among is None else _all(sound, among))
+            self._ids.append((pc.add(kept, start), ids.take(kept)))
         return sound
 
     def _duplicates(self) -> None:
@@ -1132,6 +1137,7 @@ class _MatchClaimCheck(_BatchedCheck):
     Args:
         schema: The table's schema, the columns every batch holds.
         manifest: As :func:`match_claim_problems`'s.
+        duplicates: As :class:`_BatchedCheck`'s.
 
     """
 
@@ -1139,9 +1145,13 @@ class _MatchClaimCheck(_BatchedCheck):
     _REQUIRED = MATCH_CLAIM_REQUIRED
 
     def __init__(
-        self, schema: pa.Schema, manifest: Mapping[str, Any] | None = None
+        self,
+        schema: pa.Schema,
+        manifest: Mapping[str, Any] | None = None,
+        *,
+        duplicates: bool = True,
     ) -> None:
-        super().__init__(schema)
+        super().__init__(schema, duplicates=duplicates)
         self._value = manifest
         self._manifest: _Manifest | None = None
         self._axes: dict[Any, tuple[Any, Any]] = {}
@@ -1355,6 +1365,8 @@ class _RegistryCheck(_BatchedCheck):
         schema: The registry's schema, the columns every batch holds.
         manifest: As :func:`registry_problems`'s.
         projected_timelines: As :func:`registry_problems`'s.
+        duplicates: As :class:`_BatchedCheck`'s; without, an element's ID
+            is not carried either.
 
     """
 
@@ -1366,8 +1378,9 @@ class _RegistryCheck(_BatchedCheck):
         manifest: Mapping[str, Any] | None = None,
         *,
         projected_timelines: Collection[str] | None = None,
+        duplicates: bool = True,
     ) -> None:
-        super().__init__(schema)
+        super().__init__(schema, duplicates=duplicates)
         self._manifest = None if manifest is None else _Manifest(manifest)
         if projected_timelines is not None:
             self._projected = pa.array(list(projected_timelines), pa.string())
@@ -1394,10 +1407,15 @@ class _RegistryCheck(_BatchedCheck):
         element = _held(pc.is_in(kinds, value_set=_ELEMENT_KINDS))
         start = _int(offset)
         sound = self._check_ids(ids, start, _not(element))
-        rows = _indices(_all(sound, element))
-        self._elements.append(
-            (pc.add(rows, start), ids.take(rows), _array(table, "location").take(rows))
-        )
+        if self._keep_ids:
+            rows = _indices(_all(sound, element))
+            self._elements.append(
+                (
+                    pc.add(rows, start),
+                    ids.take(rows),
+                    _array(table, "location").take(rows),
+                )
+            )
         timelines = _array(table, "timeline_id")
         if self._manifest is not None:
             _unknown_problems(
