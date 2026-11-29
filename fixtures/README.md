@@ -33,7 +33,7 @@ lie the expected RDF of the 4 statement fixtures under
 ([The table fixture](#the-table-fixture)), the vectors of minted IDs under
 `fixtures/ids/` ([Minted ID vectors](#minted-id-vectors)), the package
 fixtures under `fixtures/packages/0.2.0/` ([The package
-fixtures](#the-package-fixtures)), 304 rejection
+fixtures](#the-package-fixtures)), 303 rejection
 cases, 19 warning cases, one table of acceptances and one accepted
 manifest under `fixtures/acceptances/0.2.0/` ([Acceptance
 cases](#acceptance-cases)) and
