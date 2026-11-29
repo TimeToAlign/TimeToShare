@@ -28,7 +28,7 @@ import base64
 import dataclasses
 import os
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -69,6 +69,7 @@ from .package import (
     _resolved_locations,
     _strings,
     _table_type,
+    _unified,
     non_event_rows_of,
     read_table,
     stale_problems,
@@ -544,17 +545,19 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
     row it held that is no non-event row, each with its values unchanged,
     so that no event row is lost.
 
-    A registry that is one file is written whole by :func:`write_registry`,
-    in the order of the format; a missing file is written with the non-event
+    The registry is read batch by batch and written through
+    :class:`RegistryWriter`, so no more than a batch of its event rows is
+    held at once. A registry that is one file is written anew: the rebuilt
+    non-event rows first, then every row it held and keeps, in its order,
+    its further columns kept; a missing file is written with the non-event
     rows alone. In a registry that is a folder of parts each row stays in
     the part holding it: a non-event row still derived is rewritten in that
     part (the first part holding it, in file-name order, where two do), one
     no longer derived is removed from it, and a new one goes into the first
-    part in file-name order, where a fresh write would place it, since the
-    non-event rows come first in the order of the format; event rows are
-    never moved. Each part whose rows change is written whole by
-    :func:`write_registry`, its own further columns kept; a part whose rows
-    do not change is not written, its bytes unchanged.
+    part in file-name order; event rows are never moved. Each part whose
+    non-event rows change is written anew, those rows first, then its event
+    rows in their order, its own further columns kept; a part whose rows do
+    not change is not written, its bytes unchanged.
 
     Returns:
         The path of the registry, a file or a folder.
@@ -571,32 +574,93 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
     """
     package = _Package.at(package_root)
     file, at = package.registry_file()
-    if at.endswith("/") and not file.is_dir():
+    folder = at.endswith("/")
+    if folder and not file.is_dir():
         raise FileNotFoundError(f"no folder lies at '{at}' in the package")
-    if at.endswith("/") and not table_files(file):
+    if folder and not table_files(file):
         raise ValueError(
             f"the registry '{at}' is a folder holding no part to write the "
             "non-event rows into"
         )
     sources = package.sources()
-    found = _held_rows(file, at)
-    if found is not None:
-        _refuse_other_column_types(found.table, at)
-    if at.endswith("/") and found is not None:
-        _write_parts(file, at, found, sources)
+    held = _held_schema(file, at)
+    derived = _as_registry(sources.rows)
+    if folder:
+        _write_parts(file, at, derived, sources.unread)
         return file
-    parts = [_as_registry(sources.rows)]
-    if found is not None:
-        held = found.table.replace_schema_metadata(None)
-        non_event = is_non_event(_strings(held, "kind"))
-        non_events = held.filter(non_event)
-        parts.append(non_events.filter(_at_unread(non_events, sources.unread)))
-        parts.append(held.filter(pc.invert(non_event)))
-    rows = pa.concat_tables(parts, promote_options="default")
-    return write_registry(rows, file)
+    schema = REGISTRY_SCHEMA if held is None else _with_registry_fields(held)
+    with RegistryWriter(file) as writer:
+        writer.write(_aligned(derived, schema))
+        if held is not None:
+            for rows in _batches(file):
+                non_event = is_non_event(_strings(rows, "kind"))
+                kept = pc.or_(pc.invert(non_event), _at_unread(rows, sources.unread))
+                writer.write(_aligned(rows.filter(kept), schema))
+    return file
 
 
-def _refuse_other_column_types(table: pa.Table, at: str) -> None:
+def _held_schema(path: Path, at: str) -> pa.Schema | None:
+    """The schema a registry, a file or the parts of a folder (``at``, its
+    path from the package root), is read as one table in, as
+    :func:`~timetoshare.tables.read_table` reads it; ``None`` where nothing
+    lies at ``path``. Only the files' footers are read.
+
+    Raises:
+        ValueError: If a file of the registry is a Git LFS pointer, its
+            content not fetched, or a column of the format's has another
+            type (:func:`_refuse_other_column_types`).
+        TableError: If the files cannot be read as one registry
+            (``table_type``, ``column_type_mismatch``).
+    """
+    if not (path.is_dir() if at.endswith("/") else path.is_file()):
+        return None
+    _fetched(path, at)
+    files = table_files(path)
+    schemas = [pq.read_schema(file) for file in files]
+    _table_type(files, schemas, "Registry")
+    schema = _unified(files, schemas).remove_metadata()
+    _refuse_other_column_types(schema, at)
+    return schema
+
+
+def _with_registry_fields(schema: pa.Schema) -> pa.Schema:
+    """A schema with every column of the registry, those it lacks of the
+    format's type, in the registry's order, then its further columns."""
+    return _with_registry_columns(schema.empty_table()).schema
+
+
+def _aligned(table: pa.Table, schema: pa.Schema) -> pa.Table:
+    """A table in the columns of ``schema``: each column it holds cast to the
+    column's type (its own, for a file's rows), each it lacks null."""
+    return pa.table(
+        [
+            table.column(field.name).cast(field.type)
+            if field.name in table.column_names
+            else pa.nulls(len(table), field.type)
+            for field in schema
+        ],
+        schema=schema,
+    )
+
+
+def _batches(file: Path) -> Iterator[pa.Table]:
+    """The rows of a Parquet file, batch by batch, in its order."""
+    with pq.ParquetFile(file) as reader:
+        for batch in reader.iter_batches(batch_size=_ROW_GROUP_SIZE):
+            yield pa.Table.from_batches([batch])
+
+
+def _non_events_of(file: Path) -> pa.Table:
+    """The non-event rows of a Parquet file, in its order and columns, read
+    batch by batch."""
+    schema = pq.read_schema(file).remove_metadata()
+    parts = [schema.empty_table()]
+    for rows in _batches(file):
+        parts.append(rows.filter(is_non_event(_strings(rows, "kind"))))
+    return pa.concat_tables(parts).replace_schema_metadata(None)
+
+
+def _refuse_other_column_types(schema: pa.Schema, at: str) -> None:
     """Refuse a registry (``at``, its path from the package root) holding a
     column of the format's with another type, as its table check reports
     it (``schema_violation``); a column it lacks is written null.
@@ -604,8 +668,8 @@ def _refuse_other_column_types(table: pa.Table, at: str) -> None:
     Raises:
         ValueError: Naming the first such column and both types.
     """
-    for problem in _schema_problems(table.schema.empty_table(), REGISTRY_SCHEMA):
-        if problem.column[0] in table.column_names:
+    for problem in _schema_problems(schema.empty_table(), REGISTRY_SCHEMA):
+        if problem.column[0] in schema.names:
             raise ValueError(
                 f"the registry '{at}' cannot be rewritten: {problem.message}"
             )
@@ -658,29 +722,41 @@ def _same_rows(before: pa.Table, after: pa.Table) -> bool:
     return before.equals(after)
 
 
-def _write_parts(folder: Path, at: str, found: _Held, sources: _Sources) -> None:
+def _write_parts(
+    folder: Path, at: str, derived: pa.Table, unread: Iterable[str]
+) -> None:
     """Rewrite the non-event rows of a registry in parts, in the parts
-    holding them (:func:`write_non_event_rows`)."""
-    held = found.table.replace_schema_metadata(None).append_column(_PART, found.files)
-    non_event = is_non_event(_strings(held, "kind"))
-    non_events = held.filter(non_event)
-    events = held.filter(pc.invert(non_event))
-    kept = non_events.filter(_at_unread(non_events, sources.unread))
+    holding them (:func:`write_non_event_rows`), holding the parts'
+    non-event rows and a batch of event rows at a time."""
     files = table_files(folder)
     names = [f"{at}{file.name}" for file in files]
-    placed = _placed(_as_registry(sources.rows), non_events, names[0])
-    for file, name in zip(files, names, strict=True):
-        before = _of_part(non_events, name)
+    held = [_non_events_of(file) for file in files]
+    keys = pa.table(
+        {
+            "location": pa.concat_arrays([_strings(t, "location") for t in held]),
+            "id": pa.concat_arrays([_strings(t, "id") for t in held]),
+            _PART: pa.concat_arrays(
+                [
+                    pa.repeat(pa.scalar(name), len(t))
+                    for name, t in zip(names, held, strict=True)
+                ]
+            ),
+        }
+    )
+    placed = _placed(derived, keys, names[0])
+    for file, name, before in zip(files, names, held, strict=True):
         after = pa.concat_tables(
-            [_of_part(kept, name), _of_part(placed, name)], promote_options="default"
+            [before.filter(_at_unread(before, unread)), _of_part(placed, name)],
+            promote_options="default",
         )
         if _same_rows(before, after):
             continue
-        own = set(pq.read_schema(file).names) | set(REGISTRY_SCHEMA.names)
-        rows = pa.concat_tables(
-            [after, _of_part(events, name)], promote_options="default"
-        )
-        write_registry(rows.select([n for n in rows.column_names if n in own]), file)
+        schema = _with_registry_fields(pq.read_schema(file).remove_metadata())
+        with RegistryWriter(file) as writer:
+            writer.write(_aligned(after, schema))
+            for rows in _batches(file):
+                events = pc.invert(is_non_event(_strings(rows, "kind")))
+                writer.write(_aligned(rows.filter(events), schema))
 
 
 def stale_non_event_rows(

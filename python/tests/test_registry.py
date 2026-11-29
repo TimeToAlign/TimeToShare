@@ -514,6 +514,89 @@ def test_event_rows_keep_every_value(tmp_path: Path) -> None:
     ]
 
 
+def _many_events(count: int) -> pa.Table:
+    """``count`` event rows on ``score``, IDs and starts out of order."""
+    ids = [f"n_{(index * 7919) % count:06d}" for index in range(count)]
+    starts = pa.StructArray.from_arrays(
+        [
+            pa.array(range(count, 0, -1), pa.int64()),
+            pa.repeat(pa.scalar(4, pa.int64()), count),
+            pa.nulls(count, pa.float64()),
+        ],
+        fields=list(NUMBER),
+    )
+    return pa.table(
+        {
+            "id": pa.array(ids),
+            "kind": pa.repeat(pa.scalar("MidiNote"), count),
+            "timeline_id": pa.repeat(pa.scalar("score"), count),
+            "unit": pa.repeat(pa.scalar("quarters"), count),
+            "number_type": pa.repeat(pa.scalar("fraction"), count),
+            "start": starts,
+            "parse_id": pa.repeat(pa.scalar("ext_1"), count),
+        }
+    )
+
+
+def _no_whole_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    from timetoshare.tables import registry
+
+    def refuse(*_: Any, **__: Any) -> Any:
+        raise AssertionError("the registry was read whole")
+
+    monkeypatch.setattr(registry, "_held_rows", refuse)
+    monkeypatch.setattr(registry, "_read", refuse)
+
+
+def _stale_and_many(count: int) -> pa.Table:
+    gone = pa.Table.from_pylist([row("gone", "Region", BACH, "score")], REGISTRY)
+    many = _many_events(count)
+    return pa.concat_tables(
+        [many.slice(0, 70_000), gone, many.slice(70_000)], promote_options="default"
+    ).select(REGISTRY.names)
+
+
+def test_writing_streams_a_registry_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = package(tmp_path)
+    count = 140_000
+    pq.write_table(
+        _stale_and_many(count).replace_schema_metadata(
+            {"timetoshare:type": "Registry", "timetoshare:version": "0.2.0"}
+        ),
+        root / REGISTRY_FILE,
+    )
+    _no_whole_reads(monkeypatch)
+    write_non_event_rows(root)
+    table = pq.read_table(root / REGISTRY_FILE)
+    assert table.slice(0, len(NON_EVENTS)).to_pylist() == NON_EVENTS
+    events = table.slice(len(NON_EVENTS))
+    many = _many_events(count)
+    assert events.column("id").equals(many.column("id"))
+    assert events.column("start").equals(many.column("start"))
+
+
+def test_writing_streams_a_registry_in_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = folder_package(tmp_path)
+    count = 140_000
+    pq.write_table(
+        _stale_and_many(count).replace_schema_metadata(
+            {"timetoshare:type": "Registry", "timetoshare:version": "0.2.0"}
+        ),
+        root / "registry/part_b.parquet",
+    )
+    _no_whole_reads(monkeypatch)
+    write_non_event_rows(root)
+    assert pq.read_table(root / "registry/part_a.parquet").to_pylist() == NON_EVENTS
+    events = pq.read_table(root / "registry/part_b.parquet")
+    many = _many_events(count)
+    assert events.column("id").equals(many.column("id"))
+    assert events.column("start").equals(many.column("start"))
+
+
 def test_a_package_without_a_registry_is_refused(tmp_path: Path) -> None:
     root = package(tmp_path)
     text = (root / "package.yaml").read_text(encoding="utf-8")

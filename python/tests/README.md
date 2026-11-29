@@ -4524,7 +4524,7 @@ manifest holds.
 `note_1` of `score`) and no non-event row.
 `write_non_event_rows` returns that file's path and rewrites it to hold
 exactly the rows of `non_event_rows` first, then the three event rows,
-cell for cell, by timeline (`aria`, `score`, `shared`), with the file
+cell for cell, in the order the file held them, with the file
 metadata `timetoshare:type` `Registry` and `timetoshare:version` `0.2.0`;
 no file starting with `.` is left beside it. A missing file is written with
 the non-event rows alone. A file holding two event rows and a stale
@@ -4535,6 +4535,15 @@ an event row of a kind the format does not know is kept: no rewrite drops
 or alters a row it does not own. A package whose `package.yaml` lists no
 Registry table is refused with `package.yaml lists no table of the type
 Registry`, and the command prints it after `timetoshare: ` and exits 1.
+
+**Writing streams the registry.** `write_non_event_rows` reads the
+registry batch by batch and never as one table: with the module's whole
+readers (`_held_rows`, `_read`) replaced by functions that fail, the test
+package's registry holding a stale non-event row `gone` between 140,000
+event rows (more than two batches of 65,536) is rewritten to exactly the
+rows of `non_event_rows`, then the 140,000 event rows with their IDs and
+starts in their order, `gone` removed; the same holds for the registry in
+parts below, `gone` and the event rows in `part_b.parquet`.
 
 **A registry in parts.** The written test package with its registry moved
 into the folder `registry/`, the non-event rows in `part_a.parquet` and the
@@ -4574,7 +4583,7 @@ order, and a part whose rows do not change is not written. Three proofs:
   stale row `gone` appended there: the write puts the missing row into
   `part_a.parquet`, which then holds exactly the non-event rows but the
   second; `part_b.parquet` holds the second non-event row, fresh, then
-  the three event rows in the order of the format, `gone` removed; the
+  the three event rows in their order, `gone` removed; the
   two parts together are not stale.
 
 A registry folder holding no Parquet file is refused with `the registry
