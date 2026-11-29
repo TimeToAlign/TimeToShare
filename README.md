@@ -1763,27 +1763,27 @@ its source and has no pre-parsed table: its `location` is null
 ([Pre-parsed, re-parsed and source
 files](#pre-parsed-re-parsed-and-source-files)). An ID its source gives
 is kept, and one is minted otherwise, `projection_` and 13 random
-base-36 characters ([Identity](#identity)). A side of a MatchClaim that
+base-36 characters ([Identity](#identity)). A node of a MatchClaim that
 has no event of its own is a Projection or the sentinel CHUNK:
 
-- **The other side has an event.** The Projection names it in
+- **Another node has an event.** The Projection names it in
   `projection_of`: score notes aligned to a recording whose alignment
   gives onsets only are projected onto the recording's axis as instants.
 - **The source names an event the package does not hold**, such as a
   note a performance inserts: a Projection under the source's ID,
-  `projection_of` null. In a NOMATCH the other side stays the sentinel
-  `NOMATCH_SENTINEL`, which is never an event.
+  `projection_of` null. In a NOMATCH the node of the other timeline stays
+  the sentinel `NOMATCH_SENTINEL`, which is never an event.
 - **A NOMATCH is stated from a position**: a Projection, `projection_of`
-  null, since a NOMATCH has no anchor that could hold the coordinate.
-- **A conceptual MatchClaim relates two positions**: a Projection on
-  each side, since a conceptual MatchClaim has no anchors either.
-- **A synchronous MatchClaim states a position on both sides**, naming no
-  event: it is CHUNK on both sides, `CHUNK_SENTINEL` in both event ID
-  columns, and adds no Projection. A Listen Here!
+  null, since a node that is not a sentinel names an event.
+- **A conceptual MatchClaim relates positions**: a Projection on each
+  node, for the same reason.
+- **A synchronous MatchClaim states positions alone**, naming no event:
+  each of its nodes is CHUNK, `CHUNK_SENTINEL` in its `event_id`, and it
+  adds no Projection. A Listen Here!
   export, a grid of positions aligning recordings of one piece to each
   other, states its alignment so, and so does a beat grid aligned to a
-  recording. The anchors hold the positions, and nothing beyond them is
-  invented.
+  recording. The nodes' coordinates hold the positions, and nothing
+  beyond them is invented.
 
 **Locations.** A `location` is a URI reference resolved against the
 **package root**, the folder of `package.yaml`, or, for a manifest alone,
@@ -1913,53 +1913,62 @@ writes such a table, and a reader never needs one.
 
 ### The MatchClaim table
 
-A **MatchClaim** connects two timelines. A synchronous MatchClaim states
-that two sides happen at the same time, each side an event or the sentinel
-**CHUNK**: a coordinate on a timeline that holds no event for it, stated
-by the MatchClaim's anchors alone. A conceptual MatchClaim relates two
-events without stating a time, and a NOMATCH states that an event has no
-counterpart on the other timeline, the side without one being the
-sentinel **NOMATCH**. CHUNK, like NOMATCH, is a sentinel and never an
-event; each is written in the side's event ID column as its reserved
-string, `CHUNK_SENTINEL` and `NOMATCH_SENTINEL`, and an event ID column
-is never null. The sentinel CHUNK of a MatchClaim side is unrelated to
-the chunks of a FlowMap, the stretches in the order they are played
+A **MatchClaim** relates two or more timelines through its **nodes**,
+each a struct naming one timeline and what the claim states on it. A
+synchronous MatchClaim states that its nodes happen at the same time,
+each node an event or the sentinel **CHUNK**: a coordinate on a timeline
+that holds no event for it, stated by the node's `start` (and `end`)
+alone. A conceptual MatchClaim relates events without stating a time,
+and a NOMATCH states that the events of its other nodes have no
+counterpart on a timeline, the node of that timeline being the sentinel
+**NOMATCH**. CHUNK, like NOMATCH, is a sentinel and never an event; each
+is written in the node's `event_id` as its reserved string,
+`CHUNK_SENTINEL` and `NOMATCH_SENTINEL`, and an `event_id` is never
+null. The sentinel CHUNK of a MatchClaim node is unrelated to the chunks
+of a FlowMap, the stretches in the order they are played
 ([FlowMaps and virtual timelines](#flowmaps-and-virtual-timelines)). MatchClaims are data, not
 structure, and a manifest holds none. They live in the **MatchClaim
 table**, a file or a folder of files that a manifest names by its
 resources of type `MatchClaim`, and it is the one place they live. Every
-MatchClaim belongs to a manifest holding both its timelines, to each of
+MatchClaim belongs to a manifest holding its timelines, to each of
 them where manifests share those timelines, and a MatchClaim is addressed
 by its ID alone, which the package holds once; the registry holds a
-non-event row of it ([The registry](#the-registry)). It holds one row per MatchClaim and one
-column per property of a MatchClaim, each of the Arrow type given; a
-column whose Null is "never" holds a value in every row:
+non-event row of it ([The registry](#the-registry)). It holds one row per MatchClaim, each of
+the Arrow type given; a column whose Null is "never" holds a value in
+every row:
 
 | Column | Arrow type | Null | Holds |
 | --- | --- | --- | --- |
-| `timeline_a_id`, `timeline_b_id` | string | never | the IDs of its two timelines, two different timelines, each a timeline of the manifest |
-| `start_anchor`, `end_anchor` | anchor | allowed | the alignment anchors the two sides give, of their starts and, for intervals, of their ends; null where the MatchClaim gives none |
-| `is_synchronous` | bool | never | `true` for a synchronous MatchClaim; `false` for a conceptual one, which states no temporal equivalence, and for a NOMATCH |
-| `provenance` | provenance | allowed | how the MatchClaim was made and who believes it ([Provenance and beliefs](#provenance-and-beliefs)); null where the row states none |
-| `certainty` | float64 | allowed | how certain the MatchClaim is, from 0 to 1, both included; null where none is stated |
-| `event_a_id`, `event_b_id` | string | never | each side's event, one on each timeline: an event's ID, a Projection's where the timeline holds no event of its own ([The registry](#the-registry)), or a sentinel's reserved string, never an event: `CHUNK_SENTINEL`, the side of a synchronous MatchClaim whose coordinate the anchors state, or `NOMATCH_SENTINEL`, the side without a counterpart of a NOMATCH |
-| `event_a_name`, `event_b_name` | string | allowed | the name of each event, where it is known; on a CHUNK side the name of the position it states, where it is known; null on a NOMATCH side, which has no name |
 | `id` | string | never | the MatchClaim's ID, never changed once given (below) |
+| `is_synchronous` | bool | never | `true` for a synchronous MatchClaim; `false` for a conceptual one, which states no temporal equivalence, and for a NOMATCH |
+| `nodes` | list of node | never | the MatchClaim's nodes, at least two, in no particular order; more nodes never change the table's type |
+| `certainty` | float64 | allowed | how certain the MatchClaim is, from 0 to 1, both included; null where none is stated |
+| `provenance` | provenance | allowed | how the MatchClaim was made and who believes it ([Provenance and beliefs](#provenance-and-beliefs)), once for the whole claim; null where the row states none |
+
+A **node** has these members:
+
+| Member | Arrow type | Null | Holds |
+| --- | --- | --- | --- |
+| `timeline_id` | string | never | the node's timeline, a timeline of the manifest |
+| `event_id` | string | never | the node's event: an event's ID, a Projection's where the timeline holds no event of its own ([The registry](#the-registry)), or a sentinel's reserved string, never an event: `CHUNK_SENTINEL`, a node of a synchronous MatchClaim whose coordinate its `start` states, or `NOMATCH_SENTINEL`, a node without a counterpart of a NOMATCH |
+| `event_name` | string | allowed | the name of the event, where it is known; on a CHUNK node the name of the position it states, where it is known; null on a NOMATCH node, which has no name |
+| `start` | coordinate cell | allowed | the node's position on its timeline's axis; stated on every node of a synchronous MatchClaim, allowed on an event node of any MatchClaim |
+| `end` | coordinate cell | allowed | its end, for an interval MatchClaim |
+| `parse_id` | string | allowed | the parse ([The Parse table](#the-parse-table)) of the file the node was read from; null for a node made by hand |
 
 The columns may stand in any order, and a table may hold further
 columns, which are kept and never checked. A MatchClaim's provenance
 lies in its row's `provenance` cell alone, and MatchClaims of one aligner
-each state it in their own rows; a file's metadata states no
-provenance.
+each state it in their own rows; a node states none, and a file's
+metadata states none.
 
 The table uses three struct types:
 
 - a **coordinate cell**: `struct<numerator: int64, denominator: int64,
   value: double, unit: string, number_type: string>` (below);
-- an **anchor**: `struct<coordinate_a: coordinate cell, coordinate_b:
-  coordinate cell>`, `coordinate_a` on the row's `timeline_a_id` and
-  `coordinate_b` on its `timeline_b_id`, so that an anchor names no
-  timeline of its own;
+- a **node**: `struct<timeline_id: string, event_id: string, event_name:
+  string, start: coordinate cell, end: coordinate cell, parse_id:
+  string>`, the `nodes` column a list of it;
 - a **provenance**: the members of the provenance entry in the order of
   `provenance.schema.json`, `stated_by` (list of string), `date`,
   `method`, `service` (strings), `basis` (list of string), `match`,
@@ -1998,31 +2007,28 @@ the coordinates of one timeline in two units or number types.
 Each row obeys these rules ([Checking the tables](#checking-the-tables)
 gives their codes and messages):
 
-- Its two timelines differ.
-- Its kind follows from `is_synchronous` and its two sides, each an
-  event or a sentinel:
-
-  | `is_synchronous` | Side A / side B | Kind | Anchors |
-  | --- | --- | --- | --- |
-  | `true` | event / event | synchronous MatchClaim between two events | a `start_anchor`, an `end_anchor` optional |
-  | `true` | event / CHUNK, CHUNK / event | synchronous, CHUNK on one side | the same |
-  | `true` | CHUNK / CHUNK | synchronous, CHUNK on both sides | the same |
-  | `false` | event / event | conceptual | none |
-  | `false` | event / NOMATCH, NOMATCH / event | NOMATCH | none |
-
-  Every other row is refused: CHUNK stands only on a synchronous
-  MatchClaim, NOMATCH only on one that is not synchronous, and never on
-  both sides.
-- A NOMATCH side has no name: its `event_a_name` or `event_b_name` is
-  null. A CHUNK side may carry one, the name of the position it states.
-- An `end_anchor` comes only with a `start_anchor`.
-- Both coordinates of an anchor are cells, never null.
+- It holds at least two nodes. Two or more nodes may lie on one timeline
+  (a repeat), but no two nodes of one row are identical: the same
+  timeline, event, `start` and `end`.
+- A synchronous MatchClaim: every node has a `start`, and either every
+  node or none has an `end` (the claim is an instant or an interval as a
+  whole); each node is an event or CHUNK, never NOMATCH.
+- A MatchClaim that is not synchronous is conceptual, every node an
+  event, or a NOMATCH: one or more NOMATCH nodes, at most one on each
+  timeline, and at least one node holding an event. Its event nodes may
+  hold coordinates; a NOMATCH node holds none. CHUNK stands only on a
+  synchronous MatchClaim.
+- A NOMATCH node has no name: its `event_name` is null. A CHUNK node may
+  carry one, the name of the position it states.
+- An `end` comes only with a `start`.
+- Each coordinate lies on its node's timeline's axis.
 - A stated `certainty` lies in [0, 1].
-- The ID and an event ID are non-empty strings without control
-  characters (U+0000 to U+001F), as every ID of the format
+- The ID, an event ID and a `parse_id` are non-empty strings without
+  control characters (U+0000 to U+001F), as every ID of the format
   ([Identity](#identity)); an ID is given once in the table. The ID is
-  no reserved string: `NOMATCH_SENTINEL` and `CHUNK_SENTINEL` stand in an
-  event ID column for the sentinels alone.
+  no reserved string: `NOMATCH_SENTINEL` and `CHUNK_SENTINEL` stand in a
+  node's `event_id` for the sentinels alone. A `parse_id` names a row of
+  the package's Parse table.
 - The provenance is a provenance entry ([Provenance and
   beliefs](#provenance-and-beliefs)): valid against
   `provenance.schema.json`, without a key the entry or a belief does not
@@ -2030,10 +2036,10 @@ gives their codes and messages):
   one belief, actors compared as the IRIs they stand for under the
   manifest's `@context`.
 
-A NOMATCH or a conceptual MatchClaim has no anchors and is a row like any
-other. A CHUNK side's coordinate is the anchors' coordinate on that side:
-its start in `start_anchor` and, for an interval, its end in
-`end_anchor`.
+An alignment anchor of a MatchClaim is a pair of its nodes' `start` (or
+`end`) coordinates ([From MatchClaims to anchors](#from-matchclaims-to-anchors));
+nothing stores anchors. A CHUNK node's coordinate is its `start` and,
+for an interval, its `end`.
 
 **IDs and succession.** A MatchClaim is never deleted, and its ID never
 changes. A MatchClaim found wrong is invalidated by a belief `false`
@@ -2711,13 +2717,17 @@ their paths.
 An **alignment anchor** is a pair of coordinates of two timelines, each
 on its timeline's own axis.
 
-- A synchronous MatchClaim gives the anchor of its `start_anchor` and, if
-  it has one, of its `end_anchor`, whatever its sides are: a side naming
-  an event gives that event's coordinate, a CHUNK side its coordinate and
-  no event. A MatchClaim with both anchors is an **interval
-  MatchClaim**, and its two anchors bound a **matched span** on each timeline.
-  A NOMATCH or a conceptual MatchClaim gives none, and so does one the
-  belief filter leaves out.
+- A synchronous MatchClaim gives an anchor for each pair of its nodes on
+  two different timelines: of their `start` coordinates and, if its nodes
+  have an `end`, of their `end` coordinates, whatever the nodes name: a
+  node naming an event gives that event's coordinate, a CHUNK node its
+  coordinate and no event. Two nodes on one timeline (a repeat) give no
+  anchor between them. A claim of three or more nodes thus gives the
+  anchors of the same claim written as one claim per pair of its nodes. A
+  MatchClaim whose nodes have an `end` is an **interval MatchClaim**, and
+  its start and end anchors bound a **matched span** on each timeline. A
+  MatchClaim that is not synchronous gives none, whatever coordinates its
+  nodes hold, and so does one the belief filter leaves out.
 - Two anchors are the same when both their coordinates are equal,
   compared by exact value on the two timelines' axes; the **unique
   anchors** are the anchors without repeats.
