@@ -4,9 +4,9 @@ The package's checks (``timetoshare.tables``) find their problems column by
 column; this module is the implementation they replaced, one row at a time,
 kept so that ``test_table_checks.py`` can compare the two on every table it
 builds. It changes where the format's rules change, and only there: its
-rules of a MatchClaim's sides and anchors read the sentinels' reserved
-strings in the event ID columns (``CHUNK_SENTINEL`` on a synchronous row,
-``NOMATCH_SENTINEL`` on one that is not), an ID that is a sentinel's
+rules of a MatchClaim's nodes read the sentinels' reserved strings in each
+node's event ID (``NOMATCH_SENTINEL`` only on a row that is not
+synchronous), an ID that is a sentinel's
 string is refused by the package's message of an ID, and so is a projected
 event's ID, by a message written here. The registry is read one row at a
 time: an event row's axis, positions, nulls, scoped ID and locator, and a
@@ -20,6 +20,7 @@ package.
 
 from __future__ import annotations
 
+import struct
 from collections.abc import Collection, Iterator, Mapping
 from typing import Any
 
@@ -54,7 +55,7 @@ __all__ = [
     "succession_problems",
 ]
 
-Column = tuple[str, ...]
+Column = tuple[str | int, ...]
 
 
 class _Axes:
@@ -169,95 +170,146 @@ def _nulls(
                 yield TableProblem(
                     "schema_violation", index, (key,), f"'{key}' is null"
                 )
+        if "nodes" in row:
+            yield from _node_nulls(index, row["nodes"] or [])
+
+
+def _node_nulls(index: int, nodes: list[Any]) -> Iterator[TableProblem]:
+    """A null node, else a node's null timeline or event, node by node."""
+    for number, node in enumerate(nodes):
+        if node is None:
+            yield TableProblem(
+                "schema_violation",
+                index,
+                ("nodes", number),
+                f"'nodes[{number}]' is null",
+            )
+            continue
+        for key in ("timeline_id", "event_id"):
+            if node[key] is None:
+                yield TableProblem(
+                    "schema_violation",
+                    index,
+                    ("nodes", number, key),
+                    f"'nodes[{number}].{key}' is null",
+                )
+
+
+def _same(cell: Mapping[str, Any] | None) -> Any:
+    """A coordinate cell as compared for identical nodes: equal floats,
+    zero's two signs included, compare equal by their bits."""
+    if cell is None:
+        return None
+    value = cell["value"]
+    bits = None if value is None else struct.pack("<d", value + 0.0)
+    return (*(cell[key] for key in COORDINATE_KEYS if key != "value"), bits)
 
 
 def _claim_problems(
     index: int, row: dict[str, Any], axes: _Axes
 ) -> Iterator[TableProblem]:
-    a, b = row["timeline_a_id"], row["timeline_b_id"]
-    for key in ("timeline_a_id", "timeline_b_id"):
-        problem = axes.timeline(index, (key,), row[key])
+    nodes = row["nodes"]
+    synchronous = row["is_synchronous"]
+    if len(nodes) < 2:
+        yield TableProblem(
+            "claim_nodes",
+            index,
+            ("nodes",),
+            f"a MatchClaim has at least two nodes, this one {len(nodes)}",
+        )
+    absent: set[str] = set()
+    seen: dict[tuple, int] = {}
+    for number, node in enumerate(nodes):
+        timeline, event = node["timeline_id"], node["event_id"]
+        start, end = node["start"], node["end"]
+        nomatch = event == NOMATCH_SENTINEL
+        problem = axes.timeline(index, ("nodes", number, "timeline_id"), timeline)
         if problem:
             yield problem
-    if a == b:
-        yield TableProblem(
-            "claim_timelines", index, ("timeline_b_id",), f"both sides are '{a}'"
-        )
-    for key in ("event_a_id", "event_b_id"):
-        if row[key] not in (CHUNK_SENTINEL, NOMATCH_SENTINEL):
-            problem = _id_problem(row[key], "the event ID")
+        if event not in (CHUNK_SENTINEL, NOMATCH_SENTINEL):
+            problem = _id_problem(event, "the event ID")
             if problem:
-                yield TableProblem("invalid_id", index, (key,), problem)
-    synchronous = row["is_synchronous"]
-    start, end = row["start_anchor"], row["end_anchor"]
-    sides = ("a", "b")
-    for side in sides:
-        if not synchronous and row[f"event_{side}_id"] == CHUNK_SENTINEL:
+                yield TableProblem(
+                    "invalid_id", index, ("nodes", number, "event_id"), problem
+                )
+        if synchronous and nomatch:
             yield TableProblem(
                 "claim_events",
                 index,
-                (f"event_{side}_id",),
-                "CHUNK_SENTINEL stands only on a synchronous MatchClaim",
-            )
-    for side in sides:
-        if synchronous and row[f"event_{side}_id"] == NOMATCH_SENTINEL:
-            yield TableProblem(
-                "claim_events",
-                index,
-                (f"event_{side}_id",),
+                ("nodes", number, "event_id"),
                 "NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous",
             )
-    nomatch = [row[f"event_{side}_id"] == NOMATCH_SENTINEL for side in sides]
-    if all(nomatch):
-        yield TableProblem(
-            "claim_events",
-            index,
-            ("event_b_id",),
-            "a NOMATCH MatchClaim names an event on its other side",
-        )
-    for side, is_nomatch in zip(sides, nomatch, strict=True):
-        if is_nomatch and row[f"event_{side}_name"] is not None:
+        if nomatch and node["event_name"] is not None:
             yield TableProblem(
                 "claim_events",
                 index,
-                (f"event_{side}_name",),
-                "a NOMATCH side has no name",
+                ("nodes", number, "event_name"),
+                "a NOMATCH node has no name",
             )
-    if synchronous:
-        if start is None:
+        if not synchronous and nomatch:
+            if timeline in absent:
+                yield TableProblem(
+                    "claim_events",
+                    index,
+                    ("nodes", number, "event_id"),
+                    f"a second NOMATCH node on the timeline '{timeline}'",
+                )
+            absent.add(timeline)
+            if start is not None or end is not None:
+                yield TableProblem(
+                    "claim_anchors",
+                    index,
+                    ("nodes", number, "start" if start is not None else "end"),
+                    "a NOMATCH node has no coordinates",
+                )
+        if synchronous and start is None:
             yield TableProblem(
                 "claim_anchors",
                 index,
-                ("start_anchor",),
-                "a synchronous MatchClaim has a start anchor",
+                ("nodes", number, "start"),
+                "a node of a synchronous MatchClaim has a start",
             )
-    elif start is not None or end is not None:
-        yield TableProblem(
-            "claim_anchors",
-            index,
-            ("start_anchor" if start is not None else "end_anchor",),
-            "a NOMATCH MatchClaim has no anchors"
-            if any(nomatch)
-            else "a conceptual MatchClaim has no anchors",
-        )
-    if end is not None and start is None:
-        yield TableProblem(
-            "claim_anchors",
-            index,
-            ("end_anchor",),
-            "an end anchor needs a start anchor",
-        )
-    for name, anchor in (("start_anchor", start), ("end_anchor", end)):
-        if anchor is None:
-            continue
-        for side, timeline_id in (("a", a), ("b", b)):
-            yield from _cell_problems(
+        if end is not None and start is None:
+            yield TableProblem(
+                "claim_anchors",
                 index,
-                (name, f"coordinate_{side}"),
-                timeline_id,
-                anchor[f"coordinate_{side}"],
-                axes,
+                ("nodes", number, "end"),
+                "an end needs a start",
             )
+        for name, cell in (("start", start), ("end", end)):
+            if cell is not None:
+                yield from _cell_problems(
+                    index, ("nodes", number, name), timeline, cell, axes
+                )
+        key = (timeline, event, _same(start), _same(end))
+        if key in seen:
+            yield TableProblem(
+                "claim_nodes",
+                index,
+                ("nodes", number),
+                f"the node repeats nodes[{seen[key]}]",
+            )
+        else:
+            seen[key] = number
+    ends = [node["end"] is not None for node in nodes]
+    if synchronous and any(ends) and not all(ends):
+        yield TableProblem(
+            "claim_anchors",
+            index,
+            ("nodes", ends.index(False), "end"),
+            "the nodes of a synchronous MatchClaim have an end all or none",
+        )
+    if (
+        not synchronous
+        and nodes
+        and all(node["event_id"] == NOMATCH_SENTINEL for node in nodes)
+    ):
+        yield TableProblem(
+            "claim_events",
+            index,
+            ("nodes",),
+            "a NOMATCH MatchClaim names an event on one of its nodes",
+        )
     certainty = row["certainty"]
     if certainty is not None and not 0 <= certainty <= 1:
         yield TableProblem(
@@ -275,7 +327,7 @@ def _cell_problems(
     cell: Mapping[str, Any] | None,
     axes: _Axes,
 ) -> Iterator[TableProblem]:
-    """The problems of an anchor's coordinate cell, which states its own axis."""
+    """The problems of a node's coordinate cell, which states its own axis."""
     if cell is None:
         yield TableProblem(
             "invalid_coordinate", index, column, "the coordinate is null"

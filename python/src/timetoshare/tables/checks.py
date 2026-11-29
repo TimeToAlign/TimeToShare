@@ -68,7 +68,7 @@ TableCode = Literal[
     "duplicate_id",
     "invalid_coordinate",
     "claim_events",
-    "claim_timelines",
+    "claim_nodes",
     "claim_anchors",
     "invalid_certainty",
     "invalid_provenance",
@@ -83,7 +83,7 @@ TableCode = Literal[
     "column_type_mismatch",
 ]
 
-Column = tuple[str, ...]
+Column = tuple[str | int, ...]
 
 
 @dataclass(frozen=True)
@@ -282,6 +282,7 @@ _FALSE = pa.scalar(False)
 _ZERO = pa.scalar(0, pa.int64())
 _ONE = pa.scalar(1, pa.int64())
 _ZERO32 = pa.scalar(0, pa.int32())
+_ZERO_FLOAT = pa.scalar(0.0, pa.float64())
 _EMPTY = pa.scalar("")
 _SENTINELS = pa.array(SENTINELS, pa.string())
 _COMMA = pa.scalar(",")
@@ -645,9 +646,6 @@ class _Manifest:
             return (unit, None)
 
 
-MATCH_CLAIM_TIMELINES = ("timeline_a_id", "timeline_b_id")
-"""The columns naming a MatchClaim's timelines."""
-
 EVENT_TIMELINES = ("timeline_id",)
 """The column naming the timeline a registry's event row lies on."""
 
@@ -808,7 +806,7 @@ def _mismatch(cell: Mapping[str, Any], manifest: bool) -> str:
 
 
 def _cell_problem(cell: Mapping[str, Any] | None) -> str | None:
-    """Why an anchor's coordinate cell, which states its own axis, is no
+    """Why a node's coordinate cell, which states its own axis, is no
     coordinate."""
     if cell is None:
         return "the coordinate is null"
@@ -820,12 +818,122 @@ def _cell_problem(cell: Mapping[str, Any] | None) -> str | None:
     )
 
 
-_CELLS = tuple(
-    (name, f"coordinate_{side}")
-    for name in ("start_anchor", "end_anchor")
-    for side in ("a", "b")
-)
-"""The coordinate cells of a MatchClaim, in the order a row is read."""
+_NODE_RULES = 11
+"""The places a node's rules take in the reading of a row."""
+
+_CLAIM_RULES = 2**40
+"""The place of the first rule of a whole MatchClaim read after its nodes."""
+
+_NODE_NULLS = 3
+"""The places a node's nulls take: the node, its timeline, its event."""
+
+
+def _node_place(index: int, rule: int) -> int:
+    """The place of a node's rule in the reading of a row: after the
+    MatchClaim's ID and its count of nodes, node by node."""
+    return 2 + index * _NODE_RULES + rule
+
+
+def node_column(index: int, *member: str) -> Column:
+    """The path of a node, or of one of its members, in the ``nodes`` column."""
+    return ("nodes", index, *member)
+
+
+@dataclass(frozen=True)
+class _Nodes:
+    """The nodes of a batch's MatchClaims, one entry per node in the order
+    of the rows and of their nodes: its ``row`` and its ``index`` in the
+    row, its members, and its claim's ``synchronous`` flag."""
+
+    row: pa.Array
+    index: pa.Array
+    count: pa.Array
+    first: pa.Array
+    timeline: pa.Array
+    event: pa.Array
+    name: pa.Array
+    start: pa.Array
+    end: pa.Array
+    synchronous: pa.Array
+
+    @classmethod
+    def of(cls, table: pa.Table) -> _Nodes:
+        nodes = _array(table, "nodes")
+        count = pc.coalesce(pc.list_value_length(nodes), _ZERO32).cast(pa.int64())
+        first = pc.subtract(pc.cumulative_sum(count), count)
+        row = pc.list_parent_indices(nodes).cast(pa.int64())
+        flat = pc.list_flatten(nodes)
+        index = pc.subtract(_int_range(len(flat)), first.take(row))
+        return cls(
+            row,
+            index,
+            count,
+            first,
+            _member(flat, "timeline_id"),
+            _member(flat, "event_id"),
+            _member(flat, "event_name"),
+            _member(flat, "start"),
+            _member(flat, "end"),
+            _array(table, "is_synchronous").take(row),
+        )
+
+    def add(
+        self,
+        found: _Found,
+        mask: pa.Array,
+        rule: int,
+        code: TableCode,
+        member: str | pa.Array | None,
+        message: Any,
+        values: pa.Array | None = None,
+    ) -> None:
+        """Add a problem at each node ``mask`` flags, at the node's ``rule``,
+        its column the node's ``member`` (one per node where an array),
+        worded by ``message`` (a string, or a function of the node's index
+        and of its entry of ``values``)."""
+        flagged = _rows(mask)
+        rows = _at(self.row, flagged)
+        indices = _at(self.index, flagged)
+        held = _at(values, flagged) if values is not None else [None] * len(flagged)
+        members = (
+            _at(member, flagged)
+            if isinstance(member, pa.Array)
+            else [member] * len(flagged)
+        )
+        for row, index, value, name in zip(rows, indices, held, members, strict=True):
+            column = node_column(index) if name is None else node_column(index, name)
+            text = message if isinstance(message, str) else message(index, value)
+            found.add(
+                row,
+                _node_place(index, rule),
+                TableProblem(code, row, column, text),
+            )
+
+
+def _node_null_problems(found: _Found, table: pa.Table, place: int) -> None:
+    """A null node, or a node whose timeline or event is null, in the order
+    of the nodes, from ``place`` on: an event's ID or a sentinel's reserved
+    string, never a null."""
+    nodes = _Nodes.of(table)
+    flat = pc.list_flatten(_array(table, "nodes"))
+    missing = pc.is_null(flat)
+    checks = [
+        (missing, None),
+        (_all(_not(missing), pc.is_null(nodes.timeline)), "timeline_id"),
+        (_all(_not(missing), pc.is_null(nodes.event)), "event_id"),
+    ]
+    for rule, (mask, member) in enumerate(checks):
+        flagged = _rows(mask)
+        for row, index in zip(
+            _at(nodes.row, flagged), _at(nodes.index, flagged), strict=True
+        ):
+            column = node_column(index) if member is None else node_column(index, member)
+            spelled = f"nodes[{index}]" + ("" if member is None else f".{member}")
+            found.add(
+                row,
+                place + index * _NODE_NULLS + rule,
+                TableProblem("schema_violation", row, column, f"'{spelled}' is null"),
+            )
 
 
 def _claim_problems(
@@ -834,44 +942,133 @@ def _claim_problems(
     manifest: _Manifest | None,
     seen: dict[Any, tuple[Any, Any]],
 ) -> None:
-    """The rules of a MatchClaim's timelines, events, anchors, cells and
-    certainty, at the places 1 to 12 of a row; ``seen`` as
-    :func:`_mismatched`'s."""
-    sides = {
-        "a": _array(table, "timeline_a_id"),
-        "b": _array(table, "timeline_b_id"),
-    }
-    if manifest is not None:
-        for place, side in ((1, "a"), (2, "b")):
-            _unknown_problems(
-                found,
-                manifest.ids,
-                sides[side],
-                place,
-                (f"timeline_{side}_id",),
-            )
-    rows = _rows(pc.equal(sides["a"], sides["b"]))
-    for row, value in zip(rows, _at(sides["a"], rows), strict=True):
+    """The rules of a MatchClaim's nodes, node by node, then of the whole
+    MatchClaim and its certainty; ``seen`` as :func:`_mismatched`'s.
+
+    A row holds at least two nodes. Each node, in turn: its timeline is one
+    of the manifest's, where one is given; its event ID is an ID or a
+    sentinel's string; ``NOMATCH_SENTINEL`` stands only on a MatchClaim that
+    is not synchronous, at most once per timeline, without a name and
+    without coordinates; a node of a synchronous MatchClaim has a start; an
+    end needs a start; each coordinate is one, on its timeline's axis; no
+    node repeats an earlier one (same timeline, event, start and end). Then
+    the whole MatchClaim: a synchronous one's nodes have an end all or none;
+    one that is not synchronous holds some node that is no NOMATCH."""
+    nodes = _Nodes.of(table)
+    few = _rows(pc.less(nodes.count, _int(2)))
+    for row, count in zip(few, _at(nodes.count, few), strict=True):
         found.add(
             row,
-            3,
+            1,
             TableProblem(
-                "claim_timelines", row, ("timeline_b_id",), f"both sides are '{value}'"
+                "claim_nodes",
+                row,
+                ("nodes",),
+                f"a MatchClaim has at least two nodes, this one {count}",
             ),
         )
-    for place, key in ((4, "event_a_id"), (5, "event_b_id")):
-        events = _array(table, key)
-        rows = _rows(_malformed(events, reserved=False))
-        for row, value in zip(rows, _at(events, rows), strict=True):
-            found.add(
-                row,
-                place,
-                TableProblem(
-                    "invalid_id", row, (key,), _id_problem(value, "the event ID")
-                ),
-            )
-    _anchor_problems(found, table)
-    _cell_problems(found, table, sides, manifest, seen)
+    synchronous = nodes.synchronous
+    not_synchronous = _not(synchronous)
+    nomatch = _held(pc.equal(nodes.event, NOMATCH))
+    start = pc.is_valid(nodes.start)
+    end = pc.is_valid(nodes.end)
+    if manifest is not None:
+        unknown = _not(pc.is_in(nodes.timeline, value_set=manifest.ids))
+        nodes.add(
+            found,
+            unknown,
+            0,
+            "unknown_timeline",
+            "timeline_id",
+            lambda index, value: _NO_TIMELINE.format(value),
+            nodes.timeline,
+        )
+    nodes.add(
+        found,
+        _malformed(nodes.event, reserved=False),
+        1,
+        "invalid_id",
+        "event_id",
+        lambda index, value: _id_problem(value, "the event ID"),
+        nodes.event,
+    )
+    nodes.add(
+        found,
+        _all(synchronous, nomatch),
+        2,
+        "claim_events",
+        "event_id",
+        "NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous",
+    )
+    nodes.add(
+        found,
+        _all(nomatch, pc.is_valid(nodes.name)),
+        3,
+        "claim_events",
+        "event_name",
+        "a NOMATCH node has no name",
+    )
+    absent = _all(not_synchronous, nomatch)
+    keys = _combined([nodes.row, _dense(nodes.timeline)])
+    candidates = _indices(absent)
+    again = candidates.take(
+        pa.array(_BatchedCheck._again(keys.take(candidates)), pa.int64())
+    )
+    nodes.add(
+        found,
+        pc.is_in(_int_range(len(keys)), value_set=again),
+        4,
+        "claim_events",
+        "event_id",
+        lambda index, value: f"a second NOMATCH node on the timeline '{value}'",
+        nodes.timeline,
+    )
+    nodes.add(
+        found,
+        _all(absent, _any(start, end)),
+        5,
+        "claim_anchors",
+        pc.if_else(start, pa.scalar("start"), pa.scalar("end")),
+        "a NOMATCH node has no coordinates",
+    )
+    nodes.add(
+        found,
+        _all(synchronous, _not(start)),
+        6,
+        "claim_anchors",
+        "start",
+        "a node of a synchronous MatchClaim has a start",
+    )
+    nodes.add(
+        found,
+        _all(end, _not(start)),
+        7,
+        "claim_anchors",
+        "end",
+        "an end needs a start",
+    )
+    _cell_problems(found, nodes, manifest, seen)
+    identity = _combined(
+        [
+            nodes.row,
+            _dense(nodes.timeline),
+            _dense(nodes.event),
+            _codes(nodes.start),
+            _codes(nodes.end),
+        ]
+    )
+    earlier = _first_rows(identity, identity)
+    repeated = pc.not_equal(earlier, _int_range(len(identity)))
+    nodes.add(
+        found,
+        repeated,
+        10,
+        "claim_nodes",
+        None,
+        lambda index, value: f"the node repeats nodes[{value}]",
+        nodes.index.take(earlier),
+    )
+    _whole_claim_problems(found, table, nodes, nomatch, end)
     certainty = _array(table, "certainty")
     inside = _all(
         _held(pc.greater_equal(certainty, _ZERO)),
@@ -881,7 +1078,7 @@ def _claim_problems(
     for row, value in zip(rows, _at(certainty, rows), strict=True):
         found.add(
             row,
-            12,
+            _CLAIM_RULES + 2,
             TableProblem(
                 "invalid_certainty",
                 row,
@@ -891,151 +1088,123 @@ def _claim_problems(
         )
 
 
-def _anchor_problems(found: _Found, table: pa.Table) -> None:
-    """The sides and the anchors of a MatchClaim, by its event IDs and
-    whether it is synchronous: the sentinels and their sides at place 6,
-    then which anchors the row has, at most one problem, also at place 6,
-    and an end anchor without a start at place 7.
+def _per_row(nodes: _Nodes, mask: pa.Array) -> pa.Array:
+    """How many of each row's nodes ``mask`` flags."""
+    total = pa.concat_arrays(
+        [
+            pa.array([0], pa.int64()),
+            pc.cumulative_sum(pc.cast(_held(mask), pa.int64())),
+        ]
+    )
+    return pc.subtract(
+        total.take(pc.add(nodes.first, nodes.count)), total.take(nodes.first)
+    )
 
-    An event ID column holds an event's ID or a sentinel's reserved string,
-    never a null: ``CHUNK_SENTINEL`` on a side of a synchronous MatchClaim
-    (the anchor states that side's coordinate), ``NOMATCH_SENTINEL`` on one
-    side of a MatchClaim that is not synchronous (no anchor). A NOMATCH
-    side has no name; a CHUNK side may name the position it states."""
-    events = {side: _array(table, f"event_{side}_id") for side in ("a", "b")}
-    chunk = {side: _held(pc.equal(ids, CHUNK)) for side, ids in events.items()}
-    nomatch = {side: _held(pc.equal(ids, NOMATCH)) for side, ids in events.items()}
+
+def _whole_claim_problems(
+    found: _Found,
+    table: pa.Table,
+    nodes: _Nodes,
+    nomatch: pa.Array,
+    end: pa.Array,
+) -> None:
+    """The rules of a whole MatchClaim, read after its nodes: a synchronous
+    one's nodes have an end all or none (at its first node without one); one
+    that is not synchronous and holds nodes holds some node that is no
+    NOMATCH."""
     synchronous = _array(table, "is_synchronous")
-    not_synchronous = _not(synchronous)
-    start = pc.is_valid(_array(table, "start_anchor"))
-    end = pc.is_valid(_array(table, "end_anchor"))
-    anchored = _any(start, end)
-    any_nomatch = _any(nomatch["a"], nomatch["b"])
-    rules: list[tuple[TableCode, pa.Array, str | None, str]] = [
-        *(
-            (
-                "claim_events",
-                _all(not_synchronous, chunk[side]),
-                f"event_{side}_id",
-                "CHUNK_SENTINEL stands only on a synchronous MatchClaim",
-            )
-            for side in ("a", "b")
-        ),
-        *(
-            (
-                "claim_events",
-                _all(synchronous, nomatch[side]),
-                f"event_{side}_id",
-                "NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous",
-            )
-            for side in ("a", "b")
-        ),
-        (
-            "claim_events",
-            _all(nomatch["a"], nomatch["b"]),
-            "event_b_id",
-            "a NOMATCH MatchClaim names an event on its other side",
-        ),
-        *(
-            (
-                "claim_events",
-                _all(nomatch[side], pc.is_valid(_array(table, f"event_{side}_name"))),
-                f"event_{side}_name",
-                "a NOMATCH side has no name",
-            )
-            for side in ("a", "b")
-        ),
-        (
-            "claim_anchors",
-            _all(not_synchronous, any_nomatch, anchored),
-            None,
-            "a NOMATCH MatchClaim has no anchors",
-        ),
-        (
-            "claim_anchors",
-            _all(synchronous, _not(start)),
-            "start_anchor",
-            "a synchronous MatchClaim has a start anchor",
-        ),
-        (
-            "claim_anchors",
-            _all(not_synchronous, _not(any_nomatch), anchored),
-            None,
-            "a conceptual MatchClaim has no anchors",
-        ),
-    ]
-    for code, mask, key, message in rules:
-        rows = _rows(mask)
-        for row, starts in zip(rows, _at(start, rows), strict=True):
-            column = key or ("start_anchor" if starts else "end_anchor")
-            found.add(row, 6, TableProblem(code, row, (column,), message))
-    for row in _rows(_all(end, _not(start))):
+    ends = _per_row(nodes, end)
+    partly = _all(
+        synchronous, pc.greater(ends, _ZERO), pc.less(ends, nodes.count)
+    )
+    lacking = _all(partly.take(nodes.row), _not(end))
+    candidates = _indices(lacking)
+    firsts = candidates.take(_firsts(_dense(nodes.row.take(candidates))))
+    for row, index in zip(
+        _at(nodes.row, firsts.to_pylist()),
+        _at(nodes.index, firsts.to_pylist()),
+        strict=True,
+    ):
         found.add(
             row,
-            7,
+            _CLAIM_RULES,
             TableProblem(
                 "claim_anchors",
                 row,
-                ("end_anchor",),
-                "an end anchor needs a start anchor",
+                node_column(index, "end"),
+                "the nodes of a synchronous MatchClaim have an end all or none",
+            ),
+        )
+    nomatches = _per_row(nodes, nomatch)
+    only = _all(
+        _not(synchronous),
+        pc.greater(nodes.count, _ZERO),
+        pc.equal(nomatches, nodes.count),
+    )
+    for row in _rows(only):
+        found.add(
+            row,
+            _CLAIM_RULES + 1,
+            TableProblem(
+                "claim_events",
+                row,
+                ("nodes",),
+                "a NOMATCH MatchClaim names an event on one of its nodes",
             ),
         )
 
 
 def _cell_problems(
     found: _Found,
-    table: pa.Table,
-    sides: Mapping[str, pa.Array],
+    nodes: _Nodes,
     manifest: _Manifest | None,
     seen: dict[Any, tuple[Any, Any]],
 ) -> None:
-    """The coordinate cells of the anchors a row has, at places 8 to 11: a
-    cell that is no coordinate, else one off its timeline's axis; ``seen``
-    as :func:`_mismatched`'s."""
+    """The coordinate cells of the nodes, each node's start then end: a cell
+    that is no coordinate, else one off its timeline's axis; ``seen`` as
+    :func:`_mismatched`'s."""
     axes = []
-    for place, (name, member) in enumerate(_CELLS):
-        anchor = _array(table, name)
-        cell = _member(anchor, member)
+    places = (("start", nodes.start), ("end", nodes.end))
+    for place, (name, cell) in enumerate(places):
         unit = _member(cell, "unit")
         number_type = _member(cell, "number_type")
-        present = pc.is_valid(anchor)
+        present = pc.is_valid(cell)
         sound = _all(
-            pc.is_valid(cell),
             _axis_admitted(unit, number_type),
             _number_held(cell, number_type),
         )
-        rows = _rows(_all(present, _not(sound)))
-        for row, value in zip(rows, _at(cell, rows), strict=True):
-            found.add(
-                row,
-                8 + place,
-                TableProblem(
-                    "invalid_coordinate", row, (name, member), _cell_problem(value)
-                ),
-            )
-        rows_sound = _indices(_all(present, sound))
+        nodes.add(
+            found,
+            _all(present, _not(sound)),
+            8 + place,
+            "invalid_coordinate",
+            name,
+            lambda index, value: _cell_problem(value),
+            cell,
+        )
+        held = _indices(_all(present, sound))
         axes.append(
             pa.table(
                 {
-                    "order": pc.add(
-                        pc.multiply(rows_sound, _int(len(_CELLS))), _int(place)
-                    ),
-                    "row": rows_sound,
-                    "timeline": sides[member[-1]].take(rows_sound),
-                    "unit": unit.take(rows_sound),
-                    "number_type": number_type.take(rows_sound),
+                    "order": pc.add(pc.multiply(held, _int(2)), _int(place)),
+                    "timeline": nodes.timeline.take(held),
+                    "unit": unit.take(held),
+                    "number_type": number_type.take(held),
                 }
             )
         )
-    for cell in _mismatched(pa.concat_tables(axes), manifest, seen):
-        row, place = divmod(cell["order"], len(_CELLS))
+    mismatched = _mismatched(pa.concat_tables(axes), manifest, seen)
+    for cell in mismatched:
+        node, place = divmod(cell["order"], 2)
+        row = nodes.row[node].as_py()
+        index = nodes.index[node].as_py()
         found.add(
             row,
-            8 + place,
+            _node_place(index, 8 + place),
             TableProblem(
                 "axis_mismatch",
                 row,
-                _CELLS[place],
+                node_column(index, places[place][0]),
                 _mismatch(cell, manifest is not None),
             ),
         )
@@ -1044,7 +1213,7 @@ def _cell_problems(
 def _codes(values: pa.Array) -> pa.Array:
     """A code per value, two codes equal exactly where the two values read
     in Python (``to_pylist``) are equal; for strings, booleans, integers and
-    the lists and structs of them."""
+    finite floats and the lists and structs of them."""
     kind = values.type
     if pa.types.is_struct(kind):
         return _combined(
@@ -1067,6 +1236,9 @@ def _codes(values: pa.Array) -> pa.Array:
         or pa.types.is_integer(kind)
     ):
         return _dense(values)
+    if pa.types.is_float64(kind):
+        # Equal floats, zero's two signs included, are one bit pattern.
+        return _dense(pc.add(values, _ZERO_FLOAT).view(pa.int64()))
     raise TypeError(f"no codes for values of the type {kind}")
 
 
@@ -1084,8 +1256,9 @@ def _row_provenance_problems(
     cells: pa.Array,
     context: Mapping[str, Any] | None,
 ) -> None:
-    """The provenance of each row that states one, at place 13: a provenance
-    entry; each distinct cell is checked once, a null cell not at all."""
+    """The provenance of each row that states one, read last in its row: a
+    provenance entry; each distinct cell is checked once, a null cell not at
+    all."""
     present = pc.is_valid(cells)
     codes = _codes(cells)
     stated = _indices(present)
@@ -1104,7 +1277,7 @@ def _row_provenance_problems(
     for row, code in zip(rows, _at(codes, rows), strict=True):
         found.add(
             row,
-            13,
+            _CLAIM_RULES + 3,
             TableProblem("invalid_provenance", row, ("provenance",), failing[code]),
         )
 
@@ -1116,12 +1289,12 @@ def match_claim_problems(
     read from its file, IDs written ``#``) where one is given.
 
     A MatchClaim's ID is unique in the table, which belongs to one manifest:
-    given a manifest, each of a row's timelines is one of it, else
+    given a manifest, each of a row's nodes' timelines is one of it, else
     ``unknown_timeline``. A file the manifests of a package share is read
     for one manifest by filtering first
     (:func:`timetoshare.tables.read_table` with the timelines its resource
-    lists), which keeps a MatchClaim either of whose timelines is listed, so
-    that one reaching another manifest is refused.
+    lists), which keeps a MatchClaim any of whose nodes' timelines is
+    listed, so that one reaching another manifest is refused.
     An actor holds one belief in a row; against a manifest, actors are
     compared as the IRIs they stand for under its ``@context``, so a compact
     and an absolute IRI of one actor are one actor, else as written."""
@@ -1155,6 +1328,11 @@ class _MatchClaimCheck(_BatchedCheck):
         self._value = manifest
         self._manifest: _Manifest | None = None
         self._axes: dict[Any, tuple[Any, Any]] = {}
+
+    def _null_problems(self, table: pa.Table) -> None:
+        """The nulls of the required columns, then of each row's nodes."""
+        super()._null_problems(table)
+        _node_null_problems(self._nulls, table, len(self._REQUIRED))
 
     def _check(self, table: pa.Table, offset: int) -> None:
         if self._value is not None and self._manifest is None:
@@ -1764,9 +1942,25 @@ def _differs(old: pa.Array, new: pa.Array) -> pa.Array:
                 ),
             )
         return _any(nulls, _all(both, inner))
+    if pa.types.is_list(kind):
+        return _any(nulls, _lists_differ(old, new))
     if pa.types.is_nested(kind):
         raise TypeError(f"no comparison of values of the type {kind}")
     return _any(nulls, _held(pc.not_equal(old, new)))
+
+
+def _lists_differ(old: pa.Array, new: pa.Array) -> pa.Array:
+    """Where two lists, both stated, differ: in length, or in an item at
+    the same position."""
+    both = _all(pc.is_valid(old), pc.is_valid(new))
+    lengths = pc.not_equal(pc.list_value_length(old), pc.list_value_length(new))
+    same = _all(both, _not(_held(lengths)))
+    rows = _indices(same)
+    before, after = old.take(rows), new.take(rows)
+    items = _differs(pc.list_flatten(before), pc.list_flatten(after))
+    parents = pc.list_parent_indices(before).cast(pa.int64())
+    changed = rows.take(parents.filter(items))
+    return _all(both, _any(_held(lengths), pc.is_in(_int_range(len(old)), value_set=changed)))
 
 
 def _coordinates_differ(old: pa.Array, new: pa.Array) -> pa.Array:

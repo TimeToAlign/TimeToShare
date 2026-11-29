@@ -131,9 +131,25 @@ def number(cell: dict[str, Any] | None) -> dict[str, Any] | None:
     return {key: cell[key] for key in ("numerator", "denominator", "value")}
 
 
-def anchor(cell_a: dict, cell_b: dict) -> dict[str, Any]:
-    """An anchor cell: a coordinate on each of the row's two timelines."""
-    return {"coordinate_a": cell_a, "coordinate_b": cell_b}
+def node(
+    timeline: str,
+    event_id: str,
+    start: dict | None = None,
+    end: dict | None = None,
+    **members: Any,
+) -> dict[str, Any]:
+    """A MatchClaim's node: its timeline, event and coordinate cells."""
+    held = {
+        "timeline_id": timeline,
+        "event_id": event_id,
+        "event_name": None,
+        "start": start,
+        "end": end,
+        "parse_id": None,
+    }
+    held.update(members)
+    return held
+
 
 
 PROVENANCE = {
@@ -160,22 +176,28 @@ def claim(
     end: tuple[dict, dict] | None = None,
     **members: Any,
 ) -> dict[str, Any]:
+    """A MatchClaim of two nodes, ``event_a`` on ``clt_1`` and ``event_b`` on
+    ``dpt_1``, each with its coordinate of ``start`` and ``end``."""
     row = {
-        "timeline_a_id": "clt_1",
-        "timeline_b_id": "dpt_1",
-        "start_anchor": None if start is None else anchor(*start),
-        "end_anchor": None if end is None else anchor(*end),
-        "is_synchronous": start is not None,
-        "provenance": None,
-        "certainty": 1.0,
-        "event_a_id": event_a,
-        "event_a_name": None,
-        "event_b_id": event_b,
-        "event_b_name": None,
         "id": identifier,
+        "is_synchronous": start is not None,
+        "nodes": [
+            node(
+                timeline,
+                event_id,
+                None if start is None else start[side],
+                None if end is None else end[side],
+            )
+            for side, (timeline, event_id) in enumerate(
+                (("clt_1", event_a), ("dpt_1", event_b))
+            )
+        ],
+        "certainty": 1.0,
+        "provenance": None,
     }
     row.update(members)
     return row
+
 
 
 CLAIMS = [
@@ -897,33 +919,67 @@ def test_a_locator_s_text() -> None:
     assert locator_text(_steps(("row", "3"), None)) == "row=3, -"
 
 
-def test_an_anchor_cell_holding_its_timelines_is_another_type() -> None:
-    held = pa.struct(
-        [
-            pa.field("timeline_a_id", pa.string()),
-            pa.field("coordinate_a", COORDINATE_TYPE),
-            pa.field("timeline_b_id", pa.string()),
-            pa.field("coordinate_b", COORDINATE_TYPE),
-        ]
+def test_a_node_without_its_parse_is_another_type() -> None:
+    held = pa.list_(
+        pa.struct(
+            [
+                pa.field("timeline_id", pa.string()),
+                pa.field("event_id", pa.string()),
+                pa.field("event_name", pa.string()),
+                pa.field("start", COORDINATE_TYPE),
+                pa.field("end", COORDINATE_TYPE),
+            ]
+        )
     )
     rows = [
-        None
-        if row["start_anchor"] is None
-        else {"timeline_a_id": "clt_1", "timeline_b_id": "dpt_1", **row["start_anchor"]}
+        [{k: v for k, v in held_node.items() if k != "parse_id"} for held_node in row["nodes"]]
         for row in CLAIMS
     ]
     table = claims_table(CLAIMS)
-    index = table.column_names.index("start_anchor")
-    table = table.set_column(index, "start_anchor", pa.array(rows, type=held))
-    assert found(match_claim_problems(table)) == [
-        ("schema_violation", None, ("start_anchor",))
-    ]
+    index = table.column_names.index("nodes")
+    table = table.set_column(index, "nodes", pa.array(rows, type=held))
+    assert found(match_claim_problems(table)) == [("schema_violation", None, ("nodes",))]
     with pytest.raises(TableError) as error:
         check_match_claims(table)
     assert str(error.value) == (
-        f"the column 'start_anchor' is {held}, "
-        f"not {MATCH_CLAIM_SCHEMA.field('start_anchor').type}"
+        f"the column 'nodes' is {held}, "
+        f"not {MATCH_CLAIM_SCHEMA.field('nodes').type}"
     )
+
+
+def _event_nulls(rows: list[dict]) -> None:
+    for held in rows[3]["nodes"]:
+        held["event_id"] = None
+
+
+def _one_node(rows: list[dict]) -> None:
+    del rows[3]["nodes"][1]
+
+
+def _second_nomatch(rows: list[dict]) -> None:
+    rows[2]["nodes"].append(node("dpt_1", NOMATCH))
+
+
+def _nomatch_first(name: str | None = None, **members: Any) -> Callable:
+    def change(rows: list[dict]) -> None:
+        rows[2]["nodes"][0].update(event_id=NOMATCH, event_name=name, **members)
+        rows[2]["nodes"][1]["event_id"] = "projection_3"
+
+    return change
+
+
+def _repeated(rows: list[dict]) -> None:
+    rows[1]["nodes"].append(copy.deepcopy(rows[1]["nodes"][0]))
+
+
+def _nodes_of(row: int, **members: Any) -> Callable[[list[dict]], None]:
+    """A change setting ``members`` on every node of a row."""
+
+    def change(rows: list[dict]) -> None:
+        for held in rows[row]["nodes"]:
+            held.update(members)
+
+    return change
 
 
 CLAIM_CASES = [
@@ -938,6 +994,18 @@ CLAIM_CASES = [
         put(0, "is_synchronous", value=None),
         [("schema_violation", 0, ("is_synchronous",))],
         "'is_synchronous' is null",
+    ),
+    (
+        "nodes_null",
+        put(0, "nodes", value=None),
+        [("schema_violation", 0, ("nodes",))],
+        "'nodes' is null",
+    ),
+    (
+        "node_null",
+        put(3, "nodes", 1, value=None),
+        [("schema_violation", 3, ("nodes", 1))],
+        "'nodes[1]' is null",
     ),
     (
         "id_empty",
@@ -971,234 +1039,241 @@ CLAIM_CASES = [
     ),
     (
         "event_id_null",
-        put(2, "event_b_id", value=None),
-        [("schema_violation", 2, ("event_b_id",))],
-        "'event_b_id' is null",
+        put(2, "nodes", 1, "event_id", value=None),
+        [("schema_violation", 2, ("nodes", 1, "event_id"))],
+        "'nodes[1].event_id' is null",
     ),
     (
         "event_ids_null",
-        lambda rows: rows[3].update(event_a_id=None, event_b_id=None),
+        _event_nulls,
         [
-            ("schema_violation", 3, ("event_a_id",)),
-            ("schema_violation", 3, ("event_b_id",)),
+            ("schema_violation", 3, ("nodes", 0, "event_id")),
+            ("schema_violation", 3, ("nodes", 1, "event_id")),
         ],
-        "'event_a_id' is null",
+        "'nodes[0].event_id' is null",
+    ),
+    (
+        "timeline_id_null",
+        put(3, "nodes", 0, "timeline_id", value=None),
+        [("schema_violation", 3, ("nodes", 0, "timeline_id"))],
+        "'nodes[0].timeline_id' is null",
+    ),
+    (
+        "event_id_empty",
+        put(3, "nodes", 1, "event_id", value=""),
+        [("invalid_id", 3, ("nodes", 1, "event_id"))],
+        "the event ID is empty",
+    ),
+    (
+        "one_node",
+        _one_node,
+        [("claim_nodes", 3, ("nodes",))],
+        "a MatchClaim has at least two nodes, this one 1",
+    ),
+    (
+        "no_nodes",
+        put(3, "nodes", value=[]),
+        [("claim_nodes", 3, ("nodes",))],
+        "a MatchClaim has at least two nodes, this one 0",
     ),
     (
         "unit_unknown",
-        put(0, "start_anchor", "coordinate_a", "unit", value="parsecs"),
-        [("invalid_coordinate", 0, ("start_anchor", "coordinate_a"))],
+        put(0, "nodes", 0, "start", "unit", value="parsecs"),
+        [("invalid_coordinate", 0, ("nodes", 0, "start"))],
         "'parsecs' is no unit",
     ),
     (
         "number_type_unknown",
-        put(0, "start_anchor", "coordinate_b", "number_type", value="decimal"),
-        [("invalid_coordinate", 0, ("start_anchor", "coordinate_b"))],
+        put(0, "nodes", 1, "start", "number_type", value="decimal"),
+        [("invalid_coordinate", 0, ("nodes", 1, "start"))],
         "'decimal' is no number type",
     ),
     (
         "discrete_unit_float",
-        put(0, "start_anchor", "coordinate_b", value={**sec(0.0), "unit": "samples"}),
-        [("invalid_coordinate", 0, ("start_anchor", "coordinate_b"))],
+        put(0, "nodes", 1, "start", value={**sec(0.0), "unit": "samples"}),
+        [("invalid_coordinate", 0, ("nodes", 1, "start"))],
         "'samples' admits no number type 'float'",
     ),
     (
         "continuous_unit_int",
-        put(1, "end_anchor", "coordinate_a", value={**smp(2), "unit": "quarters"}),
-        [("invalid_coordinate", 1, ("end_anchor", "coordinate_a"))],
+        put(1, "nodes", 0, "end", value={**smp(2), "unit": "quarters"}),
+        [("invalid_coordinate", 1, ("nodes", 0, "end"))],
         "'quarters' admits no number type 'int'",
     ),
     (
         "numerator_missing",
-        put(1, "end_anchor", "coordinate_a", "numerator", value=None),
-        [("invalid_coordinate", 1, ("end_anchor", "coordinate_a"))],
+        put(1, "nodes", 0, "end", "numerator", value=None),
+        [("invalid_coordinate", 1, ("nodes", 0, "end"))],
         "a fraction coordinate has no numerator",
     ),
     (
         "denominator_missing",
-        put(1, "start_anchor", "coordinate_a", "denominator", value=None),
-        [("invalid_coordinate", 1, ("start_anchor", "coordinate_a"))],
+        put(1, "nodes", 0, "start", "denominator", value=None),
+        [("invalid_coordinate", 1, ("nodes", 0, "start"))],
         "a fraction coordinate has no denominator",
     ),
     (
         "value_missing",
-        put(0, "start_anchor", "coordinate_b", value={**sec(0.0), "value": None}),
-        [("invalid_coordinate", 0, ("start_anchor", "coordinate_b"))],
+        put(0, "nodes", 1, "start", value={**sec(0.0), "value": None}),
+        [("invalid_coordinate", 0, ("nodes", 1, "start"))],
         "a float coordinate has no value",
     ),
     (
         "denominator_zero",
-        put(1, "start_anchor", "coordinate_a", "denominator", value=0),
-        [("invalid_coordinate", 1, ("start_anchor", "coordinate_a"))],
+        put(1, "nodes", 0, "start", "denominator", value=0),
+        [("invalid_coordinate", 1, ("nodes", 0, "start"))],
         "the coordinate's denominator 0 is below 1",
     ),
     (
         "cell_unit_null",
-        put(0, "start_anchor", "coordinate_a", "unit", value=None),
-        [("invalid_coordinate", 0, ("start_anchor", "coordinate_a"))],
+        put(0, "nodes", 0, "start", "unit", value=None),
+        [("invalid_coordinate", 0, ("nodes", 0, "start"))],
         "the coordinate has no unit",
     ),
     (
         "cell_number_type_null",
-        put(0, "start_anchor", "coordinate_b", "number_type", value=None),
-        [("invalid_coordinate", 0, ("start_anchor", "coordinate_b"))],
+        put(0, "nodes", 1, "start", "number_type", value=None),
+        [("invalid_coordinate", 0, ("nodes", 1, "start"))],
         "the coordinate has no number_type",
     ),
     (
         "int_denominator",
-        put(1, "start_anchor", "coordinate_b", "denominator", value=1),
-        [("invalid_coordinate", 1, ("start_anchor", "coordinate_b"))],
+        put(1, "nodes", 1, "start", "denominator", value=1),
+        [("invalid_coordinate", 1, ("nodes", 1, "start"))],
         "an int coordinate holds its numerator alone, not a denominator",
     ),
     (
         "int_mirror",
-        put(1, "start_anchor", "coordinate_b", "value", value=44100.0),
-        [("invalid_coordinate", 1, ("start_anchor", "coordinate_b"))],
+        put(1, "nodes", 1, "start", "value", value=44100.0),
+        [("invalid_coordinate", 1, ("nodes", 1, "start"))],
         "an int coordinate holds its numerator alone, not a value",
     ),
     (
         "fraction_mirror",
-        put(0, "start_anchor", "coordinate_a", "value", value=0.0),
-        [("invalid_coordinate", 0, ("start_anchor", "coordinate_a"))],
+        put(0, "nodes", 0, "start", "value", value=0.0),
+        [("invalid_coordinate", 0, ("nodes", 0, "start"))],
         "a fraction coordinate holds its numerator and denominator alone, not a value",
     ),
     (
         "float_mirror",
-        put(0, "start_anchor", "coordinate_b", value={**sec(0.5), "numerator": 1}),
-        [("invalid_coordinate", 0, ("start_anchor", "coordinate_b"))],
+        put(0, "nodes", 1, "start", value={**sec(0.5), "numerator": 1}),
+        [("invalid_coordinate", 0, ("nodes", 1, "start"))],
         "a float coordinate holds its value alone, not a numerator",
     ),
     (
         "not_finite",
-        put(0, "start_anchor", "coordinate_b", value=sec(float("inf"))),
-        [("invalid_coordinate", 0, ("start_anchor", "coordinate_b"))],
+        put(0, "nodes", 1, "start", value=sec(float("inf"))),
+        [("invalid_coordinate", 0, ("nodes", 1, "start"))],
         "the coordinate's value inf is not finite",
-    ),
-    (
-        "same_timeline",
-        put(3, "timeline_b_id", value="clt_1"),
-        [("claim_timelines", 3, ("timeline_b_id",))],
-        "both sides are 'clt_1'",
-    ),
-    (
-        "chunk_not_synchronous",
-        put(3, "event_a_id", value=CHUNK),
-        [("claim_events", 3, ("event_a_id",))],
-        "CHUNK_SENTINEL stands only on a synchronous MatchClaim",
-    ),
-    (
-        "chunk_both_not_synchronous",
-        lambda rows: rows[3].update(event_a_id=CHUNK, event_b_id=CHUNK),
-        [("claim_events", 3, ("event_a_id",)), ("claim_events", 3, ("event_b_id",))],
-        "CHUNK_SENTINEL stands only on a synchronous MatchClaim",
-    ),
-    (
-        "chunk_beside_nomatch",
-        put(2, "event_a_id", value=CHUNK),
-        [("claim_events", 2, ("event_a_id",))],
-        "CHUNK_SENTINEL stands only on a synchronous MatchClaim",
     ),
     (
         "nomatch_synchronous",
         put(2, "is_synchronous", value=True),
-        [("claim_events", 2, ("event_b_id",)), ("claim_anchors", 2, ("start_anchor",))],
-        "NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous",
+        [
+            ("claim_anchors", 2, ("nodes", 0, "start")),
+            ("claim_events", 2, ("nodes", 1, "event_id")),
+            ("claim_anchors", 2, ("nodes", 1, "start")),
+        ],
+        "a node of a synchronous MatchClaim has a start",
     ),
     (
         "nomatch_synchronous_anchored",
-        put(0, "event_a_id", value=NOMATCH),
-        [("claim_events", 0, ("event_a_id",))],
+        put(0, "nodes", 0, "event_id", value=NOMATCH),
+        [("claim_events", 0, ("nodes", 0, "event_id"))],
         "NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous",
     ),
     (
         "nomatch_both",
-        put(2, "event_a_id", value=NOMATCH),
-        [("claim_events", 2, ("event_b_id",))],
-        "a NOMATCH MatchClaim names an event on its other side",
+        put(2, "nodes", 0, "event_id", value=NOMATCH),
+        [("claim_events", 2, ("nodes",))],
+        "a NOMATCH MatchClaim names an event on one of its nodes",
     ),
     (
         "nomatch_both_synchronous",
-        lambda rows: rows[0].update(event_a_id=NOMATCH, event_b_id=NOMATCH),
+        _nodes_of(0, event_id=NOMATCH),
         [
-            ("claim_events", 0, ("event_a_id",)),
-            ("claim_events", 0, ("event_b_id",)),
-            ("claim_events", 0, ("event_b_id",)),
+            ("claim_events", 0, ("nodes", 0, "event_id")),
+            ("claim_events", 0, ("nodes", 1, "event_id")),
         ],
         "NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous",
     ),
     (
-        "nomatch_side_named",
-        put(2, "event_b_name", value="E4"),
-        [("claim_events", 2, ("event_b_name",))],
-        "a NOMATCH side has no name",
+        "nomatch_twice_on_a_timeline",
+        _second_nomatch,
+        [
+            ("claim_events", 2, ("nodes", 2, "event_id")),
+            ("claim_nodes", 2, ("nodes", 2)),
+        ],
+        "a second NOMATCH node on the timeline 'dpt_1'",
     ),
     (
-        "nomatch_a_named",
-        lambda rows: rows[2].update(
-            event_a_id=NOMATCH, event_a_name="", event_b_id="projection_3"
-        ),
-        [("claim_events", 2, ("event_a_name",))],
-        "a NOMATCH side has no name",
+        "nomatch_node_named",
+        put(2, "nodes", 1, "event_name", value="E4"),
+        [("claim_events", 2, ("nodes", 1, "event_name"))],
+        "a NOMATCH node has no name",
     ),
     (
-        "nomatch_anchor",
-        put(2, "start_anchor", value=anchor(q(3), smp(132300))),
-        [("claim_anchors", 2, ("start_anchor",))],
-        "a NOMATCH MatchClaim has no anchors",
+        "nomatch_first_named",
+        _nomatch_first(""),
+        [("claim_events", 2, ("nodes", 0, "event_name"))],
+        "a NOMATCH node has no name",
     ),
     (
-        "nomatch_end_anchor",
-        lambda rows: rows[2].update(
-            event_a_id=NOMATCH,
-            event_b_id="projection_3",
-            end_anchor=rows[1]["end_anchor"],
-        ),
-        [("claim_anchors", 2, ("end_anchor",)), ("claim_anchors", 2, ("end_anchor",))],
-        "a NOMATCH MatchClaim has no anchors",
+        "nomatch_start",
+        put(2, "nodes", 1, "start", value=smp(132300)),
+        [("claim_anchors", 2, ("nodes", 1, "start"))],
+        "a NOMATCH node has no coordinates",
     ),
     (
-        "conceptual_anchor",
-        put(3, "end_anchor", value=anchor(q(3), smp(132300))),
-        [("claim_anchors", 3, ("end_anchor",)), ("claim_anchors", 3, ("end_anchor",))],
-        "a conceptual MatchClaim has no anchors",
+        "nomatch_end",
+        _nomatch_first(end=q(2)),
+        [
+            ("claim_anchors", 2, ("nodes", 0, "end")),
+            ("claim_anchors", 2, ("nodes", 0, "end")),
+        ],
+        "a NOMATCH node has no coordinates",
+    ),
+    (
+        "not_synchronous_end_without_start",
+        put(3, "nodes", 1, "end", value=smp(132300)),
+        [("claim_anchors", 3, ("nodes", 1, "end"))],
+        "an end needs a start",
     ),
     (
         "synchronous_without_start",
-        put(0, "start_anchor", value=None),
-        [("claim_anchors", 0, ("start_anchor",))],
-        "a synchronous MatchClaim has a start anchor",
+        put(0, "nodes", 1, "start", value=None),
+        [("claim_anchors", 0, ("nodes", 1, "start"))],
+        "a node of a synchronous MatchClaim has a start",
     ),
     (
         "chunk_without_start",
-        lambda rows: rows[0].update(event_b_id=CHUNK, start_anchor=None),
-        [("claim_anchors", 0, ("start_anchor",))],
-        "a synchronous MatchClaim has a start anchor",
-    ),
-    (
-        "chunk_chunk_without_start",
-        lambda rows: rows[0].update(
-            event_a_id=CHUNK, event_b_id=CHUNK, start_anchor=None
-        ),
-        [("claim_anchors", 0, ("start_anchor",))],
-        "a synchronous MatchClaim has a start anchor",
+        _nodes_of(0, event_id=CHUNK, start=None),
+        [
+            ("claim_anchors", 0, ("nodes", 0, "start")),
+            ("claim_anchors", 0, ("nodes", 1, "start")),
+        ],
+        "a node of a synchronous MatchClaim has a start",
     ),
     (
         "end_without_start",
-        put(1, "start_anchor", value=None),
+        put(1, "nodes", 0, "start", value=None),
         [
-            ("claim_anchors", 1, ("start_anchor",)),
-            ("claim_anchors", 1, ("end_anchor",)),
+            ("claim_anchors", 1, ("nodes", 0, "start")),
+            ("claim_anchors", 1, ("nodes", 0, "end")),
         ],
-        "a synchronous MatchClaim has a start anchor",
+        "a node of a synchronous MatchClaim has a start",
     ),
     (
-        "chunk_end_without_start",
-        lambda rows: rows[1].update(event_a_id=CHUNK, start_anchor=None),
-        [
-            ("claim_anchors", 1, ("start_anchor",)),
-            ("claim_anchors", 1, ("end_anchor",)),
-        ],
-        "a synchronous MatchClaim has a start anchor",
+        "end_on_some_nodes",
+        put(1, "nodes", 0, "end", value=None),
+        [("claim_anchors", 1, ("nodes", 0, "end"))],
+        "the nodes of a synchronous MatchClaim have an end all or none",
+    ),
+    (
+        "identical_nodes",
+        _repeated,
+        [("claim_nodes", 1, ("nodes", 2))],
+        "the node repeats nodes[0]",
     ),
     (
         "certainty",
@@ -1208,11 +1283,12 @@ CLAIM_CASES = [
     ),
     (
         "two_axes",
-        put(1, "end_anchor", "coordinate_b", value=sec(2.0)),
-        [("axis_mismatch", 1, ("end_anchor", "coordinate_b"))],
+        put(1, "nodes", 1, "end", value=sec(2.0)),
+        [("axis_mismatch", 1, ("nodes", 1, "end"))],
         "the timeline 'dpt_1' has coordinates in samples (int) and in seconds (float)",
     ),
 ]
+
 
 
 def _provenance_case(name: str, path: tuple, value: Any, message: str) -> tuple:
@@ -1305,40 +1381,46 @@ PROVENANCE_CASES = [
 ]
 
 
+def _third_node(rows: list[dict]) -> None:
+    rows[0]["nodes"].append(node("dpt_1", CHUNK, smp(0)))
+
+
+def _conceptual_coordinates(rows: list[dict]) -> None:
+    rows[3]["nodes"][0]["start"] = q(3)
+    rows[3]["nodes"][1]["start"] = smp(132300)
+
+
+def _repeat_on_a_timeline(rows: list[dict]) -> None:
+    rows[1]["nodes"].append(node("clt_1", "note_5", q(1), q(3, 2)))
+
+
 ADMITTED_CASES = [
-    ("chunk_a_instant", put(0, "event_a_id", value=CHUNK)),
-    ("chunk_b_instant", put(0, "event_b_id", value=CHUNK)),
-    (
-        "chunk_both_instant",
-        lambda rows: rows[0].update(
-            event_a_id=CHUNK, event_a_name=None, event_b_id=CHUNK
-        ),
-    ),
-    ("chunk_a_interval", put(1, "event_a_id", value=CHUNK)),
-    ("chunk_b_interval", put(1, "event_b_id", value=CHUNK)),
-    (
-        "chunk_both_interval",
-        lambda rows: rows[1].update(event_a_id=CHUNK, event_b_id=CHUNK),
-    ),
+    ("chunk_a_instant", put(0, "nodes", 0, "event_id", value=CHUNK)),
+    ("chunk_b_instant", put(0, "nodes", 1, "event_id", value=CHUNK)),
+    ("chunk_both_instant", _nodes_of(0, event_id=CHUNK)),
+    ("chunk_a_interval", put(1, "nodes", 0, "event_id", value=CHUNK)),
+    ("chunk_b_interval", put(1, "nodes", 1, "event_id", value=CHUNK)),
+    ("chunk_both_interval", _nodes_of(1, event_id=CHUNK)),
     (
         "chunk_a_named",
-        lambda rows: rows[0].update(event_a_id=CHUNK, event_a_name="downbeat 3"),
+        _nodes_of(0, event_id=CHUNK, event_name="downbeat 3"),
     ),
-    (
-        "chunk_both_named_interval",
-        lambda rows: rows[1].update(
-            event_a_id=CHUNK, event_a_name="", event_b_id=CHUNK, event_b_name="bar 2"
-        ),
-    ),
-    (
-        "nomatch_a",
-        lambda rows: rows[2].update(event_a_id=NOMATCH, event_b_id="projection_3"),
-    ),
+    ("chunk_both_named_interval", _nodes_of(1, event_id=CHUNK, event_name="")),
+    ("nomatch_a", _nomatch_first()),
+    ("three_nodes", _third_node),
+    ("repeat_synchronous", _repeat_on_a_timeline),
+    ("repeat_conceptual", put(3, "nodes", 1, "timeline_id", value="clt_1")),
+    ("not_synchronous_coordinates", _conceptual_coordinates),
+    ("not_synchronous_one_coordinate", put(3, "nodes", 0, "start", value=q(3))),
+    ("node_parse", put(3, "nodes", 1, "parse_id", value="parse_1")),
 ]
 """Rows the format admits, each one change of the inline table: CHUNK on
-either side and on both of a synchronous instant and interval, a CHUNK side
-with a name (the empty name too), and a NOMATCH on side A (the inline
-table's NOMATCH stands on side B)."""
+either node and on both of a synchronous instant and interval, a CHUNK node
+with a name (the empty name too), a NOMATCH on the first node (the inline
+table's NOMATCH stands on the second), a third node, two nodes on one
+timeline (a repeat) of a synchronous and of a conceptual claim, coordinates
+on the event nodes of a claim that is not synchronous, and a node's parse."""
+
 
 
 def test_the_sentinels() -> None:
@@ -1375,12 +1457,10 @@ def _every_cell_of(
     rows: list[dict], timeline: str, cell: Callable[[dict], dict]
 ) -> None:
     for row in rows:
-        for key in ("start_anchor", "end_anchor"):
-            value = row[key]
-            if value is not None:
-                for side in ("a", "b"):
-                    if row[f"timeline_{side}_id"] == timeline:
-                        value[f"coordinate_{side}"] = cell(value[f"coordinate_{side}"])
+        for held in row["nodes"]:
+            for key in ("start", "end"):
+                if held["timeline_id"] == timeline and held[key] is not None:
+                    held[key] = cell(held[key])
 
 
 @pytest.mark.parametrize(
@@ -1392,19 +1472,19 @@ def test_an_unreduced_fraction_is_read_as_its_value(
     cell: dict, value: Fraction
 ) -> None:
     table = claims_table(
-        changed(CLAIMS, put(1, "start_anchor", "coordinate_a", value=cell))
+        changed(CLAIMS, put(1, "nodes", 0, "start", value=cell))
     )
     assert match_claim_problems(table) == []
     assert match_claim_problems(table, MANIFEST) == []
     check_match_claims(table, MANIFEST)
-    read = table.column("start_anchor")[1].as_py()["coordinate_a"]
+    read = table.column("nodes")[1].as_py()[0]["start"]
     assert coordinate_value(read) == value
 
 
 def test_an_unreduced_anchor_is_the_reduced_one() -> None:
     reduced = claims_table(CLAIMS)
     unreduced = claims_table(
-        changed(CLAIMS, put(1, "start_anchor", "coordinate_a", value=q(2, 2)))
+        changed(CLAIMS, put(1, "nodes", 0, "start", value=q(2, 2)))
     )
     anchors = alignment_anchors(unreduced)
     assert anchors == alignment_anchors(reduced)
@@ -1429,9 +1509,9 @@ def test_seconds_on_a_samples_timeline_are_refused_only_against_the_manifest() -
     )
     assert match_claim_problems(table) == []
     assert found(match_claim_problems(table, MANIFEST)) == [
-        ("axis_mismatch", 0, ("start_anchor", "coordinate_b")),
-        ("axis_mismatch", 1, ("start_anchor", "coordinate_b")),
-        ("axis_mismatch", 1, ("end_anchor", "coordinate_b")),
+        ("axis_mismatch", 0, ("nodes", 1, "start")),
+        ("axis_mismatch", 1, ("nodes", 1, "start")),
+        ("axis_mismatch", 1, ("nodes", 1, "end")),
     ]
     with pytest.raises(TableError) as error:
         check_match_claims(table, MANIFEST)
@@ -1456,9 +1536,9 @@ def test_a_float_on_a_fraction_axis_is_refused_only_against_the_manifest() -> No
     )
     assert match_claim_problems(table) == []
     assert found(match_claim_problems(table, MANIFEST)) == [
-        ("axis_mismatch", 0, ("start_anchor", "coordinate_a")),
-        ("axis_mismatch", 1, ("start_anchor", "coordinate_a")),
-        ("axis_mismatch", 1, ("end_anchor", "coordinate_a")),
+        ("axis_mismatch", 0, ("nodes", 0, "start")),
+        ("axis_mismatch", 1, ("nodes", 0, "start")),
+        ("axis_mismatch", 1, ("nodes", 0, "end")),
     ]
 
 
@@ -1499,16 +1579,14 @@ def test_a_number_type_the_unit_does_not_admit_needs_no_manifest() -> None:
     claims = claims_table(
         changed(
             CLAIMS,
-            put(
-                0, "start_anchor", "coordinate_b", value={**sec(0.0), "unit": "samples"}
-            ),
+            put(0, "nodes", 1, "start", value={**sec(0.0), "unit": "samples"}),
         )
     )
     expected = [
         TableProblem(
             "invalid_coordinate",
             0,
-            ("start_anchor", "coordinate_b"),
+            ("nodes", 1, "start"),
             "'samples' admits no number type 'float'",
         )
     ]
@@ -1533,10 +1611,10 @@ def test_a_number_type_the_unit_does_not_admit_needs_no_manifest() -> None:
 
 
 def test_an_unknown_timeline_is_refused_only_against_the_manifest() -> None:
-    table = claims_table(changed(CLAIMS, put(3, "timeline_b_id", value="dpt_9")))
+    table = claims_table(changed(CLAIMS, put(3, "nodes", 1, "timeline_id", value="dpt_9")))
     assert match_claim_problems(table) == []
     assert found(match_claim_problems(table, MANIFEST)) == [
-        ("unknown_timeline", 3, ("timeline_b_id",))
+        ("unknown_timeline", 3, ("nodes", 1, "timeline_id"))
     ]
     with pytest.raises(TableError, match="^the manifest has no timeline 'dpt_9'$"):
         check_match_claims(table, MANIFEST)
@@ -1552,10 +1630,10 @@ def test_a_virtual_timeline_of_the_manifest_is_known() -> None:
         "length": 705600,
     }
     manifest = with_file_ids(with_bare_ids(MANIFEST) | {"virtual_timelines": [virtual]})
-    table = claims_table(changed(CLAIMS, put(1, "timeline_b_id", value="virtual_1")))
+    table = claims_table(changed(CLAIMS, put(1, "nodes", 1, "timeline_id", value="virtual_1")))
     assert match_claim_problems(table, manifest) == []
     assert found(match_claim_problems(table, MANIFEST)) == [
-        ("unknown_timeline", 1, ("timeline_b_id",))
+        ("unknown_timeline", 1, ("nodes", 1, "timeline_id"))
     ]
 
 
@@ -2186,7 +2264,7 @@ def _with_belief(rows: list[dict]) -> None:
         ),
         _with_belief,
         lambda rows: rows.reverse(),
-        put(1, "start_anchor", "coordinate_a", value=q(2, 2)),
+        put(1, "nodes", 0, "start", value=q(2, 2)),
     ],
     ids=["same", "appended", "provenance", "reordered", "unreduced"],
 )
@@ -2210,19 +2288,19 @@ def test_a_missing_claim_breaks_the_succession() -> None:
     ("change", "expected", "message"),
     [
         (
-            put(0, "start_anchor", "coordinate_b", value=smp(1)),
-            [("succession_changed", 0, ("start_anchor",))],
-            "the MatchClaim 'claim_1' changed its 'start_anchor'",
+            put(0, "nodes", 1, "start", value=smp(1)),
+            [("succession_changed", 0, ("nodes",))],
+            "the MatchClaim 'claim_1' changed its 'nodes'",
         ),
         (
-            put(1, "event_b_id", value="projection_9"),
-            [("succession_changed", 1, ("event_b_id",))],
-            "the MatchClaim 'claim_2' changed its 'event_b_id'",
+            put(1, "nodes", 1, "event_id", value="projection_9"),
+            [("succession_changed", 1, ("nodes",))],
+            "the MatchClaim 'claim_2' changed its 'nodes'",
         ),
         (
-            put(3, "timeline_b_id", value="cpt_1"),
-            [("succession_changed", 3, ("timeline_b_id",))],
-            "the MatchClaim 'claim_4' changed its 'timeline_b_id'",
+            put(3, "nodes", 1, "timeline_id", value="cpt_1"),
+            [("succession_changed", 3, ("nodes",))],
+            "the MatchClaim 'claim_4' changed its 'nodes'",
         ),
         (
             lambda rows: (rows.reverse(), rows[0].update(certainty=0.5)),
@@ -2438,12 +2516,13 @@ def test_the_event_rows_lie_sorted_by_timeline_start_and_id() -> None:
 # The rows of other manifests
 
 
-def _foreign_claim(identifier: str, **members: Any) -> dict[str, Any]:
-    """A MatchClaim on two timelines the manifest lacks."""
-    sides = {"timeline_a_id": "dpt_8", "timeline_b_id": "dpt_9"}
-    return claim(
-        identifier, "note_9", "note_10", (q(0), smp(0)), **{**sides, **members}
-    )
+def _foreign_claim(identifier: str, first: str = "dpt_8") -> dict[str, Any]:
+    """A MatchClaim on two timelines the manifest lacks, its first node's
+    on ``first``."""
+    row = claim(identifier, "note_9", "note_10", (q(0), smp(0)))
+    row["nodes"][0]["timeline_id"] = first
+    row["nodes"][1]["timeline_id"] = "dpt_9"
+    return row
 
 
 def _foreign_event(identifier: str) -> dict[str, Any]:
@@ -2461,9 +2540,9 @@ def test_the_rows_of_other_manifests_are_unknown_timelines() -> None:
     claims = claims_table(_interleaved(CLAIMS, foreign))
     problems = match_claim_problems(claims, MANIFEST)
     assert found(problems) == [
-        ("unknown_timeline", row, (column,))
+        ("unknown_timeline", row, ("nodes", node, "timeline_id"))
         for row in (0, 3, 6)
-        for column in ("timeline_a_id", "timeline_b_id")
+        for node in (0, 1)
     ]
     assert [problem.message for problem in problems[:2]] == [
         "the manifest has no timeline 'dpt_8'",
@@ -2481,9 +2560,9 @@ def test_the_rows_of_other_manifests_are_unknown_timelines() -> None:
 
 
 def test_a_claim_half_in_the_manifest_is_refused_at_its_other_side() -> None:
-    rows = [*CLAIMS, _foreign_claim("claim_9", timeline_a_id="clt_1")]
+    rows = [*CLAIMS, _foreign_claim("claim_9", first="clt_1")]
     problems = match_claim_problems(claims_table(rows), MANIFEST)
-    assert found(problems) == [("unknown_timeline", 4, ("timeline_b_id",))]
+    assert found(problems) == [("unknown_timeline", 4, ("nodes", 1, "timeline_id"))]
     assert problems[0].message == "the manifest has no timeline 'dpt_9'"
 
 
@@ -2493,12 +2572,11 @@ def test_a_null_timeline_is_refused_with_a_manifest() -> None:
         problems = registry_problems(registry_table(rows), manifest)
         assert found(problems) == [("schema_violation", 1, ("timeline_id",))]
         assert problems[0].message == "'timeline_id' is null"
-    rows = changed(CLAIMS, put(1, "timeline_a_id", value=None))
-    rows = changed(rows, put(1, "timeline_b_id", value=None))
+    rows = changed(CLAIMS, _nodes_of(1, timeline_id=None))
     for manifest in (MANIFEST, None):
         problems = match_claim_problems(claims_table(rows), manifest)
         assert found(problems) == [
-            ("schema_violation", 1, ("timeline_a_id",)),
-            ("schema_violation", 1, ("timeline_b_id",)),
+            ("schema_violation", 1, ("nodes", 0, "timeline_id")),
+            ("schema_violation", 1, ("nodes", 1, "timeline_id")),
         ]
-        assert problems[0].message == "'timeline_a_id' is null"
+        assert problems[0].message == "'nodes[0].timeline_id' is null"
