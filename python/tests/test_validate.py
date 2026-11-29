@@ -954,7 +954,8 @@ def test_a_null_offset_after_a_row_stating_zero_is_kept_as_null() -> None:
     assert len(read) == 6
     for written in read:
         assert _offsets(written) == [0, "absent", None]
-        assert type(written["measure_maps"][0]["rows"][0]["offset_within_measure"]) is int
+        (first, *_) = written["measure_maps"][0]["rows"]
+        assert type(first["offset_within_measure"]) is int
 
 
 # -- several problems: the one path rule ------------------------------------------
