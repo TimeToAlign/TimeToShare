@@ -1144,7 +1144,7 @@ every accepted package (exactly `external_location`,
 `external_table_entry`, `re_parsable_event`, `recording_resource` and
 `timeline_in_two_manifests`, the directory names in code-point order;
 an external table entry is no fault of `package.yaml`) and of every
-rejected package (the 29
+rejected package (the 36
 directory names, in code-point
 order, are stated literally) under
 `fixtures/packages/0.2.0/` but
