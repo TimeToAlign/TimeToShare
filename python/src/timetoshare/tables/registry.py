@@ -574,22 +574,28 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
         The path of the registry, a file or a folder.
 
     Raises:
-        FileNotFoundError: If ``package_root`` holds no ``package.yaml``.
+        FileNotFoundError: If ``package_root`` holds no ``package.yaml``, or
+            the registry is a folder that does not exist.
         ValueError: If ``package.yaml`` lists no table, or two tables, of the
             type ``Registry``, or the registry lies outside the package, or
             is a folder holding no part, or a file of it is a Git LFS
             pointer, or its parts cannot be read as one table
-            (``TableError``).
+            (``TableError``), or a column of the registry's has another
+            type than the format's, which no rewrite converts.
     """
     package = _Package.at(package_root)
     file, at = package.registry_file()
-    if at.endswith("/") and not (file.is_dir() and table_files(file)):
+    if at.endswith("/") and not file.is_dir():
+        raise FileNotFoundError(f"no folder lies at '{at}' in the package")
+    if at.endswith("/") and not table_files(file):
         raise ValueError(
             f"the registry '{at}' is a folder holding no part to write the "
             "non-event rows into"
         )
     sources = package.sources()
     found = _held_rows(file, at)
+    if found is not None:
+        _refuse_other_column_types(found.table, at)
     if at.endswith("/") and found is not None:
         _write_parts(file, at, found, sources)
         return file
@@ -602,6 +608,21 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
         parts.append(held.filter(pc.invert(non_event)))
     rows = pa.concat_tables(parts, promote_options="default")
     return write_registry(rows, file)
+
+
+def _refuse_other_column_types(table: pa.Table, at: str) -> None:
+    """Refuse a registry (``at``, its path from the package root) holding a
+    column of the format's with another type, as its table check reports
+    it (``schema_violation``); a column it lacks is written null.
+
+    Raises:
+        ValueError: Naming the first such column and both types.
+    """
+    for problem in _schema_problems(table.schema.empty_table(), REGISTRY_SCHEMA):
+        if problem.column[0] in table.column_names:
+            raise ValueError(
+                f"the registry '{at}' cannot be rewritten: {problem.message}"
+            )
 
 
 _PART = "\x00part"

@@ -556,6 +556,45 @@ def test_a_registry_in_parts_is_read_as_one_table(
         assert resolve(root, id) == resolve(whole, id), id
     for id in ("score", "note_1", "proj_1", "claim_1", "ext_1", "ext_2"):
         assert resolve(root / BACH, id) == resolve(whole / BACH, id), id
+    # Resolutions compare equal without their content: it is held apart.
+    shared = {"id": "#shared", "unit": "seconds", "length": 10.0}
+    expected = {
+        "note_1": [
+            {
+                "registry": {
+                    **NOTE_1,
+                    "start": [1, 2],
+                    "locator": [
+                        {"name": "track", "value": "0"},
+                        {"name": "message", "value": "3"},
+                    ],
+                },
+                "table": None,
+            }
+        ],
+        "claim_1": [
+            {
+                "registry": row("claim_1", "MatchClaim", "tables/MatchClaim/"),
+                "table": {
+                    "id": "claim_1",
+                    "timeline_a_id": "score",
+                    "timeline_b_id": "shared",
+                },
+            }
+        ],
+        "ext_2": [
+            {
+                "registry": row("ext_2", "Parse", "parses.parquet"),
+                "table": parse("ext_2", "handel/aria.mid"),
+            }
+        ],
+        "shared": [
+            {"registry": row("shared", "Timeline", BACH), "element": shared},
+            {"registry": row("shared", "Timeline", HANDEL), "element": shared},
+        ],
+    }
+    for id, content in expected.items():
+        assert [found.content for found in resolve(root, id)] == content, id
     assert run(capsys, "--check", str(root)) == (0, [], "")
 
 
@@ -705,6 +744,46 @@ def test_a_registry_folder_without_parts_is_refused(
         write_non_event_rows(root)
     assert str(raised.value) == EMPTY_FOLDER
     assert run(capsys, str(root)) == (1, [], f"timetoshare: {EMPTY_FOLDER}\n")
+
+
+def test_a_registry_folder_that_does_not_exist_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    root = folder_package(tmp_path)
+    shutil.rmtree(root / "registry")
+    message = "no folder lies at 'registry/' in the package"
+    with pytest.raises(FileNotFoundError) as raised:
+        write_non_event_rows(root)
+    assert str(raised.value) == message
+    assert run(capsys, str(root)) == (1, [], f"timetoshare: {message}\n")
+
+
+def test_a_locator_of_text_is_refused_before_writing(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    root = package(tmp_path)
+    texts = pa.schema(
+        [
+            pa.field("locator", pa.string()) if field.name == "locator" else field
+            for field in REGISTRY
+        ]
+    )
+    rows = [
+        {**NOTE_1, "locator": "track=0;message=3"},
+        PROJ_1,
+        {**NOTE_2, "locator": "track=1;message=0"},
+    ]
+    parquet(root / REGISTRY_FILE, rows, texts, "Registry")
+    before = (root / REGISTRY_FILE).read_bytes()
+    message = (
+        "the registry 'registry.parquet' cannot be rewritten: the column "
+        "'locator' is string, not list<item: struct<name: string, value: string>>"
+    )
+    with pytest.raises(ValueError) as raised:
+        write_non_event_rows(root)
+    assert str(raised.value) == message
+    assert run(capsys, str(root)) == (1, [], f"timetoshare: {message}\n")
+    assert (root / REGISTRY_FILE).read_bytes() == before
 
 
 # The order of a registry file ---------------------------------------------------

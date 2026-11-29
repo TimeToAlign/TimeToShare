@@ -4498,7 +4498,12 @@ manifests' Registry resources, is read as one table: it is not stale,
 `resolve` gives exactly the answers of the one-file package, through the
 package (`note_1`, `shared`, `claim_1`, `ext_2`, `ghost`) and through
 Bach's manifest (`score`, `note_1`, `proj_1`, `claim_1`, `ext_1`,
-`ext_2`), and `--check` prints nothing and exits 0. Its parts cut with
+`ext_2`), and `--check` prints nothing and exits 0. Since resolutions
+compare equal without their `content`, the content through the parts is
+held to literal values of the test: `note_1` (its registry row, no
+table), `claim_1` (its row of the MatchClaim folder), `ext_2` (its row
+of the Parse table) and `shared` (twice, the timeline as each manifest
+writes it). Its parts cut with
 the first non-event row left out and a stale non-event row `gone`
 appended to the event part give two problems, the extra row in its own
 part (`registry/part_b.parquet`, row 3) and the missing one at the folder
@@ -4529,7 +4534,15 @@ order, and a part whose rows do not change is not written. Three proofs:
 
 A registry folder holding no Parquet file is refused with `the registry
 'registry/' is a folder holding no part to write the non-event rows
-into`, which the command prints after `timetoshare: `, exit 1.
+into`, which the command prints after `timetoshare: `, exit 1. A registry
+folder that does not exist is refused with `no folder lies at
+'registry/' in the package`, the package check's `missing_file` message
+for it, exit 1. A registry whose `locator` is still written as text, a
+column of the format's of another type, is refused before anything is
+written, `the registry 'registry.parquet' cannot be rewritten: the column
+'locator' is string, not list<item: struct<name: string, value:
+string>>`, its bytes unchanged, which the command prints after
+`timetoshare: `, exit 1: no rewrite converts a column's values.
 
 **The order of a registry file.** `write_registry` writes every row it is
 given, the non-event rows first, by `location`, then `id`, then the event
