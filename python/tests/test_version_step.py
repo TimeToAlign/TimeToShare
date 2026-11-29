@@ -203,7 +203,10 @@ def test_the_case_tables_are_the_scripts() -> None:
                             pc.is_in(held["kind"], value_set=pa.array(NON_EVENT_KINDS))
                         )
                     )
-                assert held.equals(table, check_metadata=True), (
+                # A Parquet file names a list's items ``element``, a type
+                # alike whatever the name of its items.
+                assert held.schema.metadata == table.schema.metadata
+                assert held.cast(table.schema).equals(table, check_metadata=True), (
                     name,
                     side,
                     file,
@@ -646,6 +649,32 @@ def listing(root: Path, name: str, timelines: list[str]) -> None:
     manifest = loads((root / "score.tts.yaml").read_text(encoding="utf-8"))
     manifest["resources"][0]["timelines"] = timelines
     write(root / name, manifest)
+
+
+def test_a_locator_is_compared_step_by_step(tmp_path: Path) -> None:
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    old, new = registry_case(tmp_path, "registry_row_removed")
+    shutil.rmtree(new)
+    shutil.copytree(old, new)
+    table = pq.read_table(new / "registry.parquet")
+    rows = table.to_pylist()
+    by_id = {row["id"]: row for row in rows}
+    assert by_id["note_1"]["locator"] == [
+        {"name": "track", "value": "0"},
+        {"name": "message", "value": "0"},
+    ]
+    by_id["note_1"]["locator"][1]["value"] = "5"
+    by_id["note_2"]["locator"].append({"name": "key", "value": "n2"})
+    assert by_id["proj_1"]["locator"] is None
+    changed = pa.Table.from_pylist(rows, schema=table.schema)
+    pq.write_table(changed, new / "registry.parquet")
+    assert tree_step(old, new).findings == tuple(
+        Finding(
+            "edited_row", "minor", "score.tts.yaml", id, f"row {id} of registry.parquet"
+        )
+        for id in ("note_1", "note_2")
+    )
 
 
 def test_a_row_listed_by_no_manifest_lies_at_the_package(tmp_path: Path) -> None:

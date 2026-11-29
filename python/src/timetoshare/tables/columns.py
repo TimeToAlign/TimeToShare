@@ -48,6 +48,7 @@ __all__ = [
     "PARSE_SCHEMA",
     "NON_EVENT_KINDS",
     "INTEGRITY_TYPE",
+    "LOCATOR_TYPE",
     "MATCH_CLAIM_COLUMNS",
     "MATCH_CLAIM_REQUIRED",
     "MATCH_CLAIM_SCHEMA",
@@ -129,7 +130,8 @@ def _provenance_type() -> pa.DataType:
 
 def _arrow_type(name: str) -> pa.DataType:
     """The Arrow type a column or a struct member names: a type of the
-    file's ``types``, else one of the type names ``string``, ``bool``,
+    file's ``types`` (a struct, a list of the type it names, or the struct
+    of a schema), else one of the type names ``string``, ``bool``,
     ``int64`` and ``float64``."""
     declared = _TABLES["types"].get(name)
     if declared is None:
@@ -138,6 +140,8 @@ def _arrow_type(name: str) -> pa.DataType:
         if declared["schema"] != PROVENANCE_DOCUMENT:
             raise ValueError(f"the type '{name}' names an unknown schema")
         return _provenance_type()
+    if "list" in declared:
+        return pa.list_(_arrow_type(declared["list"]))
     return pa.struct(
         [
             pa.field(member["name"], _arrow_type(member["type"]))
@@ -199,6 +203,11 @@ PROVENANCE_TYPE = _arrow_type("provenance")
 PROJECTION_OF_TYPE = _arrow_type("projection_of")
 """The event a Projection stands for, by its timeline and its ID: the type of
 the registry's ``projection_of``."""
+
+LOCATOR_TYPE = _arrow_type("locator")
+"""Where an event lies in its source file: a list of steps, each a struct of
+its ``name`` and its ``value``, both strings, from the outermost step to the
+innermost; the type of the registry's ``locator``."""
 
 MATCH_CLAIM_SCHEMA = _table_schema("MatchClaim")
 """The MatchClaim table: one row per MatchClaim, one column per property,

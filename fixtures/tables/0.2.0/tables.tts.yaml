@@ -69,9 +69,9 @@ resources:
     id: "#resource_2"
     integrity:
       algorithm: SHA-256
-      digest: "0ae9644f6e97caf24a01ad7c13d997263f98c4af847adb580e288a848f869300"
+      digest: e2313e8aacd669eaffc4d2c8982e43f4442013a2d455fbff3eb4e14d6cf6d4ad
     media_type: application/vnd.apache.parquet
-    size: 5395
+    size: 5800
     timelines: ["#clt_2", "#dpt_1", "#cpt_1"]
     type: Registry
     url: registry.parquet

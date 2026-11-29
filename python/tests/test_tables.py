@@ -34,6 +34,7 @@ from timetoshare.tables import (  # noqa: E402
     COORDINATE_KEYS,
     COORDINATE_TYPE,
     INTEGRITY_TYPE,
+    LOCATOR_TYPE,
     MATCH_CLAIM_COLUMNS,
     MATCH_CLAIM_REQUIRED,
     MATCH_CLAIM_SCHEMA,
@@ -107,6 +108,16 @@ def sec(value: float) -> dict[str, Any]:
         "unit": "seconds",
         "number_type": "float",
     }
+
+
+def steps(*pairs: tuple[str, str]) -> list[dict[str, str]]:
+    """A locator: its steps, each a name and a value, outermost first."""
+    return [{"name": name, "value": value} for name, value in pairs]
+
+
+def midi(track: int, message: int) -> list[dict[str, str]]:
+    """The locator of a message of a MIDI file."""
+    return steps(("track", str(track)), ("message", str(message)))
 
 
 def number(cell: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -214,14 +225,14 @@ EVENTS = [
     event(
         "projection_1",
         smp(0),
-        locator="track 0, message 4",
+        locator=midi(0, 4),
         projection_of=of("clt_1", "note_1"),
     ),
     event(
         "projection_2",
         smp(44100),
         smp(44100),
-        locator="track 0, message 9",
+        locator=midi(0, 9),
         projection_of=of("clt_1", "note_2"),
     ),
     event("projection_3", smp(132300)),
@@ -445,7 +456,11 @@ def test_the_registry_and_parse_schemas_field_by_field() -> None:
         ("start", _NUMBER, True),
         ("duration", _NUMBER, True),
         ("parse_id", pa.string(), True),
-        ("locator", pa.string(), True),
+        (
+            "locator",
+            pa.list_(pa.struct([("name", pa.string()), ("value", pa.string())])),
+            True,
+        ),
         (
             "projection_of",
             pa.struct([("timeline_id", pa.string()), ("event_id", pa.string())]),
@@ -481,10 +496,25 @@ def test_the_column_types_are_published_as_data() -> None:
         "anchor",
         "coordinate",
         "integrity",
+        "locator",
+        "locator_step",
         "number",
         "projection_of",
         "provenance",
     ]
+    assert {
+        name: sorted(set(declared) - {"description"})
+        for name, declared in types.items()
+    } == {
+        "anchor": ["struct"],
+        "coordinate": ["struct"],
+        "integrity": ["struct"],
+        "locator": ["list"],
+        "locator_step": ["struct"],
+        "number": ["struct"],
+        "projection_of": ["struct"],
+        "provenance": ["schema"],
+    }
     members = {
         name: [(member["name"], member["type"]) for member in declared["struct"]]
         for name, declared in types.items()
@@ -509,6 +539,11 @@ def test_the_column_types_are_published_as_data() -> None:
         ("event_id", "string"),
     ]
     assert members["integrity"] == [("algorithm", "string"), ("digest", "string")]
+    assert members["locator_step"] == [("name", "string"), ("value", "string")]
+    assert types["locator"]["list"] == "locator_step"
+    assert LOCATOR_TYPE == pa.list_(
+        pa.struct([("name", pa.string()), ("value", pa.string())])
+    )
     assert types["provenance"]["schema"] == "provenance.schema.json"
     assert (tables_path().parent / "provenance.schema.json").is_file()
     tables = document["tables"]
@@ -551,7 +586,7 @@ def test_the_column_types_are_published_as_data() -> None:
         ("start", "number"),
         ("duration", "number"),
         ("parse_id", "string"),
-        ("locator", "string"),
+        ("locator", "locator"),
         ("projection_of", "projection_of"),
     ]
     assert columns["Parse"] == [
@@ -811,6 +846,20 @@ def test_a_column_of_another_type() -> None:
     assert error.value.problem.code == "schema_violation"
     assert error.value.problem.column == ("is_synchronous",)
     assert str(error.value) == "the column 'is_synchronous' is string, not bool"
+
+
+def test_a_locator_of_text_is_another_type() -> None:
+    table = registry_table(REGISTRY)
+    index = table.column_names.index("locator")
+    text = ["track 0 message 4" if i == 0 else None for i in range(len(table))]
+    table = table.set_column(index, "locator", pa.array(text, pa.string()))
+    assert found(registry_problems(table)) == [("schema_violation", None, ("locator",))]
+    with pytest.raises(TableError) as error:
+        check_registry(table)
+    assert str(error.value) == (
+        "the column 'locator' is string, not "
+        "list<item: struct<name: string, value: string>>"
+    )
 
 
 def test_an_anchor_cell_holding_its_timelines_is_another_type() -> None:
@@ -1706,7 +1755,7 @@ REGISTRY_CASES = [
             ("start", number(q(0))),
             ("duration", number(q(1))),
             ("parse_id", "parse_1"),
-            ("locator", "bar 1"),
+            ("locator", steps(("measure", "1"))),
         )
     ),
     (
@@ -1828,9 +1877,15 @@ REGISTRY_CASES = [
     ),
     (
         "locator_twice_in_one_parse",
-        put(2, "locator", value="track 0, message 4"),
+        put(2, "locator", value=midi(0, 4)),
         [("duplicate_locator", 2, ("locator",))],
-        "the locator 'track 0, message 4' is given twice in the parse 'parse_1'",
+        "the locator 'track=0, message=4' is given twice in the parse 'parse_1'",
+    ),
+    (
+        "empty_locator_twice_in_one_parse",
+        lambda rows: [rows[1].update(locator=[]), rows[2].update(locator=[])],
+        [("duplicate_locator", 2, ("locator",))],
+        "the locator '' is given twice in the parse 'parse_1'",
     ),
 ]
 
@@ -1858,12 +1913,25 @@ def test_each_registry_rule(
             4, non_event("clt_1", "Timeline", "other/manifest.yaml")
         ),
         lambda rows: rows[2].update(parse_id="parse_2", locator=rows[0]["locator"]),
+        lambda rows: rows[2].update(locator=midi(0, 40)),
+        lambda rows: rows[2].update(locator=steps(("message", "4"), ("track", "0"))),
+        lambda rows: [
+            rows[0].update(locator=steps(("ab", "c"))),
+            rows[2].update(locator=steps(("a", "bc"))),
+        ],
+        lambda rows: rows[2].update(locator=[]),
+        lambda rows: rows[1].update(locator=None),
         lambda rows: rows[0].update(kind="MidiNote", location=None, projection_of=None),
     ],
     ids=[
         "the_valid_registry",
         "element_id_at_two_locations",
         "locator_in_two_parses",
+        "locators_differing_in_one_value",
+        "locators_differing_in_the_order_of_their_steps",
+        "locators_differing_where_a_name_ends",
+        "an_empty_locator",
+        "a_null_locator_in_two_rows",
         "event_re_parsable_only",
     ],
 )

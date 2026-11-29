@@ -37,7 +37,10 @@ resolutions:
           id: projection_1
           kind: Projection
           location: null
-          locator: "row 1"
+          locator:
+            -
+              name: row
+              value: "1"
           number_type: int
           parse_id: parse_1
           projection_of:

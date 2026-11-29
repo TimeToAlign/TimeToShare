@@ -12,7 +12,10 @@ resolutions:
           id: onset_9
           kind: Onset
           location: null
-          locator: "row 5"
+          locator:
+            -
+              name: row
+              value: "5"
           number_type: int
           parse_id: parse_1
           projection_of: null

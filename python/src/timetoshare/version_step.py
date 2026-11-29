@@ -1261,7 +1261,8 @@ def _strings_of(table: Any, name: str) -> Any:
 
 def _differs(old: Any, new: Any) -> Any:
     """Whether each pair of cells differs, a null equal to a null only; a
-    struct compared member by member."""
+    struct compared member by member, a list (a locator's steps) item by
+    item, in order."""
     import pyarrow as pa
     import pyarrow.compute as pc
 
@@ -1274,6 +1275,20 @@ def _differs(old: Any, new: Any) -> Any:
                 _differs(pc.struct_field(old, [index]), pc.struct_field(new, [index])),
             )
         return differs
+    if pa.types.is_list(old.type) and old.type == new.type:
+        lengths = pc.not_equal(pc.list_value_length(old), pc.list_value_length(new))
+        differs = pc.or_(validity, pc.fill_null(lengths, False))
+        alike = pc.indices_nonzero(pc.invert(differs))
+        old_alike, new_alike = old.take(alike), new.take(alike)
+        items = _differs(pc.list_flatten(old_alike), pc.list_flatten(new_alike))
+        owners = pc.list_parent_indices(old_alike).filter(items)
+        return pc.or_(
+            differs,
+            pc.is_in(
+                pa.array(range(len(old)), pa.int64()),
+                value_set=alike.take(owners).cast(pa.int64()),
+            ),
+        )
     try:
         unequal = pc.fill_null(pc.not_equal(old, new), False)
     except (pa.ArrowNotImplementedError, pa.ArrowInvalid, pa.ArrowTypeError):

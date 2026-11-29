@@ -832,7 +832,6 @@ _REGISTRY_COLUMNS = (
     "unit",
     "number_type",
     "parse_id",
-    "locator",
 )
 _CLAIM_COLUMNS = ("id", "timeline_a_id", "timeline_b_id")
 _COMPARED = ("kind", "timeline_id")

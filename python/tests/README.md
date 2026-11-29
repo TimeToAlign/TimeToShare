@@ -2863,7 +2863,8 @@ extraction's are without fontTools. What proves them:
   row's `timeline_a_id` and `timeline_b_id` (an anchor cell holding the
   timeline IDs as well is another type, `schema_violation`);
   `projection_of` the struct `timeline_id`, `event_id`, the registry's
-  last column. The
+  last column; `locator` (`LOCATOR_TYPE`) a list of the struct `name`,
+  `value` (strings), one item per step. The
   provenance struct holds exactly `PROVENANCE_KEYS`, `stated_by`, `date`,
   `method`, `service`, `basis`, `match`, `note`, `beliefs`, and a belief
   exactly `BELIEF_KEYS`, `actor`, `belief`, `date`, `note`. Both key sets
@@ -2877,9 +2878,12 @@ extraction's are without fontTools. What proves them:
   `false`, `unlikely`, the schema's enum.
 - **The column types are published as data.** `schema/0.2.0/tables.json`
   (`tables_path()`) is the one source of every table schema: its `types`
-  declare `number`, `coordinate`, `anchor`, `projection_of` and
-  `integrity` as Arrow structs of named members and `provenance` as the
-  struct read from the provenance schema it names; its `tables` give each
+  declare `number`, `coordinate`, `anchor`, `projection_of`,
+  `integrity` and `locator_step` as Arrow structs of named members,
+  `locator` as a list of the type it names (`locator_step`), and
+  `provenance` as the struct read from the provenance schema it names
+  (exactly these eight types, and each of them exactly one of the three
+  forms `struct`, `list`, `schema`); its `tables` give each
   table a `status` and its `columns` in order, and the registry its
   `non_event_kinds`, each column a `name`, a `type` (one of the four type names
   `string`, `bool`, `int64` and `float64`, Arrow's utf8, bool, int64 and
@@ -2909,10 +2913,18 @@ extraction's are without fontTools. What proves them:
   `PARSE_REQUIRED` are these tuples; `REGISTRY_EVENT_REQUIRED`,
   `timeline_id`, `unit`, `number_type`, `start`, `parse_id`, are the
   columns an event row holds no null in. Every
-  column and member type is one of the four names or a name of `types`,
+  column, member and list item type is one of the four names or a name
+  of `types`,
   and the four are `pa.string()`, `pa.bool_()`, `pa.int64()` and
   `pa.float64()`, so a reader in another language needs no list beyond
-  the description's. A
+  the description's. A registry whose `locator` column holds strings is a
+  column of another type like any other, never converted: its table check
+  gives `schema_violation` at `locator`, `the column 'locator' is string,
+  not list<item: struct<name: string, value: string>>`, and a registry
+  folder of two parts, one of each, cannot be read as one table
+  (`column_type_mismatch`, `the column 'locator' is list<element:
+  struct<name: string, value: string>> in 'part_a.parquet' and string in
+  'part_b.parquet'`). A
   column added to the file, a type changed or a status changed fails the
   test that names it.
 - **A number holds its number type's members alone.** `NUMBER_MEMBERS`
@@ -3036,8 +3048,16 @@ extraction's are without fontTools. What proves them:
   negative (`invalid_duration`), two event rows of one timeline in two
   units (`axis_mismatch` at `unit`) or two number types (at
   `number_type`); a locator given twice within one parse
-  (`duplicate_locator`, `the locator 'track 0, message 4' is given twice in
-  the parse 'parse_1'`), while one locator in two parses,
+  (`duplicate_locator`, `the locator 'track=0, message=4' is given twice in
+  the parse 'parse_1'`: the message writes each step `name=value`, the
+  steps joined by `, `), two empty lists within one parse (`the locator ''
+  is given twice`: an empty list is a locator like any other, never
+  refused), while one locator in two parses, two locators of one parse
+  that differ in one step's value only (`message` `4` and `40`), in
+  the order of their steps only (`track`, `message` and `message`,
+  `track`), or in where one step's name ends and its value begins
+  (`ab`/`c` and `a`/`bc`, which a key written without lengths would
+  confuse), a null locator in two rows,
   an event row without a location (re-parsable only, or of a kind such as
   `Projection` that has no pre-parsed table) and another event kind
   (`MidiNote`) are admitted; non-event rows
@@ -3710,7 +3730,9 @@ with the same message. What proves it (`test_table_checks.py`):
   member); any member set to a value of a pool written for its key (a
   registry row's `kind` an event type, a non-event kind, empty or null, its
   `location`, `parse_id`, `locator` and `projection_of`
-  from small pools that repeat, a `projection_of` thus reaching rows of
+  from small pools that repeat (the locators lists of steps that differ in
+  one value, in the order of their steps or in where a name ends and its
+  value begins, an empty list, a step with a null name, and null), a `projection_of` thus reaching rows of
   other kinds and the Projection's own timeline; IDs
   empty, holding a control character or a sentinel's string (in an `id`
   as well as in an event ID or a projected event's), certainties outside [0, 1] or not a
@@ -4662,7 +4684,11 @@ script names (exactly the six), each tree's event rows of the registry
 (its rows whose kind is no non-event kind, in the file's order) and Parse
 table equal, cell for cell and with their metadata, the tables the script
 builds from its literal rows.
-Inline: an event row whose timeline no manifest's Registry resource lists
+Inline: a locator changed in one step's value (`note_1`'s `message` `0`
+made `5`) or by one step more (`note_2` given a step `key` `n2`) is
+`edited_row`, minor, at `score.tts.yaml`, for each of the two, while
+`proj_1`, its null locator unchanged, gives nothing: a locator is compared
+step by step, in order; an event row whose timeline no manifest's Registry resource lists
 lies at `package.yaml`; with two manifests listing one timeline, a removed
 row is reported at both; an event a parse of an update no longer finds is
 removed from the registry, a removed row (no column records it); without

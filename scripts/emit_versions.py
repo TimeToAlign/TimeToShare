@@ -63,13 +63,22 @@ def number(value: Fraction) -> dict[str, Any]:
     }
 
 
+def midi(track: int, message: int) -> list[dict[str, str]]:
+    """The locator of a message of a MIDI file: its track, then the message
+    within the track."""
+    return [
+        {"name": "track", "value": str(track)},
+        {"name": "message", "value": str(message)},
+    ]
+
+
 def event(
     identifier: str,
     start: Fraction,
     *,
     kind: str = "MidiNote",
     duration: Fraction | None = Fraction(1),
-    locator: str | None = None,
+    locator: list[dict[str, str]] | None = None,
     projection_of: str | None = None,
 ) -> dict[str, Any]:
     """An event row on the quarters timeline ``score``, of the first parse; a
@@ -108,8 +117,8 @@ def parse(identifier: str, date: str) -> dict[str, Any]:
 
 
 EVENTS: list[dict[str, Any]] = [
-    event("note_1", Fraction(0), locator="track 0 message 0"),
-    event("note_2", Fraction(1), locator="track 0 message 1"),
+    event("note_1", Fraction(0), locator=midi(0, 0)),
+    event("note_2", Fraction(1), locator=midi(0, 1)),
     event(
         "proj_1",
         Fraction(2),
@@ -153,9 +162,7 @@ def _row_removed(tree: Tree) -> None:
 
 
 def _row_added(tree: Tree) -> None:
-    tree.rows(REGISTRY).append(
-        event("note_3", Fraction(3), locator="track 0 message 2")
-    )
+    tree.rows(REGISTRY).append(event("note_3", Fraction(3), locator=midi(0, 2)))
 
 
 def _projection_moved(tree: Tree) -> None:

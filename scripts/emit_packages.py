@@ -199,6 +199,12 @@ QUARTERS = ("quarters", "fraction")
 _NULLS = dict.fromkeys(REGISTRY_SCHEMA.names)
 
 
+def at_row(row: int) -> list[dict[str, str]]:
+    """The locator of a row of a CSV file without an ID column of its own: one
+    step, the row's number."""
+    return [{"name": "row", "value": str(row)}]
+
+
 def event(
     identifier: str,
     timeline: str,
@@ -206,7 +212,7 @@ def event(
     start: Any,
     parse: str,
     duration: Any = None,
-    locator: str | None = None,
+    locator: list[dict[str, str]] | None = None,
     kind: str = "Projection",
     location: str | None = None,
     of: tuple[str, str] | None = None,
@@ -278,7 +284,7 @@ def _bach(identifier: str, start: int, row: int, of: str) -> dict[str, Any]:
         SAMPLES,
         start,
         "parse_1",
-        locator=f"row {row}",
+        locator=at_row(row),
         of=("clt_1", of),
     )
 
@@ -728,7 +734,7 @@ def _re_parsable_event(package: Package) -> None:
             SAMPLES,
             176400,
             "parse_1",
-            locator="row 5",
+            locator=at_row(5),
             kind="Onset",
             location=None,
         ),
@@ -891,7 +897,7 @@ ACCEPTANCES: dict[
                             SAMPLES,
                             176400,
                             "parse_1",
-                            locator="row 5",
+                            locator=at_row(5),
                             kind="Onset",
                             location=None,
                         ),
@@ -920,7 +926,7 @@ def _row_of_no_manifest(package: Package) -> None:
             SAMPLES,
             0,
             "parse_1",
-            locator="row 5",
+            locator=at_row(5),
             kind="Onset",
             location=None,
         ),
@@ -980,7 +986,7 @@ def _axis_mismatch(package: Package) -> None:
         ("seconds", "float"),
         3.0,
         "parse_1",
-        locator="row 4",
+        locator=at_row(4),
         of=("clt_1", "note_3"),
     )
 
@@ -1050,7 +1056,7 @@ def _unregistered_id(package: Package) -> None:
 
 
 def _locator_twice(package: Package) -> None:
-    package.event("projection_7")["locator"] = "row 1"
+    package.event("projection_7")["locator"] = at_row(1)
 
 
 def _registry_id_twice(package: Package) -> None:
@@ -1424,14 +1430,14 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
     ),
     "locator_twice": (
         _locator_twice,
-        "Two event rows of Bach's parse give the locator 'row 1'.",
+        "Two event rows of Bach's parse give the locator of row 1 of its source file.",
         [
             problem(
                 "duplicate_locator",
                 REGISTRY,
                 29,
                 ["locator"],
-                "the locator 'row 1' is given twice in the parse 'parse_1'",
+                "the locator 'row=1' is given twice in the parse 'parse_1'",
             ),
         ],
     ),

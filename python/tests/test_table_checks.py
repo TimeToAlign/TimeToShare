@@ -247,7 +247,23 @@ _POOLS: dict[str, list[Any]] = {
     "kind": ["Projection", "MidiNote", "Timeline", "MatchClaim", "", None],
     "location": ["tables/Note/", "manifest.yaml", "", None],
     "parse_id": ["parse_1", "parse_2", None],
-    "locator": ["track 0, message 4", "track 0, message 9", None],
+    "locator": [
+        [{"name": "track", "value": "0"}, {"name": "message", "value": "4"}],
+        [{"name": "track", "value": "0"}, {"name": "message", "value": "40"}],
+        [{"name": "message", "value": "4"}, {"name": "track", "value": "0"}],
+        [{"name": "ab", "value": "c"}],
+        [{"name": "a", "value": "bc"}],
+        [{"name": None, "value": "c"}],
+        [],
+        None,
+    ],
+    "step": [
+        {"name": "track", "value": "0"},
+        {"name": "message", "value": "4"},
+        {"name": "a", "value": "bc"},
+        None,
+    ],
+    "step_member": ["0", "4", "40", "track", "message", "", None],
     "projection_of": [
         None,
         {"timeline_id": "clt_1", "event_id": "note_1"},
@@ -309,6 +325,8 @@ _KEY_POOLS = {
 def _pool(path: tuple) -> list[Any]:
     """The values a change may put at ``path`` (row index first)."""
     key = next((part for part in reversed(path) if isinstance(part, str)), "")
+    if "locator" in path[:-1]:
+        return _POOLS["step" if isinstance(path[-1], int) else "step_member"]
     if isinstance(path[-1], int):
         return _POOLS["belief_entry" if key == "beliefs" else "actor"]
     return _POOLS[_KEY_POOLS.get(key, key if key in _POOLS else "string")]

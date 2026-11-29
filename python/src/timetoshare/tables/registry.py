@@ -116,7 +116,9 @@ class Resolution:
             a float a JSON number), the number type the registry row's for
             its ``start`` and ``duration``, a number's filled members
             elsewhere; a coordinate cell is the coordinate dict ``{unit,
-            number_type, value}``, its value the number in that form.
+            number_type, value}``, its value the number in that form. A
+            ``locator`` is thus an array of its steps, each ``{name,
+            value}``.
             Resolutions are equal by their other four attributes, which the
             content follows from.
     """

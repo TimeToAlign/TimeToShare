@@ -49,7 +49,10 @@ REGISTRY = pa.schema(
         ("start", NUMBER),
         ("duration", NUMBER),
         ("parse_id", pa.string()),
-        ("locator", pa.string()),
+        (
+            "locator",
+            pa.list_(pa.struct([("name", pa.string()), ("value", pa.string())])),
+        ),
         (
             "projection_of",
             pa.struct([("timeline_id", pa.string()), ("event_id", pa.string())]),
@@ -250,7 +253,7 @@ def event(
     start: dict,
     parse: str,
     location: str | None = None,
-    locator: str | None = None,
+    locator: list[dict[str, str]] | None = None,
     projection_of: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     return {
@@ -276,7 +279,7 @@ NOTE_1 = event(
     "fraction",
     number(1, 2, None),
     "ext_1",
-    locator="track 0 message 3",
+    locator=[{"name": "track", "value": "0"}, {"name": "message", "value": "3"}],
 )
 PROJ_1 = event(
     "proj_1",
@@ -296,7 +299,7 @@ NOTE_2 = event(
     "fraction",
     number(1, 1, None),
     "ext_2",
-    locator="track 1 message 0",
+    locator=[{"name": "track", "value": "1"}, {"name": "message", "value": "0"}],
 )
 
 

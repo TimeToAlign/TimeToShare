@@ -523,6 +523,25 @@ def test_a_column_of_two_types_in_one_folder_is_refused(tmp_path: Path) -> None:
     )
 
 
+def test_a_locator_of_text_in_one_part_is_refused(tmp_path: Path) -> None:
+    root = tmp_path / "package"
+    shutil.copytree(package_fixture_path("acceptances", "registry_in_parts"), root)
+
+    def as_text(table: Any) -> Any:
+        index = table.column_names.index("locator")
+        text = pa.array([None] * len(table), pa.string())
+        return table.set_column(index, "locator", text)
+
+    _rewrite(root / "registry" / "part_b.parquet", as_text)
+    assert _table_refusal(lambda: read_table(root / "registry")) == (
+        "column_type_mismatch",
+        None,
+        ("locator",),
+        "the column 'locator' is list<element: struct<name: string, value: "
+        "string>> in 'part_a.parquet' and string in 'part_b.parquet'",
+    )
+
+
 def test_a_column_a_file_lacks_reads_as_null(tmp_path: Path) -> None:
     folder = _copied(tmp_path) / "tables" / "Note"
     _rewrite(folder / "part_a.parquet", _with_velocity(pa.int64()))
@@ -1537,6 +1556,18 @@ def test_the_fixture_files_are_the_scripts() -> None:
         made = [row for row in events if row["parse_id"] == parse]
         assert made
         assert all((row["locator"] is not None) is located for row in made)
+    # The first parse read the rows of a CSV file without an ID column.
+    assert [
+        (row["id"], row["locator"]) for row in events if row["parse_id"] == "parse_1"
+    ] == [
+        (id, [{"name": "row", "value": str(number)}])
+        for id, number in (
+            ("projection_1", 1),
+            ("projection_2", 2),
+            ("projection_9", 3),
+            ("projection_7", 4),
+        )
+    ]
     assert {row["parse_id"] for row in events} == {"parse_1", "parse_2", "parse_3"}
     # A Projection lies in the registry alone, a note's content in its table.
     assert {(row["kind"], row["location"]) for row in events} == {

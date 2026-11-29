@@ -444,7 +444,7 @@ def registry_problems(
         )
     elif axes.timelines is not None:
         projected = (set(axes.timelines), "the manifest has no timeline '{}'")
-    locators: set[tuple[str, str]] = set()
+    locators: set[tuple[str, tuple[Any, ...]]] = set()
     for index, row in enumerate(rows):
         value = row["id"]
         problem = _id_problem(value, "the ID")
@@ -472,20 +472,34 @@ def registry_problems(
             problems.append(problem)
         problems.extend(_projection_numbers(index, row, axes))
         if row["locator"] is not None:
-            located = (row["parse_id"], row["locator"])
+            located = (
+                row["parse_id"],
+                tuple(
+                    None if step is None else (step["name"], step["value"])
+                    for step in row["locator"]
+                ),
+            )
             if located in locators:
                 problems.append(
                     TableProblem(
                         "duplicate_locator",
                         index,
                         ("locator",),
-                        f"the locator '{row['locator']}' is given twice in the "
-                        f"parse '{row['parse_id']}'",
+                        f"the locator '{_locator_text(row['locator'])}' is given "
+                        f"twice in the parse '{row['parse_id']}'",
                     )
                 )
             locators.add(located)
         problems.extend(_projection_of(index, row, projected))
     return sorted(problems, key=_order)
+
+
+def _locator_text(locator: list[Any]) -> str:
+    """A locator as a message writes it: ``name=value`` per step, joined by
+    ``, ``; a null step ``-``."""
+    return ", ".join(
+        "-" if step is None else f"{step['name']}={step['value']}" for step in locator
+    )
 
 
 def _projection_numbers(

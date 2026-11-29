@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 from typing import Any, Literal
@@ -1168,7 +1168,9 @@ def registry_problems(
     number type (``invalid_coordinate``), its duration not negative
     (``invalid_duration``), and one timeline's rows are on one axis, the
     manifest's timeline's where a manifest is given (``axis_mismatch``); a
-    locator is held once within its parse (``duplicate_locator``). A
+    locator, a list of named steps, is held once within its parse, two
+    locators one where their steps are, name and value, in order
+    (``duplicate_locator``). A
     non-event row states its ``location`` and no position nor parse.
     ``projection_of`` is set on a Projection row alone; where set, it names
     its event by both members, never a sentinel, on another timeline than
@@ -1242,13 +1244,17 @@ def registry_problems(
 
 
 def _locator_problems(found: _Found, table: pa.Table, event: pa.Array) -> None:
-    """A locator given twice in one parse, at place 5 of its later row."""
+    """A locator given twice in one parse, at place 5 of its later row: two
+    locators are one where their steps are, name and value, in order (an
+    empty list is a locator like any other)."""
     locators = _array(table, "locator")
     parses = _array(table, "parse_id")
     stated = _all(event, pc.is_valid(locators))
     rows = _indices(stated)
+    if not len(rows):
+        return
     keys = pc.binary_join_element_wise(
-        parses.take(rows), locators.take(rows), _KEY_SEPARATOR
+        parses.take(rows), _locator_keys(locators.take(rows)), _KEY_SEPARATOR
     )
     first = _first_rows(keys, keys)
     later = rows.filter(_held(pc.not_equal(first, _int_range(len(keys))))).to_pylist()
@@ -1262,9 +1268,63 @@ def _locator_problems(found: _Found, table: pa.Table, event: pa.Array) -> None:
                 "duplicate_locator",
                 row,
                 ("locator",),
-                f"the locator '{locator}' is given twice in the parse '{parse}'",
+                f"the locator '{_locator_text(locator)}' is given twice in the "
+                f"parse '{parse}'",
             ),
         )
+
+
+_COLON = pa.scalar(":")
+_NULL_STRING = pa.scalar("-")
+_NULL_STEP = pa.scalar("~")
+
+
+def _spelled(values: pa.Array) -> pa.Array:
+    """Each string with its length before it (``5:track``), a null ``-``, so
+    that spellings written one after another are told apart."""
+    lengths = pc.cast(pc.utf8_length(values), pa.string())
+    return pc.coalesce(
+        pc.binary_join_element_wise(lengths, values, _COLON), _NULL_STRING
+    )
+
+
+def _locator_keys(locators: pa.Array) -> pa.Array:
+    """A string per locator of the registry's ``locator`` column, equal for
+    two locators exactly when their steps are, name and value, in order;
+    null for a null locator.
+
+    Each step is its name and its value, each spelled with its length
+    before it, so that no two lists of steps share a key; a null step, name
+    or value has a spelling of its own.
+    """
+    offsets = locators.offsets
+    first = offsets[0].as_py()
+    steps = locators.values.slice(first, offsets[-1].as_py() - first)
+    spelled = pc.if_else(
+        pc.is_valid(steps),
+        pc.binary_join_element_wise(
+            _spelled(pc.struct_field(steps, "name")),
+            _spelled(pc.struct_field(steps, "value")),
+            _EMPTY,
+        ),
+        _NULL_STEP,
+    )
+    lists = pa.ListArray.from_arrays(pc.subtract(offsets, offsets[0]), spelled)
+    return pc.if_else(
+        pc.is_valid(locators),
+        pc.binary_join(lists, _EMPTY),
+        pa.scalar(None, pa.string()),
+    )
+
+
+def _locator_text(locator: Sequence[Mapping[str, Any]] | None) -> str:
+    """A locator as a problem's message writes it: each step ``name=value``,
+    the steps joined by ``, `` (``track=1, message=4``); a null step ``-``."""
+    if locator is None:
+        return "-"
+    return ", ".join(
+        "-" if step is None else f"{step['name']}={step['value']}" for step in locator
+    )
 
 
 def _event_numbers(
