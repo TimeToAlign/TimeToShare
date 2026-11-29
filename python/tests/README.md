@@ -2849,10 +2849,11 @@ extraction's are without fontTools. What proves them:
   `PARSE_COLUMNS` `id`, `source`, `source_integrity` (the struct
   `algorithm`, `digest`, `INTEGRITY_TYPE`), `parser`, `parser_version`,
   `parameters`, `minter`, `id_length` (int64), `seed`, `date`; and
-  `NON_EVENT_KINDS`, the kinds of a non-event row, the sixteen names `Manifest`,
+  `NON_EVENT_KINDS`, the kinds of a non-event row, the twenty names `Manifest`,
   `Timeline`, `VirtualTimeline`, `Group`, `MeasureMap`, `ConversionMap`,
   `Region`, `FlowControlElement`, `Resource`, `FlowMap`, `Timestamp`,
-  `MatchStamp`, `AlignmentAnchor`, `Elision` (each a definition of the
+  `MatchStamp`, `AlignmentAnchor`, `Elision`, `MetricMap`, `MetricReading`,
+  `MetricOscillator`, `TempoMap` (each a definition of the
   manifest schema, which the test reads), `MatchClaim`, `Parse`. A
   number is the struct `numerator`, `denominator` (int64), `value`
   (float64), the type of an event row's `start` and `duration`; a
@@ -4433,6 +4434,15 @@ other kind; no name, which the manifest holds), one per MatchClaim
 (`location` the MatchClaim entry's URL) and one per Parse (the
 Parse entry's URL), every other column null, sorted by `location`
 then `id` by code point. A manifest that does not validate gives no rows.
+
+**The elements of a metric map.** The fixture `bundle_metric_maps.minimal.yaml`
+holds five metric maps with eight readings, fifteen oscillators and five tempo
+maps. `non_event_rows_of` gives each of them one row of its schema definition's
+name, `MetricMap`, `MetricReading`, `MetricOscillator` or `TempoMap`, in the
+order of the manifest's IDs (a map, each reading followed by its oscillators,
+then its tempo maps; the first map's ten rows are listed in the test), with a
+null `timeline_id`: a metric map names its timeline in its own key, which the
+manifest holds.
 
 **Writing the non-event rows.** The registry is one file,
 `registry.parquet`, holding three event rows (on `score`, `shared` and

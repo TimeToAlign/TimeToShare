@@ -1021,3 +1021,47 @@ def test_the_registry_hook() -> None:
         True,
         ".",
     )
+
+
+# The elements of a metric map ------------------------------------------------------
+
+
+def test_the_elements_of_a_metric_map_are_non_event_rows() -> None:
+    """A metric map, its readings, their oscillators and its tempo maps each give
+    one non-event row of their schema definition's name, after the timelines."""
+    from timetoshare import loads, validate
+    from timetoshare.ids import with_bare_ids
+    from timetoshare.tables.package import non_event_rows_of
+
+    path = REPOSITORY_ROOT / "fixtures/0.2.0/bundles/bundle_metric_maps.minimal.yaml"
+    manifest = loads(path.read_text(encoding="utf-8"))
+    validate(manifest)
+    rows = non_event_rows_of(with_bare_ids(manifest), "bundle.tts.yaml").to_pylist()
+    metric = [
+        (r["id"], r["kind"]) for r in rows if r["kind"].startswith(("Metric", "Tempo"))
+    ]
+    # the first map's elements, in the fixture's order
+    assert metric[:8] == [
+        ("metric_map_0e1r5t8y2ui4o", "MetricMap"),
+        ("reading_1p7j3e9y5wb0d", "MetricReading"),
+        ("oscillator_0k3f9a2m7xq1b", "MetricOscillator"),
+        ("oscillator_1c8v5n0r4hd2e", "MetricOscillator"),
+        ("oscillator_2m6t1z9w3yp7s", "MetricOscillator"),
+        ("reading_2u4h6c1o8zg3r", "MetricReading"),
+        ("oscillator_3h0b7g5k2uj8x", "MetricOscillator"),
+        ("reading_3f5n0q7i2lk9a", "MetricReading"),
+    ]
+    assert metric[8:10] == [
+        ("oscillator_4q9d3f6l1ci5n", "MetricOscillator"),
+        ("tempo_map_0a9s3d7f1gh5j", "TempoMap"),
+    ]
+    kinds = [kind for _, kind in metric]
+    assert {kind: kinds.count(kind) for kind in set(kinds)} == {
+        "MetricMap": 5,
+        "MetricReading": 8,
+        "MetricOscillator": 15,
+        "TempoMap": 5,
+    }
+    assert {
+        r["timeline_id"] for r in rows if r["kind"].startswith(("Metric", "Tempo"))
+    } == {None}

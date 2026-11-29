@@ -385,6 +385,10 @@ def test_the_registry_and_parse_columns() -> None:
         "MatchStamp",
         "AlignmentAnchor",
         "Elision",
+        "MetricMap",
+        "MetricReading",
+        "MetricOscillator",
+        "TempoMap",
         "MatchClaim",
         "Parse",
     )

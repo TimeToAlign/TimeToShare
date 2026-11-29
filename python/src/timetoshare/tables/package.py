@@ -903,6 +903,10 @@ _KIND_OF = {
     "resources": "Resource",
     "flow_maps": "FlowMap",
     "virtual_timelines": "VirtualTimeline",
+    "metric_maps": "MetricMap",
+    "readings": "MetricReading",
+    "oscillators": "MetricOscillator",
+    "tempo_maps": "TempoMap",
 }
 """The kind of a manifest element by the member holding it."""
 
