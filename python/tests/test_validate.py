@@ -912,6 +912,51 @@ def test_a_negative_offset_within_measure_is_refused(offset: Any, path: tuple) -
     assert caught.value.message == "-1 is less than the minimum of 0"
 
 
+# -- a MeasureMap row's offset_within_measure: null states none ------------------
+
+OFFSET_NULL = (
+    REPOSITORY_ROOT
+    / "fixtures"
+    / "acceptances"
+    / "0.2.0"
+    / "measure_map_row_offset_within_measure_null_after_zero.yaml"
+)
+
+
+def _offsets(value: dict[str, Any]) -> list[Any]:
+    """Each row's offset_within_measure, ``"absent"`` where the row leaves it out."""
+    rows = value["measure_maps"][0]["rows"]
+    return [row.get("offset_within_measure", "absent") for row in rows]
+
+
+def test_a_null_offset_after_a_row_stating_zero_is_kept_as_null() -> None:
+    text = OFFSET_NULL.read_text(encoding="utf-8")
+    case = loads(text)
+    assert sorted(case) == ["manifest", "reason"]
+    assert dumps(case) == text
+    value = case["manifest"]
+    assert _offsets(value) == [0, "absent", None]
+    timetoshare.validate(value)
+    assert timetoshare.unknown_keys(value) == []
+    assert timetoshare.manifest_warnings(value) == [
+        {
+            "code": "context_absent",
+            "path": [],
+            "message": "the manifest has no @context",
+        }
+    ]
+    read = [
+        timetoshare.minimal(value),
+        timetoshare.complete(value),
+        timetoshare.canonical_order(value),
+        *(loads(dumps(value, serialization)) for serialization in SERIALIZATIONS),
+    ]
+    assert len(read) == 6
+    for written in read:
+        assert _offsets(written) == [0, "absent", None]
+        assert type(written["measure_maps"][0]["rows"][0]["offset_within_measure"]) is int
+
+
 # -- several problems: the one path rule ------------------------------------------
 
 PRECEDENCE = REPOSITORY_ROOT / "fixtures" / "precedence" / "0.2.0" / "cases.yaml"

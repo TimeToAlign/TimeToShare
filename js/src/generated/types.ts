@@ -363,7 +363,7 @@ export type Passes =
       from: number;
     };
 /**
- * The rows of a MeasureMap: compressed rows of the Measure Map standard, in measure order. A row equal to its predecessor's default successor is omitted as a whole. The default successor keeps its predecessor's offset_within_measure where that is 0 (a bar following one that begins on its downbeat begins on its own downbeat) and states none where the predecessor states a nonzero offset or none.
+ * The rows of a MeasureMap: compressed rows of the Measure Map standard, in measure order. A row equal to its predecessor's default successor is omitted as a whole. The default successor keeps its predecessor's offset_within_measure where that is 0 (a bar following one that begins on its downbeat begins on its own downbeat) and states none where the predecessor states a nonzero offset or none; a row that states no offset after a row stating 0 therefore writes offset_within_measure null.
  *
  * @minItems 1
  *
@@ -1608,9 +1608,9 @@ export interface MeasureMapRow {
    */
   volta?: number | [number, ...number[]];
   /**
-   * A TimeToShare extension: where this row begins inside its nominal measure, in quarter notes, as the source states it: above 0 when the row represents only part of that measure (an anacrusis, or one constituent of a split measure), 0 when the source states that the row begins where its measure begins. A stated value, 0 included, is kept as stated, and a row omitted after a row stating 0 states 0 (MeasureMapRows). Absent, the row states no offset; a reading then takes 0, but for two readings of floating measures (FloatingMeasureMap): the anacrusis convention for the first row, and a row that completes the bar the run before it leaves incomplete, read at that run's end.
+   * A TimeToShare extension: where this row begins inside its nominal measure, in quarter notes, as the source states it: above 0 when the row represents only part of that measure (an anacrusis, or one constituent of a split measure), 0 when the source states that the row begins where its measure begins. A stated value, 0 included, is kept as stated, and a row omitted after a row stating 0 states 0 (MeasureMapRows). Null states no offset, while absent takes the default successor's value, as every field a row leaves out does: 0 after a row stating 0, no offset otherwise. Where the row states no offset, a reading takes 0, but for two readings of floating measures (FloatingMeasureMap): the anacrusis convention for the first row, and a row that completes the bar the run before it leaves incomplete, read at that run's end.
    */
-  offset_within_measure?: NumberNonnegative;
+  offset_within_measure?: NumberNonnegative | null;
 }
 /**
  * Where a file or a folder of files lies, with the optional media type, size and digest of a file: what a manifest's `Resource` and an entry of a package's `package.yaml` (`package.schema.json`) state of the file they name. A `url` ending in `/` names a folder, whose files are the names ending in `.parquet` directly inside it, none starting with `.` or `_`; a folder has no `size` and no `integrity`, which is checked after the schema.

@@ -422,9 +422,21 @@ reads back with that very value, as compact JSON spells it, from
 `[3, 1]` beside it and the third still without the key; `-1` there is one
 `schema` problem at the `offset_within_measure` and `[-1, 4]` one at its
 member 0, each worded `-1 is less than the minimum of 0`, as in Python.
-The generated type (`types.test.ts`) admits `offset_within_measure: 0` and
-`[0, 1]`. The schema test (`schema.test.ts`) pins that the property is a
-`NumberNonnegative`.
+A row states no offset with `offset_within_measure: null`, where leaving
+the key out takes the default successor's value (the Python README's
+section of that name describes the acceptance case
+`measure_map_row_offset_within_measure_null_after_zero`). The same file
+is read here (`validate.test.ts`): it is what `dumps` writes of what
+`loads` reads, its keys are `manifest` and `reason`, its manifest
+validates with no unknown key and the one warning `context_absent`, and
+from `minimal`, `complete`, `canonicalOrder` and from `loads` of the text
+`dumps` writes in each of the three serializations its rows read back
+`0`, no key and null.
+The generated type (`types.test.ts`) admits `offset_within_measure: 0`,
+`[0, 1]` and null. The schema test (`schema.test.ts`) pins that the
+property is exactly the `anyOf` of a `NumberNonnegative` and null: null
+states no offset, where leaving the key out takes the default successor's
+value, 0 after a row stating 0.
 
 The path rule is the Python README's ("One path rule for both
 validators"): the deepest leaf, then the path that comes first element by

@@ -108,8 +108,10 @@ rejection cases that use them (`test_schema.py`):
   `secondary`, and `Selector.alternate` is a boolean. The four
   measure views fix `source_unit` to `quarters` and `target_unit` to
   `floating_measures` (`FloatingMeasureMap`) or null (the other three).
-  A `MeasureMapRow`'s `offset_within_measure` is a `NumberNonnegative`,
-  so a stated 0 is admitted (section "What proves the rules").
+  A `MeasureMapRow`'s `offset_within_measure` is exactly the `anyOf` of
+  a `NumberNonnegative` and null, so a stated 0 is admitted (section
+  "What proves the rules") and so is null, the row stating no offset
+  where leaving the key out would take the default successor's 0.
 - **The unit table.** `TimeUnit` is a string whose `oneOf` holds one
   `{const, description}` per unit and no `enum`. The consts, in order, are
   exactly the keys of `UNITS`, and each description begins
@@ -802,6 +804,24 @@ row's `[3, 1]` beside it and the third still without the key, from
 side: `-1` at that place is one `schema` problem at the
 `offset_within_measure` and `[-1, 4]` one at its member 0, each worded
 `-1 is less than the minimum of 0`.
+
+**A row states no offset with `offset_within_measure: null`.** A row
+leaving a field out takes its default successor's value, so after a row
+stating 0 an absent offset states 0, and a row stating none there must
+write null; null and absent are therefore different statements. What would
+prove it wrong: null refused, or a reader or writer that drops the null
+(the row then states 0) or writes a key the row left out. The acceptance
+case
+`fixtures/acceptances/0.2.0/measure_map_row_offset_within_measure_null_after_zero.yaml`,
+`{manifest, reason}` in canonical YAML, holds a manifest in the complete
+form whose MeasureMap has three rows: the first states `0`, the second
+leaves the key out, the third states null. What proves it
+(`test_validate.py`): the file is what `dumps` writes of what `loads`
+reads; its manifest validates, reports no unknown key, and warns only
+`context_absent`; and from `minimal`, `complete`, `canonical_order` and
+from `loads` of the text `dumps` writes in each of the three
+serializations, the first row reads back `0`, the second still without the
+key and the third with null.
 
 **Each semantic rule has the smallest inline document with exactly one
 problem** (`test_identity.py`, `test_segment_lines.py`), whose path and

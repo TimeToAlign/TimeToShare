@@ -1,0 +1,62 @@
+manifest:
+  groups: []
+  measure_maps:
+    -
+      id: "#measures"
+      meta: {}
+      name: null
+      rows:
+        -
+          actual_length: [4, 1]
+          count: 1
+          end_repeat: false
+          name: "1"
+          next: ["2"]
+          nominal_length: [4, 1]
+          number: 1
+          offset_within_measure: 0
+          qstamp: [0, 1]
+          start_repeat: false
+          time_signature: "4/4"
+        -
+          actual_length: [4, 1]
+          count: 2
+          end_repeat: false
+          name: "2"
+          next: ["3"]
+          nominal_length: [4, 1]
+          number: 2
+          qstamp: [4, 1]
+          start_repeat: false
+          time_signature: "4/4"
+        -
+          actual_length: [4, 1]
+          count: 3
+          end_repeat: false
+          name: "3"
+          next: []
+          nominal_length: [4, 1]
+          number: 3
+          offset_within_measure: null
+          qstamp: [8, 1]
+          start_repeat: false
+          time_signature: "4/4"
+  meta: {}
+  name: null
+  resources: []
+  timelines:
+    -
+      children: []
+      conversion_maps: []
+      flow_control: []
+      id: "#clt_1"
+      is_segment_line: false
+      length: [12, 1]
+      locked: false
+      meta: {}
+      name: null
+      number_type: fraction
+      regions: []
+      unit: quarters
+  timetoshare: "0.2.0"
+reason: "A row stating offset_within_measure null states no offset, where leaving the key out takes its default successor's value: after a first row stating 0, the second row, which leaves it out, states 0, and the third, writing null, states none."

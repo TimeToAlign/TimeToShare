@@ -964,6 +964,48 @@ describe("a MeasureMap row's offset_within_measure", () => {
   });
 });
 
+describe("a MeasureMap row's null offset_within_measure", () => {
+  const text = readFileSync(
+    resolve(
+      repositoryRoot,
+      "fixtures",
+      "acceptances",
+      "0.2.0",
+      "measure_map_row_offset_within_measure_null_after_zero.yaml",
+    ),
+    "utf8",
+  );
+
+  /** Each row's offset_within_measure as compact JSON, "absent" where the row leaves it out. */
+  function offsetsOf(value: unknown): string[] {
+    const rows = ((value as JsonObject).measure_maps as JsonObject[])[0]?.rows as JsonObject[];
+    return rows.map((row) =>
+      "offset_within_measure" in row ? compactJson(row.offset_within_measure as Json) : "absent",
+    );
+  }
+
+  it("states no offset after a row stating 0 and is kept as null", () => {
+    expectWrittenAsStored(text);
+    const testCase = loads(text) as JsonObject;
+    expect(Object.keys(testCase).sort()).toEqual(["manifest", "reason"]);
+    const value = testCase.manifest as JsonObject;
+    expect(offsetsOf(value)).toEqual(["0", "absent", "null"]);
+    timetoshare.validate(value);
+    expect(timetoshare.unknownKeys(value)).toEqual([]);
+    expect(timetoshare.manifestWarnings(value)).toEqual([
+      { code: "context_absent", path: [], message: "the manifest has no @context" },
+    ]);
+    const read = [
+      timetoshare.minimal(value),
+      timetoshare.complete(value),
+      timetoshare.canonicalOrder(value),
+      ...timetoshare.SERIALIZATIONS.map((serialization) => loads(dumps(value, { serialization }))),
+    ];
+    expect(read.length).toBe(6);
+    for (const written of read) expect(offsetsOf(written)).toEqual(["0", "absent", "null"]);
+  });
+});
+
 describe("the worded refusals", () => {
   /** The code, path and message `check` throws for `value`. */
   function thrownBy(
