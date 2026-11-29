@@ -11,24 +11,35 @@ cannot. Metric map by metric map, in document order:
   ``beat`` and ``measure`` in a meter, ``hyperbeat`` and ``hypermeasure`` in
   a hypermeter; every ``phase_shift`` and the definition's ``cycle_shift``
   are a Fraction under a pulse that is a note value and an integer count of
-  pulses under a pulse of ``unknown`` note value (``metric_definition``);
+  pulses under a pulse of ``unknown`` note value; no role or name, the roles
+  of a list counted one by one, stands on two layers, since an address names
+  a layer by it; the definition's ``start_beat`` is at least 1 (the schema
+  refuses an integer below 1, the rule a Fraction) (``metric_definition``);
 * its readings, in order: ``varies`` names a reading of the same metric map,
   and no reading varies itself, reading by reading; then oscillator by
   oscillator, each states a meter, a hypermeter or both, each use names a
   definition of its kind, a ``cycle_shift`` it states takes the form its
-  definition's pulse selects (``metric_definition``), ``overrides`` stands
+  definition's pulse selects and a ``start_beat`` it states is at least 1
+  (``metric_definition``), ``overrides`` stands
   only in a reading that varies another and, where it is a name, names a
-  definition of its kind, and the first oscillator of a reading that varies
-  none starts at no address (``metric_reading``); each address of ``from``
+  definition of its kind, the first oscillator of a reading that varies
+  none starts at no address and no other oscillator starts at a position on
+  the axis (``metric_reading``); each address of ``from``
   and ``until`` names an oscillator of the reading or of a reading it
   varies, reading by reading, earlier in that order (the oscillators of a
   varied reading come first), or for ``until`` the oscillator itself, and
   counts only on roles and layer names that oscillator's definitions have,
-  as do the counts an ``until`` states alone on the oscillator itself
-  (``metric_address``);
+  as do the counts an ``until`` states alone on the oscillator itself; where
+  ``from`` and ``until`` are both addresses on one oscillator, each with one
+  count and the same key, ``until`` counts more than ``from``
+  (``metric_address``); every other pair of addresses is left to the
+  library, which resolves them;
 * its tempo maps, in order: the address of each entry's ``at`` names an
   oscillator of the metric map and counts on its roles and layer names
-  (``metric_address``).
+  (``metric_address``); the ``per`` of an observed tempo map is ``pulse``,
+  a role or a layer name of the definitions of an oscillator that begins a
+  reading (the first oscillator of a reading that varies none), and its
+  ``times`` increase strictly (``tempo_map``).
 
 The manifest is read with bare IDs; a definition, reading or oscillator
 whose reference names nothing is passed over by the rules reading through
@@ -40,6 +51,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from typing import Any
 
+from ..manifest import exact
 from ..serialization import spell
 from .diagnostics import (
     InstancePath,
@@ -101,6 +113,19 @@ def _shift_problem(
         )
 
 
+def _start_beat_problem(
+    value: Any, path: InstancePath, of: str
+) -> Iterator[SchemaValidationError]:
+    """Yield the problem of a ``start_beat`` before beat 1, the start beat ``of``."""
+    if exact(value) < 1:
+        yield SchemaValidationError(
+            "metric_definition",
+            path,
+            f"start_beat {spell(value)} of {of} lies before beat 1: a start beat "
+            "counts from 1",
+        )
+
+
 def _definition_problems(
     definition: Mapping[str, Any],
     path: InstancePath,
@@ -111,6 +136,7 @@ def _definition_problems(
     named = f"the {word} '{name}'"
     layers = definition["layers"]
     pulse = _pulse(definition)
+    keyed: dict[str, int] = {}
     for index, layer in enumerate(layers):
         at = (*path, "layers", index)
         if index == 0:
@@ -155,9 +181,29 @@ def _definition_problems(
             yield from _shift_problem(
                 layer["phase_shift"], (*at, "phase_shift"), named, pulse, named
             )
+        keys = [
+            (role, (*at, "role", number) if listed else (*at, "role"))
+            for number, role in enumerate(_roles(layer))
+        ]
+        if "name" in layer:
+            keys.append((layer["name"], (*at, "name")))
+        for key, where in keys:
+            first = keyed.setdefault(key, index)
+            if first != index:
+                yield SchemaValidationError(
+                    "metric_definition",
+                    where,
+                    f"'{key}' names layer {first} and layer {index} of {named}: an "
+                    "address names a layer by its role or name, so no two layers "
+                    "share one",
+                )
     if "cycle_shift" in definition:
         yield from _shift_problem(
             definition["cycle_shift"], (*path, "cycle_shift"), named, pulse, named
+        )
+    if "start_beat" in definition:
+        yield from _start_beat_problem(
+            definition["start_beat"], (*path, "start_beat"), named
         )
 
 
@@ -247,6 +293,32 @@ def _counts_problems(
             )
 
 
+def _span_problem(
+    start: Mapping[str, Any],
+    end: Mapping[str, Any],
+    path: InstancePath,
+    oscillator: str,
+) -> Iterator[SchemaValidationError]:
+    """Yield the problem of an ``until`` counting no further than its ``from``.
+
+    Only two addresses on one oscillator, each with one count of the same
+    key, are compared; the library resolves every other pair.
+    """
+    ((key, counts),) = start.items()
+    ((until_key, until_counts),) = end.items()
+    if key != until_key or len(counts) != 1 or counts.keys() != until_counts.keys():
+        return
+    ((layer, first),) = counts.items()
+    last = until_counts[layer]
+    if last <= first:
+        yield SchemaValidationError(
+            "metric_address",
+            (*path, key, layer),
+            f"oscillator '{oscillator}' stops at {layer} {last} of '{key}', not after "
+            f"its start at {layer} {first}: an oscillator stops after it starts",
+        )
+
+
 def _reading_problems(
     reading: Mapping[str, Any],
     path: InstancePath,
@@ -333,6 +405,12 @@ def _reading_problems(
                     _pulse(definitions[name]),
                     f"the {key} '{name}'",
                 )
+            if "start_beat" in use:
+                yield from _start_beat_problem(
+                    use["start_beat"],
+                    (*at, key, "start_beat"),
+                    f"oscillator '{oscillator_id}'",
+                )
             if "overrides" not in use:
                 continue
             overrides = use["overrides"]
@@ -349,29 +427,81 @@ def _reading_problems(
                     (*at, key, "overrides"),
                     f"'{overrides}' names no {key} of the metric map '{map_id}'",
                 )
+        begins = index == 0 and "varies" not in reading
         start = oscillator.get("from")
+        start_problems: list[SchemaValidationError] = []
         if isinstance(start, Mapping):
-            if index == 0 and "varies" not in reading:
-                yield SchemaValidationError(
+            if begins:
+                start_problems.append(
+                    SchemaValidationError(
+                        "metric_reading",
+                        (*at, "from"),
+                        f"oscillator '{oscillator_id}' begins the reading "
+                        f"'{reading_id}' and starts at an address: the first "
+                        "oscillator of a reading that varies none starts where the "
+                        "timeline starts or at a position on its axis",
+                    )
+                )
+            else:
+                start_problems.extend(
+                    address_problems(
+                        start, (*at, "from"), oscillator, own_start + index, False
+                    )
+                )
+        elif start is not None and not begins:
+            start_problems.append(
+                SchemaValidationError(
                     "metric_reading",
                     (*at, "from"),
-                    f"oscillator '{oscillator_id}' begins the reading '{reading_id}' "
-                    "and starts at an address: the first oscillator of a reading that "
-                    "varies none starts where the timeline starts or at a position on "
-                    "its axis",
+                    f"oscillator '{oscillator_id}' of the reading '{reading_id}' "
+                    "starts at a position on the axis: only the first oscillator of a "
+                    "reading that varies none starts at one, every other starts at an "
+                    "address",
                 )
-            else:
-                yield from address_problems(
-                    start, (*at, "from"), oscillator, own_start + index, False
-                )
+            )
+        yield from start_problems
         end = oscillator.get("until")
-        if isinstance(end, Mapping):
-            if all(isinstance(value, Mapping) for value in end.values()):
-                yield from address_problems(
-                    end, (*at, "until"), oscillator, own_start + index, True
-                )
-            else:
-                yield from _counts_problems(end, (*at, "until"), oscillator, metric_map)
+        if not isinstance(end, Mapping):
+            continue
+        if not all(isinstance(value, Mapping) for value in end.values()):
+            yield from _counts_problems(end, (*at, "until"), oscillator, metric_map)
+            continue
+        end_problems = list(
+            address_problems(end, (*at, "until"), oscillator, own_start + index, True)
+        )
+        yield from end_problems
+        if isinstance(start, Mapping) and not start_problems and not end_problems:
+            yield from _span_problem(start, end, (*at, "until"), oscillator_id)
+
+
+def _tempo_map_problems(
+    tempo_map: Mapping[str, Any],
+    path: InstancePath,
+    beginning: set[str],
+    metric_map: str,
+) -> Iterator[SchemaValidationError]:
+    """Yield the problems of an observed tempo map's ``per`` and ``times``.
+
+    ``beginning`` holds ``pulse`` and the roles and layer names of the
+    oscillators that begin a reading of the metric map.
+    """
+    per = tempo_map.get("per")
+    if per is not None and per not in beginning:
+        yield SchemaValidationError(
+            "tempo_map",
+            (*path, "per"),
+            f"'{per}' is no layer of an oscillator beginning a reading of the metric "
+            f"map '{metric_map}': per names 'pulse', a role or a layer name of one",
+        )
+    times = tempo_map.get("times", [])
+    for number in range(1, len(times)):
+        if exact(times[number]) <= exact(times[number - 1]):
+            yield SchemaValidationError(
+                "tempo_map",
+                (*path, "times", number),
+                f"times[{number}] {spell(times[number])} of '{tempo_map['id']}' does "
+                "not exceed the one before it",
+            )
 
 
 def _metric_map_problems(
@@ -414,6 +544,10 @@ def _metric_map_problems(
     for reading in entries_of(metric_map, "readings"):
         for oscillator in reading["oscillators"]:
             oscillators.setdefault(oscillator["id"], oscillator)
+    beginning: set[str] = set()
+    for reading in entries_of(metric_map, "readings"):
+        if "varies" not in reading:
+            beginning |= {"pulse", *_layer_keys(reading["oscillators"][0], metric_map)}
     for index, tempo_map in enumerate(entries_of(metric_map, "tempo_maps")):
         for number, entry in enumerate(entries_of(tempo_map, "entries")):
             at = entry["at"]
@@ -429,6 +563,9 @@ def _metric_map_problems(
                 )
             else:
                 yield from _counts_problems(counts, here, oscillators[key], metric_map)
+        yield from _tempo_map_problems(
+            tempo_map, (*path, "tempo_maps", index), beginning, map_id
+        )
 
 
 def metric_map_problems(manifest: Mapping[str, Any]) -> Iterator[SchemaValidationError]:

@@ -125,6 +125,45 @@ describe("what the rules admit", () => {
           ],
         }),
     ],
+    ["layer_named_by_its_role", (value) => set(value, [...FOUR, "layers", 0, "name"], "beat")],
+    [
+      "start_beat_one",
+      (value) => set(value, [...O2, "meter"], { use: "three_four", start_beat: [3, 3] }),
+    ],
+    [
+      "until_on_another_layer",
+      (value) => set(value, [...O2, "until"], { "#oscillator_1": { beat: 1 } }),
+    ],
+    [
+      "until_past_from",
+      (value) => set(value, [...O2, "until"], { "#oscillator_1": { measure: 4 } }),
+    ],
+    [
+      "observed_on_beginning_layers",
+      (value) => {
+        const tempoMaps = at(value, [...MAP, "tempo_maps"]) as JsonObject[];
+        for (const [number, per] of ["pulse", "beat", "measure"].entries()) {
+          tempoMaps.push({
+            id: `#tempo_map_${number + 2}`,
+            kind: "observed",
+            per,
+            times: [
+              [0, 1],
+              [1, 2],
+              [1, 1],
+            ],
+          });
+        }
+      },
+    ],
+    [
+      "tempo_indication_as_text",
+      (value) =>
+        (at(value, [...MAP, "tempo_maps", 0, "entries"]) as JsonObject[]).push({
+          at: { "#oscillator_1": { measure: 2 } },
+          text: "Allegro",
+        }),
+    ],
   ];
 
   it.each(changes)("admits %s", (_, change) => {
@@ -143,6 +182,103 @@ describe("what the rules admit", () => {
     const value = base();
     expect(at(value, [...O3, "from"])).toEqual({ "#oscillator_1": { measure: 1 } });
     validate(value);
+  });
+
+  const observed = (per: string, times: unknown[]): JsonObject => ({
+    id: "#tempo_map_2",
+    kind: "observed",
+    per,
+    times,
+  });
+  const tempoMapsOf = (value: JsonObject): JsonObject[] =>
+    at(value, [...MAP, "tempo_maps"]) as JsonObject[];
+  const edges: [string, (value: JsonObject) => void, string, Path, string][] = [
+    [
+      "start_beat_share_on_a_use",
+      (value) => set(value, [...O2, "meter"], { use: "three_four", start_beat: [1, 2] }),
+      "metric_definition",
+      [...O2, "meter", "start_beat"],
+      "start_beat [1, 2] of oscillator 'oscillator_2' lies before beat 1: a start beat counts from 1",
+    ],
+    [
+      "start_beat_zero_on_a_definition",
+      (value) => set(value, [...FOUR, "start_beat"], 0),
+      "schema",
+      [...FOUR, "start_beat"],
+      "0 is less than the minimum of 1",
+    ],
+    [
+      "name_of_another_layers_role",
+      (value) => set(value, [...FOUR, "layers", 1, "name"], "beat"),
+      "metric_definition",
+      [...FOUR, "layers", 1, "name"],
+      "'beat' names layer 0 and layer 1 of the meter 'four_four': an address names a layer by its role or name, so no two layers share one",
+    ],
+    [
+      "position_on_a_varying_readings_first",
+      (value) => set(value, [...O3, "from"], [4, 1]),
+      "metric_reading",
+      [...O3, "from"],
+      "oscillator 'oscillator_3' of the reading 'reading_2' starts at a position on the axis: only the first oscillator of a reading that varies none starts at one, every other starts at an address",
+    ],
+    [
+      "observed_on_a_layer_of_no_beginning_oscillator",
+      (value) => tempoMapsOf(value).push(observed("hyperbeat", [[0, 1]])),
+      "tempo_map",
+      [...MAP, "tempo_maps", 1, "per"],
+      "'hyperbeat' is no layer of an oscillator beginning a reading of the metric map 'metric_map_1': per names 'pulse', a role or a layer name of one",
+    ],
+    [
+      "observed_time_repeated",
+      (value) =>
+        tempoMapsOf(value).push(
+          observed("pulse", [
+            [1, 1],
+            [1, 1],
+          ]),
+        ),
+      "tempo_map",
+      [...MAP, "tempo_maps", 1, "times", 1],
+      "times[1] [1, 1] of 'tempo_map_2' does not exceed the one before it",
+    ],
+    [
+      "modelled_entry_as_text",
+      (value) =>
+        tempoMapsOf(value).push({
+          id: "#tempo_map_2",
+          kind: "modelled",
+          entries: [{ at: [0, 1], text: "rit." }],
+        }),
+      "schema",
+      [...MAP, "tempo_maps", 1, "entries", 0],
+      "'bpm' is a required property",
+    ],
+    [
+      "bpm_without_per",
+      (value) =>
+        (at(value, [...MAP, "tempo_maps", 0, "entries"]) as JsonObject[]).push({
+          at: { "#oscillator_1": { measure: 2 } },
+          bpm: 96,
+        }),
+      "schema",
+      [...MAP, "tempo_maps", 0, "entries", 1],
+      "'per' is a dependency of 'bpm'",
+    ],
+  ];
+
+  it.each(edges)("refuses %s", (_, change, code, path, message) => {
+    const value = base();
+    validate(value);
+    change(value);
+    let caught: unknown;
+    try {
+      validate(value);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SchemaValidationError);
+    const problem = caught as SchemaValidationError;
+    expect([problem.code, problem.path, problem.detail]).toEqual([code, path, message]);
   });
 
   it("reads the timeline before the definitions", () => {
@@ -222,10 +358,12 @@ describe("order and spelling", () => {
 
   it("respells the positions on the axis and keeps the addresses", () => {
     const value = base();
-    set(value, [...O3, "from"], [2, 4]);
+    set(value, [...O1, "from"], [2, 4]);
     (value.metric_maps as JsonObject[]).push({
       id: "#metric_map_2",
       timeline: "#take",
+      meters: { beats: { layers: [{ pulse: "unknown", role: "beat" }] } },
+      readings: [{ id: "#reading_3", oscillators: [{ id: "#oscillator_4", meter: "beats" }] }],
       tempo_maps: [
         { id: "#tempo_map_2", kind: "observed", per: "pulse", times: [1, 2] },
         { id: "#tempo_map_3", kind: "steady", entries: [{ at: 3, bpm: 160, per: [1, 4] }] },
@@ -233,7 +371,7 @@ describe("order and spelling", () => {
     });
     validate(value);
     const ordered = canonicalOrder(value) as JsonObject;
-    expect(at(ordered, [...O3, "from"])).toEqual([1, 2]);
+    expect(at(ordered, [...O1, "from"])).toEqual([1, 2]);
     expect(at(ordered, [...O2, "from"])).toEqual({ "#oscillator_1": { measure: 3 } });
     expect(at(ordered, ["metric_maps", 1, "tempo_maps", 0, "times"])).toEqual([
       new JsonFloat(1),

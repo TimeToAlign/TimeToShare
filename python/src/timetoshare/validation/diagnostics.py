@@ -70,6 +70,7 @@ ValidationCode: TypeAlias = Literal[
     "metric_definition",
     "metric_reading",
     "metric_address",
+    "tempo_map",
 ]
 
 WarningCode: TypeAlias = Literal[

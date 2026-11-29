@@ -1717,7 +1717,7 @@ export const schema = {
       "properties": {
         "layers": {
           "type": "array",
-          "description": "The layers, bottom-up: the first states `pulse`, every other `grouping` (checked after the schema).",
+          "description": "The layers, bottom-up: the first states `pulse`, every other `grouping`; no role or name stands on two layers, since an address names a layer by it (checked after the schema).",
           "items": {
             "$ref": "#/$defs/MetricLayer"
           },
@@ -1827,7 +1827,7 @@ export const schema = {
       ]
     },
     "MetricStartBeat": {
-      "description": "The beat an oscillator begins on where it does not begin where a cycle starts: the beat's label, counted through the list's whole cycle from 1, or a Fraction, a share of a beat (`[5, 3]`: two thirds through beat 1). Absent: the oscillator begins where a cycle starts.",
+      "description": "The beat an oscillator begins on where it does not begin where a cycle starts: the beat's label, counted through the list's whole cycle from 1, or a Fraction, a share of a beat (`[5, 3]`: two thirds through beat 1), never below 1 (checked after the schema for a Fraction). Absent: the oscillator begins where a cycle starts.",
       "oneOf": [
         {
           "type": "integer",
@@ -1893,7 +1893,7 @@ export const schema = {
           "description": "The hypermeter that ticks: the name of a hypermeter of the metric map, or its use with changes."
         },
         "from": {
-          "description": "Where the oscillator starts: an address on an earlier oscillator of the reading or of a reading it varies, or a position on the timeline's own axis, in its number type. Absent: where the timeline starts. The first oscillator of a reading that varies none states no address (checked after the schema).",
+          "description": "Where the oscillator starts: an address on an earlier oscillator of the reading or of a reading it varies, or a position on the timeline's own axis, in its number type. Absent: where the timeline starts. The first oscillator of a reading that varies none states no address, and only it may state a position (checked after the schema).",
           "if": {
             "type": "object"
           },
@@ -1905,7 +1905,7 @@ export const schema = {
           }
         },
         "until": {
-          "description": "Where the oscillator stops: an address, or its counts alone, which count on this oscillator; an object whose every value is an object is read as an address. Absent: it runs on.",
+          "description": "Where the oscillator stops: an address, or its counts alone, which count on this oscillator; an object whose every value is an object is read as an address. Absent: it runs on. Where it and `from` are addresses on one oscillator, each with one count and the same key, it counts more than `from` (checked after the schema); every other pair of addresses is compared by the library, which resolves them.",
           "if": {
             "additionalProperties": {
               "type": "object"
@@ -1998,7 +1998,7 @@ export const schema = {
     },
     "TempoMap": {
       "type": "object",
-      "description": "A tempo map: a clock on one layer. A map of `observed` kind states one time per tick of a layer; every other kind states entries.",
+      "description": "A tempo map: a clock on one layer. A map of `observed` kind states one time per tick of a layer; every other kind states entries, each with its rate and note value, which an entry of a `tempo_indication` may leave out for its `text`.",
       "properties": {
         "id": {
           "$ref": "#/$defs/Id",
@@ -2024,11 +2024,11 @@ export const schema = {
         "per": {
           "type": "string",
           "minLength": 1,
-          "description": "The layer whose ticks `times` lists: `pulse`, a role or a layer's name."
+          "description": "The layer whose ticks `times` lists: `pulse`, a role or a layer's name of the definitions of an oscillator that begins a reading of the metric map, the first oscillator of a reading that varies none (checked after the schema)."
         },
         "times": {
           "type": "array",
-          "description": "One position on the timeline's own axis per tick of the layer `per`, in its number type, in order.",
+          "description": "One position on the timeline's own axis per tick of the layer `per`, in its number type, strictly increasing (checked after the schema).",
           "items": {
             "$ref": "#/$defs/Number"
           },
@@ -2071,12 +2071,54 @@ export const schema = {
           "times": {
             "not": {}
           }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "tempo_indication"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "then": {
+          "properties": {
+            "entries": {
+              "items": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "bpm"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "text"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "entries": {
+              "items": {
+                "required": [
+                  "bpm",
+                  "per"
+                ]
+              }
+            }
+          }
         }
       }
     },
     "TempoEntry": {
       "type": "object",
-      "description": "One tempo statement: a rate from a place on, for a note value.",
+      "description": "One tempo statement: a rate from a place on, for a note value, or the tempo as the source words it. `bpm` and `per` stand together; an entry of a `steady` or `modelled` tempo map states both, one of a `tempo_indication` states them, `text` or all three (a marking that states no rate, such as \"Allegro\").",
       "properties": {
         "at": {
           "description": "Where the rate holds from: an address, or a position on the timeline's own axis, in its number type.",
@@ -2112,10 +2154,16 @@ export const schema = {
         }
       },
       "required": [
-        "at",
-        "bpm",
-        "per"
-      ]
+        "at"
+      ],
+      "dependentRequired": {
+        "bpm": [
+          "per"
+        ],
+        "per": [
+          "bpm"
+        ]
+      }
     },
     "Order": {
       "type": "array",
