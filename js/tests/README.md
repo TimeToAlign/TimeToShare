@@ -461,12 +461,29 @@ the code, path and message both packages report.
 ## A validator that remembers
 
 `validator.test.ts` proves that a validator `createValidator` makes gives
-what `validate` gives, for every value, wherever the values it checks
-share parts with those it checked before: nothing for a value `validate`
-accepts, else an error of the same class, `code`, `path` and message.
-Each value is checked by `validate` alone first, the oracle, and the two
-outcomes compared as one text (accepted, or the error's name, code, path,
-detail and message).
+what `validate` gives for the values below, each sharing parts with the
+values the validator checked before, in their place or in a new one:
+nothing for a value `validate` accepts, else an error of the same class,
+`code`, `path` and message. Each value is checked by `validate` alone
+first, the oracle, and the two outcomes compared as one text (accepted, or
+the error's name, code, path, detail and message). The cases cover the
+edit classes named here; they do not prove the agreement for every value.
+
+The validator checks each element of a list (a timeline, group,
+MeasureMap, resource, FlowMap, virtual timeline, region or flow-control
+element) by its definition once per object. That is what the whole schema
+does only where nothing in the schema evaluates an element from around
+it, so the validator refuses a schema document that could:
+
+- **The shipped schema** is accepted; so is a schema naming a property
+  `unevaluatedProperties` and holding `$dynamicRef` inside a `const`
+  (names and data are not keywords).
+- **One small schema per refused case**, each refused with its exact
+  message, which names the keyword and its JSON pointer:
+  `unevaluatedProperties`, `unevaluatedItems`, `$dynamicRef`,
+  `$recursiveRef`, and a keyword other than `required` and `description`
+  beside a reference to an element (`minProperties` beside `$ref` to
+  `Timeline`).
 
 - **Every fixture** and its minimal twin, read by `loads`: one validator
   accepts each, and each again (the same object), as `validate` does.
@@ -484,7 +501,29 @@ detail and message).
   turn, and each member given the value the same member has on the next
   element of the same kind in document order (an ID becoming another's, an
   offset or unit another's), where it differs. Each edit's outcome is
-  `validate`'s, and after the edits the fixture is accepted again.
+  `validate`'s, and after the edits the fixture is accepted again. The
+  number of edits of each fixture is stated exactly (12 to 514).
+- **Edits putting an element object in a new place**, of every fixture
+  and its minimal twin, checked by a validator that has accepted the
+  fixture, each edit copying the paths it changes and sharing every other
+  part, the moved or reused objects included. Five classes, the edits of
+  each drawn by a generator with a fixed seed, at most four per class and
+  fixture: a child moved under another timeline (never its own subtree or
+  its parent); the same child added to a second timeline; a child promoted
+  to a root; two timelines' `regions`, `flow_control` or `conversion_maps`
+  swapped; and, every timeline shared, each manifest-level member removed
+  and `@context`, `groups` and `flow_maps` each given another fixture's
+  value. Each edit's outcome is `validate`'s, and the fixture is accepted
+  again. Per class, the edits checked and those `validate` accepts are
+  exact: moved 266 (46 accepted), added again 266 (0: the ID repeats),
+  promoted 264 (174), swapped 401 (332), manifest-level 1,842 (1,270).
+- **The tree proved is read again.** A validator accepts
+  `unknown_length_child`; a region of its root's child is then changed in
+  place (`start: later`), and a manifest given whose root is a copy, its
+  child list the same object. The validator accepts it, because it reads
+  the child it proved from memory, and `validate` refuses it (`schema` at
+  the region's `start`): an error in the proof would fall back to
+  `validate` and refuse it too.
 - **Parts read once.** A validator that accepted a manifest accepts it
   again after a member deep inside it is changed in place, where
   `validate` refuses it: it does not read again what it read, which is why
