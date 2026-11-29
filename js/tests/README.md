@@ -928,7 +928,10 @@ and `dumpsFile(value, form)` writes a value back in it, as Python's
 `minimal(value)` and `value` write the same canonical YAML, the equality
 of the fixtures' twin law: a key stated at its default, recognized by
 exact value, makes a text not minimal, and the order canonical order sorts
-does not count. What proves them (`files.test.ts`):
+does not count. A caller that has read the text already passes the value
+it read, `fileForm(text, value)`, so the text is not read a second time;
+the form is the one `fileForm(text)` gives. What proves them
+(`files.test.ts`):
 
 - **Every fixture comes back byte for byte.** For every fixture and every
   minimal twin (218 files: bundles, the flow fixtures, groups and statements included), its value and its value
@@ -936,6 +939,9 @@ does not count. What proves them (`files.test.ts`):
   such text reads as `{ minimal: <is a twin>, styling: <holds graphical>,
   serialization: <the one it was written in> }`, and
   `dumpsFile(loads(text), fileForm(text))` gives the text byte for byte.
+  `fileForm(text, loads(text))` gives the same form as `fileForm(text)`,
+  and leaves the value it is given unchanged (its pretty JSON the same
+  before and after).
 - **The cases of `fixtures/file_forms/`**, shared with Python and stated in
   its test README: each text not named `*.expected.*` reads to the form
   the test's table states (the table naming exactly the directory's

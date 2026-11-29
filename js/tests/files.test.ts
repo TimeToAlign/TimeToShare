@@ -101,6 +101,10 @@ describe("manifest files", () => {
       const form = fileForm(given);
       expect(form).toEqual({ minimal: isTwin, styling: styled, serialization });
       expect(dumpsFile(loads(given), form)).toBe(given);
+      const value = loads(given);
+      const before = dumps([value], { serialization: "json" });
+      expect(fileForm(given, value)).toEqual(form);
+      expect(dumps([value], { serialization: "json" })).toBe(before);
     }
   });
 

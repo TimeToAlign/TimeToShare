@@ -35,15 +35,16 @@ export interface FileForm {
  * holds its styling when it has a top-level `graphical` key; the
  * serialization is the one `serializationOf` names. A text whose value
  * states some defaults and leaves out others is not minimal. The value is not
- * validated.
+ * validated. A caller that has read the text already passes `value`, the
+ * value `loads` read of it, so the text is not read again; the value is not
+ * changed.
  *
  * @throws {JsonSyntaxError} for a text read as JSON that `loads` refuses.
  * @throws {YamlSyntaxError} for a text read as YAML that `loads` refuses.
  * @throws {RangeError} for a value canonical YAML refuses, as `dumps` throws it.
  * @throws {TypeError} for a manifest that cannot be put in canonical order.
  */
-export function fileForm(text: string): FileForm {
-  const value = loads(text);
+export function fileForm(text: string, value: unknown = loads(text)): FileForm {
   return {
     minimal: dumps(minimal(value)) === dumps(value),
     styling: isJsonObject(value) && Object.hasOwn(value, "graphical"),
