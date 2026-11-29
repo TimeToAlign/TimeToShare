@@ -546,12 +546,8 @@ def _many_events(count: int) -> pa.Table:
 def _no_whole_reads(monkeypatch: pytest.MonkeyPatch) -> None:
     from timetoshare.tables import package as package_module
 
-    whole = package_module._read
-
-    def refuse(files: Any, schemas: Any, kind: str, *args: Any, **kwargs: Any) -> Any:
-        if kind == "Registry":
-            raise AssertionError("the registry was read whole")
-        return whole(files, schemas, kind, *args, **kwargs)
+    def refuse(*_: Any, **__: Any) -> Any:
+        raise AssertionError("a table was read whole")
 
     monkeypatch.setattr(package_module, "_read", refuse)
 
@@ -885,7 +881,10 @@ def _named_from(name: str, content: bytes) -> bool:
 def test_a_part_rolls_over_by_its_bytes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from timetoshare.tables import package as package_module
+
     monkeypatch.setattr(registry, "_ROW_GROUP_SIZE", 4)
+    monkeypatch.setattr(package_module, "_BATCH_ROWS", 4)
     root = _rolling_package(tmp_path)
     events = (root / "registry/part_b.parquet").read_bytes()
     assert write_non_event_rows(root, max_bytes=1) == root / "registry/"

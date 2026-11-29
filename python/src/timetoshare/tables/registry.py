@@ -29,7 +29,7 @@ import dataclasses
 import hashlib
 import os
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -48,7 +48,7 @@ from ..validate import (
     validate,
 )
 from ..validation.diagnostics import entries_of, manifest_ids
-from .checks import TableError, _schema_problems, is_non_event
+from .checks import TableError, _dense, _firsts, _schema_problems, is_non_event
 from .columns import (
     COORDINATE_TYPE,
     ELEMENT_KINDS,
@@ -169,12 +169,40 @@ def _bare(id: str) -> str:
 
 
 @dataclass(frozen=True)
-class _Sources:
-    """The non-event rows a package's sources give, and the paths from the root
-    of the manifests and tables listed that could not be read."""
+class _Table:
+    """A MatchClaim or Parse table of a package, read: its files, the schema
+    they are read in and its entry's URL."""
 
-    rows: pa.Table
+    files: list[Path]
+    schema: pa.Schema
+    kind: str
+    url: str
+
+
+@dataclass(frozen=True)
+class _Sources:
+    """The non-event rows a package's sources give: those of its manifests,
+    held, and those of its MatchClaim and Parse tables, read batch by batch
+    (:meth:`batches`); with the paths from the root of the manifests and
+    tables listed that could not be read."""
+
+    manifests: pa.Table
+    tables: tuple[_Table, ...]
     unread: frozenset[str]
+
+    @property
+    def rows(self) -> pa.Table:
+        """Every non-event row, as one table."""
+        return pa.concat_tables(self.batches())
+
+    def batches(self) -> Iterator[pa.Table]:
+        """The non-event rows in their order, the manifests' first (always
+        one table, perhaps empty), then each table's, batch by batch."""
+        yield self.manifests
+        for table in self.tables:
+            for batch in _table_batches(table.files, table.schema, ["id"]):
+                ids = _strings(pa.Table.from_batches([batch]), "id")
+                yield table_non_event_rows(ids, table.kind, table.url)
 
 
 @dataclass(frozen=True)
@@ -221,7 +249,8 @@ class _Package:
         ``package.yaml`` lists it) and of the MatchClaim and Parse
         tables (at their entries' URLs), and what could not be read: a
         missing or invalid manifest, a missing or unreadable table."""
-        parts = []
+        parts = [_NON_EVENT_ROW.empty_table()]
+        tables = []
         unread: set[str] = set()
         for url in self.urls("manifests"):
             path = package_path(url)
@@ -238,21 +267,24 @@ class _Package:
         for kind in ("MatchClaim", "Parse"):
             for url in self.urls("tables", kind):
                 path = package_path(url)
-                if (
-                    path is None
-                    or not (self.root / path).exists()
-                    or any(map(_is_lfs_pointer, table_files(self.root / path)))
-                ):
+                if path is None or not (self.root / path).exists():
                     unread.update([path] if path is not None else [])
                     continue
+                files = table_files(self.root / path)
+                if any(map(_is_lfs_pointer, files)):
+                    unread.add(path)
+                    continue
+                schemas = [pq.read_schema(file) for file in files]
                 try:
-                    table = read_table(self.root / path, type=kind, columns=["id"])
+                    schema = _table_schema(
+                        files, schemas, _table_type(files, schemas, kind)
+                    )
                 except TableError:
                     unread.add(path)
                     continue
-                parts.append(table_non_event_rows(_strings(table, "id"), kind, url))
-        rows = pa.concat_tables(parts) if parts else _NON_EVENT_ROW.empty_table()
-        return _Sources(rows, frozenset(unread))
+                if "id" in schema.names and files:
+                    tables.append(_Table(files, schema, kind, url))
+        return _Sources(pa.concat_tables(parts), tuple(tables), frozenset(unread))
 
     def registry_file(self) -> tuple[Path, str]:
         """The registry, a file or a folder of parts: its path, and its path
@@ -563,19 +595,22 @@ def write_non_event_rows(
     row it held that is no non-event row, each with its values unchanged,
     so that no event row is lost.
 
-    The registry is read batch by batch and written through
-    :class:`RegistryWriter`, so no more than a batch of its event rows is
-    held at once. A registry that is one file is written anew: the rebuilt
-    non-event rows first, then every row it held and keeps, in its order,
-    its further columns kept; a missing file is written with the non-event
-    rows alone. In a registry that is a folder of parts each row stays in
-    the part holding it: a non-event row still derived is rewritten in that
-    part (the first part holding it, in file-name order, where two do), one
-    no longer derived is removed from it, and a new one goes into the first
-    part in file-name order; event rows are never moved. Each part whose
-    non-event rows change is written anew, those rows first, then its event
-    rows in their order, its own further columns kept; a part whose rows do
-    not change is not written, its bytes unchanged.
+    The registry, the MatchClaim tables and the Parse table are read batch
+    by batch and the registry written through :class:`RegistryWriter`, so no
+    more than a batch of their rows is held at once; a registry in parts
+    also holds the key (``location`` and ``id``) of each of its non-event
+    rows while it places the derived ones. A registry that is one file is
+    written anew: the rebuilt non-event rows first, then every row it held
+    and keeps, in its order, its further columns kept; a missing file is
+    written with the non-event rows alone. In a registry that is a folder of
+    parts each row stays in the part holding it: a non-event row still
+    derived is rewritten in that part (the first part holding it, in
+    file-name order, where two do), one no longer derived is removed from
+    it, and a new one goes into the first part in file-name order; event
+    rows are never moved. Each part whose non-event rows change is written
+    anew, those rows first, then its event rows in their order, its own
+    further columns kept; a part whose rows do not change is not written,
+    its bytes unchanged.
 
     With ``max_bytes``, a part written anew is rolled over into further
     parts as it is written: once the bytes written to it
@@ -627,13 +662,13 @@ def write_non_event_rows(
         )
     sources = package.sources()
     held = _held_schema(file, at)
-    derived = _as_registry(sources.rows)
     if folder:
-        _write_parts(file, at, derived, sources.unread, max_bytes)
+        _write_parts(file, sources, max_bytes)
         return file
     schema = REGISTRY_SCHEMA if held is None else _with_registry_fields(held)
     with RegistryWriter(file) as writer:
-        writer.write(_aligned(derived, schema))
+        for rows in sources.batches():
+            writer.write(_aligned(_as_registry(rows), schema))
         if held is not None:
             for rows in _batches(file):
                 non_event = is_non_event(_strings(rows, "kind"))
@@ -693,14 +728,37 @@ def _batches(file: Path) -> Iterator[pa.Table]:
             yield pa.Table.from_batches([batch])
 
 
-def _non_events_of(file: Path) -> pa.Table:
-    """The non-event rows of a Parquet file, in its order and columns, read
-    batch by batch."""
-    schema = pq.read_schema(file).remove_metadata()
-    parts = [schema.empty_table()]
-    for rows in _batches(file):
-        parts.append(rows.filter(is_non_event(_strings(rows, "kind"))))
-    return pa.concat_tables(parts).replace_schema_metadata(None)
+def _non_event_batches(
+    file: Path, columns: Sequence[str] | None = None
+) -> Iterator[pa.Table]:
+    """The non-event rows of a Parquet file, batch by batch, in its order:
+    every column, or only those of ``columns`` it holds (``kind`` among
+    them)."""
+    names = pq.read_schema(file).names
+    read = None if columns is None else [name for name in columns if name in names]
+    with pq.ParquetFile(file) as reader:
+        for batch in reader.iter_batches(batch_size=_ROW_GROUP_SIZE, columns=read):
+            rows = pa.Table.from_batches([batch]).replace_schema_metadata(None)
+            yield rows.filter(is_non_event(_strings(rows, "kind")))
+
+
+class _PartRows:
+    """The non-event rows of a part, every column, taken run by run in its
+    order; a batch of them held at a time."""
+
+    def __init__(self, file: Path) -> None:
+        self._rows = pq.read_schema(file).remove_metadata().empty_table()
+        self._batches = _non_event_batches(file)
+
+    def take(self, count: int) -> pa.Table:
+        """The next ``count`` rows, fewer where the part ends."""
+        while len(self._rows) < count:
+            rows = next(self._batches, None)
+            if rows is None:
+                break
+            self._rows = pa.concat_tables([self._rows, rows])
+        taken, self._rows = self._rows.slice(0, count), self._rows.slice(count)
+        return taken
 
 
 def _refuse_other_column_types(schema: pa.Schema, at: str) -> None:
@@ -718,11 +776,6 @@ def _refuse_other_column_types(schema: pa.Schema, at: str) -> None:
             )
 
 
-_PART = "\x00part"
-"""The column naming each row's part while the parts are rewritten; its NUL
-keeps it apart from the further columns a registry may hold."""
-
-
 def _row_keys(table: pa.Table) -> pa.Array:
     """A key per non-event row, its ``location`` resolved against the
     package root and its ``id``; null where either is."""
@@ -733,34 +786,72 @@ def _row_keys(table: pa.Table) -> pa.Array:
     )
 
 
-def _placed(derived: pa.Table, held: pa.Table, first: str) -> pa.Table:
-    """The derived non-event rows, in their order, each with the part of the
-    first held row of its key (:func:`_row_keys`), in the parts' order, else
-    ``first``."""
-    keys = _row_keys(held)
-    holding = pa.table({"key": keys, _PART: held[_PART]}).filter(pc.is_valid(keys))
-    firsts = holding.group_by("key", use_threads=False).aggregate([(_PART, "first")])
-    found = pc.index_in(_row_keys(derived), value_set=firsts["key"])
-    parts = pc.fill_null(firsts[f"{_PART}_first"].take(found), first)
-    return derived.append_column(_PART, parts)
-
-
-def _of_part(table: pa.Table, part: str) -> pa.Table:
-    return table.filter(pc.equal(table[_PART], part)).drop_columns([_PART])
-
-
 def _same_rows(before: pa.Table, after: pa.Table) -> bool:
-    """Whether two runs of non-event rows hold the same rows in the same
-    order, cell for cell. A rewrite writes its rows in an order that depends
-    only on the package's sources, so that an unchanged part compares equal;
-    rows merely in another order cost one rewrite."""
+    """Whether a run of a part's non-event rows and the run of rows written
+    in their place hold the same rows in the same order, cell for cell,
+    ``after`` read in the columns of ``before``, a column it lacks null. A
+    rewrite writes its rows in an order that depends only on the package's
+    sources, so that an unchanged part compares equal; rows merely in
+    another order cost one rewrite."""
     if len(before) != len(after):
         return False
     try:
-        after = after.select(before.column_names).cast(before.schema)
-    except (KeyError, pa.ArrowInvalid, pa.ArrowNotImplementedError):
+        after = _aligned(after, before.schema)
+    except (pa.ArrowInvalid, pa.ArrowNotImplementedError):
         return False
     return before.equals(after)
+
+
+@dataclass
+class _PartState:
+    """What the rewrite knows of a part's non-event rows: how many it holds,
+    how many lie at a manifest or table that could not be read, whether
+    those come first, and how many derived rows go into it."""
+
+    rows: int = 0
+    unread: int = 0
+    unread_first: bool = True
+    derived: int = 0
+    differs: bool = False
+
+
+def _count(mask: pa.Array) -> int:
+    """How many rows a mask without nulls flags."""
+    return pc.sum(mask.cast(pa.int64())).as_py() or 0
+
+
+class _Placing:
+    """The part of each derived non-event row: that of the first held row of
+    its key (:func:`_row_keys`), in the parts' order, else the first part.
+    Only the held rows' keys are held, each with its part."""
+
+    def __init__(self, files: Sequence[Path], unread: Iterable[str]) -> None:
+        keys = [pa.array([], pa.string())]
+        parts = [pa.array([], pa.int64())]
+        self.states = [_PartState() for _ in files]
+        for index, file in enumerate(files):
+            state = self.states[index]
+            for rows in _non_event_batches(file, ("kind", "location", "id")):
+                key = _row_keys(rows)
+                valid = pc.is_valid(key)
+                keys.append(key.filter(valid))
+                parts.append(pa.repeat(pa.scalar(index, pa.int64()), _count(valid)))
+                at = _at_unread(rows, unread)
+                others = pc.cumulative_sum(pc.invert(at).cast(pa.int64()))
+                before = pc.add(others, state.rows - state.unread)
+                if pc.any(pc.and_(at, pc.greater(before, 0))).as_py():
+                    state.unread_first = False
+                state.rows += len(rows)
+                state.unread += _count(at)
+        held = pa.concat_arrays(keys)
+        firsts = _firsts(_dense(held))
+        self._keys = held.take(firsts)
+        self._parts = pa.concat_arrays(parts).take(firsts)
+
+    def parts(self, derived: pa.Table) -> pa.Array:
+        """The part of each derived row, by its index."""
+        found = pc.index_in(_row_keys(derived), value_set=self._keys)
+        return pc.fill_null(self._parts.take(found), 0)
 
 
 _BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -824,6 +915,7 @@ class _RollingPart:
             self._rows += len(head)
             if (
                 self._max is not None
+                and len(head)
                 and self._rows % _ROW_GROUP_SIZE == 0
                 and self._writer.bytes_written >= self._max
             ):
@@ -858,42 +950,51 @@ class _RollingPart:
             file.unlink(missing_ok=True)
 
 
-def _write_parts(
-    folder: Path,
-    at: str,
-    derived: pa.Table,
-    unread: Iterable[str],
-    max_bytes: int | None,
-) -> None:
+def _write_parts(folder: Path, sources: _Sources, max_bytes: int | None) -> None:
     """Rewrite the non-event rows of a registry in parts, in the parts
-    holding them (:func:`write_non_event_rows`), holding the parts'
-    non-event rows and a batch of event rows at a time."""
+    holding them (:func:`write_non_event_rows`).
+
+    The parts' non-event rows and the derived rows are read batch by batch:
+    once to place each derived row and find the parts it changes, once more
+    for each part written. Only the held rows' keys with their parts are
+    held, and a batch of rows of each part compared or written."""
     files = table_files(folder)
-    names = [f"{at}{file.name}" for file in files]
-    held = [_non_events_of(file) for file in files]
-    keys = pa.table(
-        {
-            "location": pa.concat_arrays([_strings(t, "location") for t in held]),
-            "id": pa.concat_arrays([_strings(t, "id") for t in held]),
-            _PART: pa.concat_arrays(
-                [
-                    pa.repeat(pa.scalar(name), len(t))
-                    for name, t in zip(names, held, strict=True)
-                ]
-            ),
-        }
-    )
-    placed = _placed(derived, keys, names[0])
-    for file, name, before in zip(files, names, held, strict=True):
-        after = pa.concat_tables(
-            [before.filter(_at_unread(before, unread)), _of_part(placed, name)],
-            promote_options="default",
-        )
-        if _same_rows(before, after):
+    placing = _Placing(files, sources.unread)
+    states = placing.states
+    readers: dict[int, _PartRows] = {}
+    for rows in sources.batches():
+        rows = _as_registry(rows)
+        parts = placing.parts(rows)
+        for index in pc.unique(parts).to_pylist():
+            state = states[index]
+            mine = rows.filter(pc.equal(parts, index))
+            state.derived += len(mine)
+            if state.differs or not state.unread_first:
+                continue
+            if index not in readers:
+                readers[index] = _PartRows(files[index])
+                readers[index].take(state.unread)
+            if not _same_rows(readers[index].take(len(mine)), mine):
+                state.differs = True
+    readers.clear()
+    for index, (file, state) in enumerate(zip(files, states, strict=True)):
+        if (
+            state.unread_first
+            and not state.differs
+            and state.rows == state.unread + state.derived
+        ):
             continue
         schema = _with_registry_fields(pq.read_schema(file).remove_metadata())
         with _RollingPart(file, max_bytes) as writer:
-            writer.write(_aligned(after, schema))
+            for rows in _non_event_batches(file):
+                writer.write(
+                    _aligned(rows.filter(_at_unread(rows, sources.unread)), schema)
+                )
+            for rows in sources.batches():
+                rows = _as_registry(rows)
+                writer.write(
+                    _aligned(rows.filter(pc.equal(placing.parts(rows), index)), schema)
+                )
             for rows in _batches(file):
                 events = pc.invert(is_non_event(_strings(rows, "kind")))
                 writer.write(_aligned(rows.filter(events), schema))
@@ -929,7 +1030,8 @@ def stale_non_event_rows(
     file, at = package.registry_file()
     sources = package.sources()
     stale = _StaleRows(_held_non_events(file, at), at, sources.unread)
-    stale.feed(sources.rows)
+    for rows in sources.batches():
+        stale.feed(rows)
     return stale.problems()
 
 

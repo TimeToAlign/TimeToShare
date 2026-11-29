@@ -4700,7 +4700,13 @@ base 36 they equal the file's SHA-256 digest (`hashlib`) divided by
 36^37, the first 13 of its 50 base-36 digits. A name that followed the rows rather than the bytes,
 or a part cut after being written, fails this. The registry is then not
 stale, and a second write leaves every file's bytes unchanged (rows stay
-in their parts; an unchanged part is not written). Without `max_bytes`
+in their parts; an unchanged part is not written). The package's tables
+are read in batches of 4 rows too (the package module's batch size
+lowered), so the derived MatchClaim and Parse rows reach the writer and
+the comparison of an unchanged part in batches of their own, whose
+boundaries fall elsewhere than the parts' row groups: a comparison or a
+write that needed the derived rows whole, or one batch per part, fails
+the byte equality. Without `max_bytes`
 the same package gets one part holding all 27 rows, the event part
 unchanged; `max_bytes` 0 is refused with `max_bytes must be positive, not
 0` before anything is written.

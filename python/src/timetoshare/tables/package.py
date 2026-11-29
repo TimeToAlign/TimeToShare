@@ -1685,22 +1685,31 @@ class _Check:
             ),
         )
 
-    def _expected_non_event_rows(self, claims: pa.Table, parses: pa.Table) -> pa.Table:
+    def _expected_non_event_rows(
+        self, claims: pa.Table, parses: pa.Table
+    ) -> Iterator[pa.Table]:
         """The non-event rows the manifests, the MatchClaim tables and the
         Parse table give, each manifest's at its path from the root,
-        each table's at its entry's URL."""
-        parts = [
-            non_event_rows_of(manifest.bare, manifest.file)
-            for manifest in self.manifests
-        ]
+        each table's at its entry's URL: the manifests' at once, then the
+        tables' batch by batch."""
+        yield pa.concat_tables(
+            [
+                _NON_EVENT_ROW.empty_table(),
+                *(
+                    non_event_rows_of(manifest.bare, manifest.file)
+                    for manifest in self.manifests
+                ),
+            ]
+        )
         urls = pa.array([entry.url for entry in self.entries], pa.string())
         numbers = pa.array([entry.index for entry in self.entries], pa.int64())
         for table, kind in ((claims, "MatchClaim"), (parses, "Parse")):
-            locations = urls.take(
-                pc.index_in(_array(table, "entry"), value_set=numbers)
-            )
-            parts.append(table_non_event_rows(_array(table, "id"), kind, locations))
-        return pa.concat_tables(parts) if parts else _NON_EVENT_ROW.empty_table()
+            for start in range(0, len(table), _BATCH_ROWS):
+                rows = table.slice(start, _BATCH_ROWS)
+                locations = urls.take(
+                    pc.index_in(_array(rows, "entry"), value_set=numbers)
+                )
+                yield table_non_event_rows(_array(rows, "id"), kind, locations)
 
     def _stale(self, registry: pa.Table, claims: pa.Table, parses: pa.Table) -> None:
         """The registry's non-event rows against the rows the sources give
@@ -1713,10 +1722,10 @@ class _Check:
         held = non_events.select([*_NON_EVENT_ROW.names, "row"]).append_column(
             "file", pa.array(self.names, pa.string()).take(non_events["file"])
         )
-        expected = self._expected_non_event_rows(claims, parses)
-        self.problems.found.extend(
-            stale_problems(held, expected, entry.url, self.unread)
-        )
+        stale = _StaleRows(held, entry.url, self.unread)
+        for rows in self._expected_non_event_rows(claims, parses):
+            stale.feed(rows)
+        self.problems.found.extend(stale.problems())
 
     def _across(self, claims: pa.Table) -> None:
         """A MatchClaim whose two timelines are held, but by no one manifest."""
