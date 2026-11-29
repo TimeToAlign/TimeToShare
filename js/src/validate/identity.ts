@@ -18,6 +18,7 @@ import {
   timelineFlowProblems,
 } from "./flow.js";
 import { MEASURE_VIEWS, timelineMapProblems, timelineMaps } from "./maps.js";
+import { metricMapsProblems } from "./metric.js";
 import { orderProblems } from "./order.js";
 import { timelineSegmentProblems } from "./segments.js";
 import {
@@ -156,10 +157,11 @@ function* memberProblems(
  * segment lines; then the IDs unique across the manifest (the roots' trees,
  * the group IDs, the MeasureMap IDs, the named timestamps' IDs, the elisions'
  * IDs, the named MatchStamps' IDs each followed by its alignment anchors'
- * IDs, the resources', the FlowMaps' and the virtual timelines' IDs, and
- * last the manifest ID); then group members, graphical orders, named
- * timestamps, elisions, named MatchStamps, resources, FlowMaps, virtual
- * timelines and the property `flow`.
+ * IDs, the resources', the FlowMaps' and the virtual timelines' IDs, the
+ * metric maps' each followed by those of its readings, oscillators and tempo
+ * maps, and last the manifest ID); then group members, graphical orders,
+ * named timestamps, elisions, named MatchStamps, resources, FlowMaps,
+ * virtual timelines, the property `flow` and the metric maps.
  */
 export function* identityProblems(manifest: JsonObject): Generator<SchemaValidationError> {
   const roots = entries(manifest, "timelines");
@@ -198,6 +200,7 @@ export function* identityProblems(manifest: JsonObject): Generator<SchemaValidat
   yield* resourceProblems(manifest);
   yield* flowMapProblems(manifest);
   yield* flowRuleProblems(manifest);
+  yield* metricMapsProblems(manifest);
 }
 
 /**

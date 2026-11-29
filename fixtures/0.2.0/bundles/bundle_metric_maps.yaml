@@ -1,0 +1,718 @@
+"@context":
+  "@version": 1.1
+  actor:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#actor"
+    "@type": "@id"
+  basis:
+    "@id": "http://www.w3.org/ns/prov#hadPrimarySource"
+    "@type": "@id"
+  belief:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#belief"
+    "@type": "@vocab"
+  beliefs: "https://timetoalign.github.io/timetoshare/ns#beliefs"
+  broad: "http://www.w3.org/2004/02/skos/core#broadMatch"
+  children: "@included"
+  close: "http://www.w3.org/2004/02/skos/core#closeMatch"
+  date:
+    "@id": "http://purl.org/dc/terms/date"
+    "@type": "http://www.w3.org/2001/XMLSchema#date"
+  exact: "http://www.w3.org/2004/02/skos/core#exactMatch"
+  "false": "https://timetoalign.github.io/timetoshare/ns#False"
+  groups: "@included"
+  id: "@id"
+  imported: "https://timetoalign.github.io/timetoshare/ns#Imported"
+  inferred: "https://timetoalign.github.io/timetoshare/ns#Inferred"
+  label: "http://www.w3.org/2000/01/rdf-schema#label"
+  list: "@list"
+  manual: "https://timetoalign.github.io/timetoshare/ns#Manual"
+  match:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#match"
+    "@type": "@vocab"
+  method:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#method"
+    "@type": "@vocab"
+  narrow: "http://www.w3.org/2004/02/skos/core#narrowMatch"
+  note: "http://www.w3.org/2000/01/rdf-schema#comment"
+  property:
+    "@id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate"
+    "@type": "@vocab"
+  provenance:
+    "@reverse": "http://www.w3.org/1999/02/22-rdf-syntax-ns#subject"
+  reconciled: "https://timetoalign.github.io/timetoshare/ns#Reconciled"
+  regions: "@included"
+  related: "http://www.w3.org/2004/02/skos/core#relatedMatch"
+  service:
+    "@id": "https://timetoalign.github.io/timetoshare/ns#service"
+    "@type": "@id"
+  stated_by:
+    "@id": "http://www.w3.org/ns/prov#wasAttributedTo"
+    "@type": "@id"
+  statements: "@nest"
+  timelines: "@included"
+  "true": "https://timetoalign.github.io/timetoshare/ns#True"
+  type: "@type"
+  unlikely: "https://timetoalign.github.io/timetoshare/ns#Unlikely"
+  value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#object"
+groups: []
+measure_maps: []
+meta:
+  generator: "timetoalign 1.2.0 (f360e04a)"
+metric_maps:
+  -
+    hypermeters:
+      ritmo_di_quattro_battute:
+        layers:
+          -
+            pulse: [3, 4]
+            role: hyperbeat
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+          -
+            grouping: 2
+            name: "ritmo di quattro battute"
+            role: hypermeasure
+            weight: 1
+      ritmo_di_tre_battute:
+        layers:
+          -
+            pulse: [3, 4]
+            role: hyperbeat
+            weight: 1
+          -
+            grouping: 3
+            name: "ritmo di tre battute"
+            role: hypermeasure
+            weight: 1
+    id: "#metric_map_0e1r5t8y2ui4o"
+    meters:
+      one_in_a_bar:
+        layers:
+          -
+            pulse: [1, 4]
+            weight: 1
+          -
+            grouping: 3
+            role: [beat, measure]
+            weight: 1
+    readings:
+      -
+        id: "#reading_1p7j3e9y5wb0d"
+        name: "the edition's markings"
+        oscillators:
+          -
+            id: "#oscillator_0k3f9a2m7xq1b"
+            meter: one_in_a_bar
+            provenance:
+              -
+                method: inferred
+                note: "tempo indication, dotted half = 116"
+          -
+            from:
+              "#oscillator_0k3f9a2m7xq1b":
+                measure: 177
+            hypermeter: ritmo_di_tre_battute
+            id: "#oscillator_1c8v5n0r4hd2e"
+            provenance:
+              -
+                method: imported
+                note: "'Ritmo di tre battute', as this edition prints it"
+            until:
+              "#oscillator_0k3f9a2m7xq1b":
+                measure: 234
+          -
+            from:
+              "#oscillator_0k3f9a2m7xq1b":
+                measure: 234
+            hypermeter: ritmo_di_quattro_battute
+            id: "#oscillator_2m6t1z9w3yp7s"
+            provenance:
+              -
+                method: imported
+                note: "'Ritmo di quattro battute', as this edition prints it"
+      -
+        id: "#reading_2u4h6c1o8zg3r"
+        name: Jo
+        oscillators:
+          -
+            from:
+              "#oscillator_0k3f9a2m7xq1b":
+                measure: 9
+            hypermeter: ritmo_di_quattro_battute
+            id: "#oscillator_3h0b7g5k2uj8x"
+            provenance:
+              -
+                method: manual
+                note: "implied; no marking in the edition"
+            until:
+              "#oscillator_0k3f9a2m7xq1b":
+                measure: 177
+        varies: "#reading_1p7j3e9y5wb0d"
+      -
+        id: "#reading_3f5n0q7i2lk9a"
+        name: "hypothetical analyst (bar numbers invented for the example)"
+        oscillators:
+          -
+            from:
+              "#oscillator_0k3f9a2m7xq1b":
+                measure: 56
+            hypermeter:
+              cycle_shift: [3, 4]
+              overrides: true
+              use: ritmo_di_quattro_battute
+            id: "#oscillator_4q9d3f6l1ci5n"
+            provenance:
+              -
+                method: manual
+            until:
+              "#oscillator_0k3f9a2m7xq1b":
+                measure: 76
+        varies: "#reading_2u4h6c1o8zg3r"
+    tempo_maps:
+      -
+        entries:
+          -
+            at:
+              "#oscillator_0k3f9a2m7xq1b":
+                measure: 1
+            bpm: 116
+            per: [3, 4]
+        id: "#tempo_map_0a9s3d7f1gh5j"
+        kind: tempo_indication
+    timeline: "#clt_0g4k1m9p2qz7c"
+  -
+    hypermeters:
+      four_bars:
+        layers:
+          -
+            pulse: [1, 1]
+            role: hyperbeat
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+          -
+            grouping: 2
+            role: hypermeasure
+            weight: 1
+      sixteen_bars:
+        layers:
+          -
+            pulse: [1, 1]
+            role: hyperbeat
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+          -
+            grouping: 2
+            role: hypermeasure
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+      thirty_two_bars:
+        layers:
+          -
+            pulse: [1, 1]
+            role: hyperbeat
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+          -
+            grouping: 2
+            role: hypermeasure
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+    id: "#metric_map_1b5n7c3x9kd2w"
+    meters:
+      four_four:
+        layers:
+          -
+            pulse: [1, 4]
+            role: beat
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+          -
+            grouping: 2
+            role: measure
+            weight: 1
+    readings:
+      -
+        id: "#reading_2k8f4h6d0sl3q"
+        name: "form hierarchy read as hypermeter"
+        oscillators:
+          -
+            from: 0.061
+            id: "#oscillator_5r1t7y3u9io2p"
+            meter: four_four
+          -
+            from:
+              "#oscillator_5r1t7y3u9io2p":
+                measure: 1
+            hypermeter:
+              start_beat: 16
+              use: sixteen_bars
+            id: "#oscillator_6a2s8d4f0gh1j"
+            until:
+              "#oscillator_5r1t7y3u9io2p":
+                measure: 18
+          -
+            from:
+              "#oscillator_5r1t7y3u9io2p":
+                measure: 18
+            hypermeter: four_bars
+            id: "#oscillator_7k3l9z5x1cv4b"
+            until:
+              "#oscillator_5r1t7y3u9io2p":
+                measure: 22
+          -
+            from:
+              "#oscillator_5r1t7y3u9io2p":
+                measure: 22
+            hypermeter: thirty_two_bars
+            id: "#oscillator_8n4m0q6w2er5t"
+        provenance:
+          -
+            basis: [bass_kick.tla]
+            method: inferred
+            note: "nested units of the form hierarchy, built up in twos"
+    tempo_maps:
+      -
+        entries:
+          -
+            at: 0.061
+            bpm: 160
+            per: [1, 4]
+        id: "#tempo_map_3y7u1i5o9pa6s"
+        kind: steady
+    timeline: "#cpt_0w6b2n8v4xj3l"
+  -
+    id: "#metric_map_2v6b0n4m8qw3e"
+    meters:
+      four_four:
+        layers:
+          -
+            pulse: [1, 4]
+            role: beat
+            weight: 1
+          -
+            grouping: 4
+            role: measure
+            weight: 1
+    readings:
+      -
+        id: "#reading_4r8t2y6u0io5p"
+        oscillators:
+          -
+            from: 0.082
+            id: "#oscillator_9a3s7d1f5gh8j"
+            meter:
+              start_beat: 3
+              use: four_four
+        provenance:
+          -
+            basis: [rekordbox.xml]
+            method: imported
+            note: "the TEMPO row"
+    tempo_maps:
+      -
+        entries:
+          -
+            at: 0.082
+            bpm: 160
+            per: [1, 4]
+        id: "#tempo_map_5k9l3z7x1cv0b"
+        kind: steady
+    timeline: "#cpt_1h5j9k3l7zx2c"
+  -
+    id: "#metric_map_6d0f4g8h2jk5l"
+    meters:
+      four_beats:
+        layers:
+          -
+            pulse: unknown
+            role: beat
+            weight: 1
+          -
+            grouping: 4
+            role: measure
+            weight: 1
+    readings:
+      -
+        id: "#reading_7z1x5c9v3bn6m"
+        oscillators:
+          -
+            from: 0.59
+            id: "#oscillator_0q4w8e2r6ty9u"
+            meter:
+              start_beat: 2
+              use: four_beats
+        provenance:
+          -
+            basis: [RWC_C025B.csv]
+            method: imported
+            note: "the beat labels"
+    tempo_maps:
+      -
+        id: "#tempo_map_8i2o6p0a4sd7f"
+        kind: observed
+        per: pulse
+        times: [0.59, 1.78, 2.87, 4.01, 5.17]
+    timeline: "#cpt_2n6m0q4w8er1t"
+  -
+    hypermeters:
+      four_bars:
+        layers:
+          -
+            pulse: [1, 1]
+            role: hyperbeat
+            weight: 1
+          -
+            grouping: 2
+            name: "two bars"
+            weight: 1
+          -
+            grouping: 2
+            role: hypermeasure
+            weight: 1
+    id: "#metric_map_9c3v7b1n5mq8w"
+    meters:
+      alla_breve:
+        layers:
+          -
+            pulse: [1, 4]
+            weight: 1
+          -
+            grouping: 2
+            role: beat
+            weight: 1
+          -
+            grouping: 2
+            role: measure
+            weight: 1
+      backbeat:
+        layers:
+          -
+            pulse: [1, 4]
+            role: beat
+            weight: 1
+          -
+            grouping: 2
+            name: backbeat
+            phase_shift: [1, 4]
+            weight: 2
+          -
+            grouping: 2
+            role: measure
+            weight: 1
+      beats_only:
+        layers:
+          -
+            pulse: [1, 4]
+            role: beat
+            weight: 1
+          -
+            grouping: 4
+            role: measure
+            weight: 1
+      common_time:
+        layers:
+          -
+            pulse: [1, 16]
+            weight: 1
+          -
+            grouping: 2
+            name: eighth
+            weight: 1
+          -
+            grouping: 2
+            name: quarter
+            role: beat
+            weight: 1
+          -
+            grouping: 2
+            name: half
+            weight: 1
+          -
+            grouping: 2
+            role: measure
+            weight: 1
+      fast_three_eight:
+        layers:
+          -
+            pulse: [1, 8]
+            weight: 1
+          -
+            grouping: 3
+            role: [beat, measure]
+            weight: 1
+      five_eight:
+        layers:
+          -
+            pulse: [1, 8]
+            weight: 1
+          -
+            grouping: [3, 2]
+            role: beat
+            weight: 1
+          -
+            grouping: 2
+            role: measure
+            weight: 1
+      four_four:
+        layers:
+          -
+            pulse: [1, 4]
+            role: beat
+            weight: 1
+          -
+            grouping: 2
+            name: half
+            weight: 1
+          -
+            grouping: 2
+            role: measure
+            weight: 1
+      gotham_2_2_2_3:
+        layers:
+          -
+            pulse: [1, 8]
+            weight: 1
+          -
+            grouping: [2, 2, 2, 3]
+            role: beat
+            weight: 1
+          -
+            grouping: 2
+            name: half
+            weight: 1
+          -
+            grouping: 2
+            role: measure
+            weight: 1
+      quarters_and_dotted_quarters:
+        layers:
+          -
+            pulse: [1, 8]
+            weight: 1
+          -
+            grouping: 2
+            name: quarter
+            weight: 1
+          -
+            grouping:
+              - [3, 2]
+            name: "dotted quarter"
+            role: beat
+            weight: 1
+          -
+            grouping: 2
+            role: measure
+            weight: 1
+      slow_three_eight:
+        layers:
+          -
+            pulse: [1, 8]
+            role: beat
+            weight: 1
+          -
+            grouping: 3
+            role: measure
+            weight: 1
+      tempus_perfectum_prolatio_maior:
+        layers:
+          -
+            name: minim
+            pulse: [1, 2]
+            weight: 1
+          -
+            grouping: 3
+            name: "semibreve (prolatio maior)"
+            role: beat
+            weight: 1
+          -
+            grouping: 3
+            name: "breve (tempus perfectum)"
+            role: measure
+            weight: 1
+      three_four:
+        layers:
+          -
+            pulse: [1, 4]
+            role: beat
+            weight: 1
+          -
+            grouping: 3
+            role: measure
+            weight: 1
+      three_two:
+        layers:
+          -
+            pulse: [1, 4]
+            weight: 1
+          -
+            grouping: 2
+            name: half
+            role: beat
+            weight: 1
+          -
+            grouping: 3
+            name: "3/2 measure"
+            role: measure
+            weight: 1
+      tresillo:
+        layers:
+          -
+            pulse: [1, 8]
+            weight: 1
+          -
+            grouping: [3, 3, 2]
+            role: beat
+            weight: 1
+          -
+            grouping: 3
+            role: measure
+            weight: 1
+      with_half_bar:
+        layers:
+          -
+            pulse: [1, 4]
+            role: beat
+            weight: 1
+          -
+            grouping: 2
+            weight: 1
+          -
+            grouping: 2
+            role: measure
+            weight: 1
+    readings:
+      -
+        id: "#reading_1e5r9t3y7ui0o"
+        name: "a change of meter"
+        oscillators:
+          -
+            id: "#oscillator_3j7k1l5z9xc2v"
+            meter: four_four
+            until:
+              measure: 3
+          -
+            from:
+              "#oscillator_3j7k1l5z9xc2v":
+                measure: 3
+            id: "#oscillator_4b8n2m6q0we3r"
+            meter: three_four
+      -
+        id: "#reading_2p6a0s4d8fg1h"
+        name: "a 3/2 over bars 2 and 3 of a 3/4"
+        oscillators:
+          -
+            id: "#oscillator_5t9y3u7i1op4a"
+            meter: three_four
+          -
+            from:
+              "#oscillator_5t9y3u7i1op4a":
+                measure: 2
+            id: "#oscillator_6s0d4f8g2hj5k"
+            meter: three_two
+            until:
+              measure: 2
+    tempo_maps:
+      -
+        entries:
+          -
+            at:
+              "#oscillator_3j7k1l5z9xc2v":
+                measure: 12
+            bpm: 60
+            mean_at: [17, 32]
+            per: [1, 16]
+            to_bpm: 63
+        id: "#tempo_map_7l1z5x9c3vb6n"
+        kind: modelled
+    timeline: "#clt_3g7h1j5k9lz0x"
+name: "Metric maps"
+resources: []
+timelines:
+  -
+    children: []
+    conversion_maps: []
+    flow_control: []
+    id: "#clt_0g4k1m9p2qz7c"
+    is_segment_line: false
+    length: null
+    locked: false
+    meta: {}
+    name: "Beethoven, Symphony No. 9, ii"
+    number_type: fraction
+    regions: []
+    unit: quarters
+  -
+    children: []
+    conversion_maps: []
+    flow_control: []
+    id: "#clt_3g7h1j5k9lz0x"
+    is_segment_line: false
+    length: null
+    locked: false
+    meta: {}
+    name: "Meters of one bar"
+    number_type: fraction
+    regions: []
+    unit: quarters
+  -
+    children: []
+    conversion_maps: []
+    flow_control: []
+    id: "#cpt_0w6b2n8v4xj3l"
+    is_segment_line: false
+    length: null
+    locked: false
+    meta: {}
+    name: "Bass Kick"
+    number_type: float
+    regions: []
+    unit: seconds
+  -
+    children: []
+    conversion_maps: []
+    flow_control: []
+    id: "#cpt_1h5j9k3l7zx2c"
+    is_segment_line: false
+    length: null
+    locked: false
+    meta: {}
+    name: "See Me Coming"
+    number_type: float
+    regions: []
+    unit: seconds
+  -
+    children: []
+    conversion_maps: []
+    flow_control: []
+    id: "#cpt_2n6m0q4w8er1t"
+    is_segment_line: false
+    length: null
+    locked: false
+    meta: {}
+    name: "RWC C025B"
+    number_type: float
+    regions: []
+    unit: seconds
+timetoshare: "0.2.0"

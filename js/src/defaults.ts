@@ -28,6 +28,9 @@ import { exactValue, sameRational } from "./numbers/exact.js";
  * absence meaning no limit. Every FlowMap has the keys of `flow_map` and
  * every virtual timeline those of `virtual_timeline`; the manifest's
  * `flow_maps` and `virtual_timelines` have no default and are never added.
+ * Every layer of a metric map's meters and hypermeters has the keys of
+ * `metric_layer`; the manifest's `metric_maps` has no default and is never
+ * added.
  * Every named timestamp of
  * `graphical.timestamps` has the keys of `timestamp`, a match timestamp
  * (`matchstamp: true`) those of `match_timestamp` instead, and every
@@ -72,6 +75,7 @@ export const DEFAULTS = {
   match_timestamp: { display: ["cross_section"], groupstamp: false },
   alignment_anchor: { display: ["line"] },
   elision: { display: ["ellipsis", "name"] },
+  metric_layer: { weight: 1 },
 } as const;
 
 type Kind = keyof typeof DEFAULTS;
@@ -123,6 +127,16 @@ function visitManifest(manifest: unknown, pass: Pass): void {
   for (const measureMap of objects(manifest, "measure_maps")) pass(measureMap, "measure_map");
   for (const flowMap of objects(manifest, "flow_maps")) pass(flowMap, "flow_map");
   for (const virtual of objects(manifest, "virtual_timelines")) pass(virtual, "virtual_timeline");
+  for (const metricMap of objects(manifest, "metric_maps")) {
+    for (const member of ["meters", "hypermeters"]) {
+      const definitions = metricMap[member];
+      if (!isJsonObject(definitions)) continue;
+      for (const definition of Object.values(definitions)) {
+        if (!isJsonObject(definition)) continue;
+        for (const layer of objects(definition, "layers")) pass(layer, "metric_layer");
+      }
+    }
+  }
   const { graphical } = manifest;
   if (!isJsonObject(graphical)) return;
   pass(graphical, "graphical");

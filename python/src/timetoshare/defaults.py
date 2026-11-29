@@ -65,6 +65,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     "match_timestamp": {"display": ["cross_section"], "groupstamp": False},
     "alignment_anchor": {"display": ["line"]},
     "elision": {"display": ["ellipsis", "name"]},
+    "metric_layer": {"weight": 1},
 }
 """The default of every key that has one, by the kind of object holding it.
 
@@ -76,7 +77,9 @@ destination of a jump those of ``jump_destination``; a destination's
 ``repeat_count`` has no default, its absence meaning no limit. Every FlowMap
 has the keys of ``flow_map`` and every virtual timeline those of
 ``virtual_timeline``; the manifest's ``flow_maps`` and ``virtual_timelines``
-have no default and are never added. Every named timestamp of
+have no default and are never added. Every layer of a metric map's meters
+and hypermeters has the keys of ``metric_layer``; the manifest's
+``metric_maps`` has no default and is never added. Every named timestamp of
 ``graphical.timestamps`` has the keys of ``timestamp``, a match timestamp
 (``matchstamp: true``) those of ``match_timestamp`` instead, every
 alignment anchor of a named MatchStamp those of ``alignment_anchor``, and
@@ -152,6 +155,15 @@ def _visit_manifest(manifest: Any, apply: _Pass) -> None:
         apply(flow_map, "flow_map")
     for virtual in _objects(manifest, "virtual_timelines"):
         apply(virtual, "virtual_timeline")
+    for metric_map in _objects(manifest, "metric_maps"):
+        for member in ("meters", "hypermeters"):
+            definitions = metric_map.get(member)
+            if not isinstance(definitions, dict):
+                continue
+            for definition in definitions.values():
+                if isinstance(definition, dict):
+                    for layer in _objects(definition, "layers"):
+                        apply(layer, "metric_layer")
     graphical = manifest.get("graphical")
     if isinstance(graphical, dict):
         apply(graphical, "graphical")

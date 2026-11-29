@@ -480,9 +480,10 @@ def element_provenance(
     """Yield every provenance entry about an element itself, with its path.
 
     The entries of the flow-control elements, root by root, each timeline's
-    before its children's, then those of the FlowMaps: entries that name no
-    pair. An entry or a holder that is no object is passed over, so the walk
-    reads any value.
+    before its children's, then those of the FlowMaps, then those of the
+    metric maps, reading by reading, each reading's before its
+    oscillators': entries that name no pair. An entry or a holder that is no
+    object is passed over, so the walk reads any value.
     """
     if not isinstance(manifest, Mapping):
         return
@@ -510,6 +511,17 @@ def element_provenance(
         yield from visit(root, ("timelines", index))
     for index, flow_map in enumerate(_entries_of(manifest.get("flow_maps"))):
         yield from held(flow_map, ("flow_maps", index))
+    for index, metric_map in enumerate(_entries_of(manifest.get("metric_maps"))):
+        if not isinstance(metric_map, Mapping):
+            continue
+        for number, reading in enumerate(_entries_of(metric_map.get("readings"))):
+            at = ("metric_maps", index, "readings", number)
+            yield from held(reading, at)
+            if isinstance(reading, Mapping):
+                for place, oscillator in enumerate(
+                    _entries_of(reading.get("oscillators"))
+                ):
+                    yield from held(oscillator, (*at, "oscillators", place))
 
 
 def element_provenance_positions(manifest: Any) -> Iterator[Position]:
@@ -528,7 +540,8 @@ def used_prefixes(manifest: Mapping[str, Any]) -> list[str]:
     Every ``p`` of a ``p:rest`` (``rest`` not beginning with ``//``, ``p``
     none of the URI schemes ``info``, ``mailto``, ``tag`` and ``urn``) at
     every IRI position of every subject's statements and provenance and of
-    the provenance of every flow-control element and FlowMap.
+    the provenance of every flow-control element, FlowMap, reading and
+    oscillator.
     """
     found: set[str] = set()
     positions = (

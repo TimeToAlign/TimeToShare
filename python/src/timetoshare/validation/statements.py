@@ -12,8 +12,9 @@ holds its ID alone (``element_value``), a statement value is no float
 provenance entry repeats no earlier entry's pair (``provenance_duplicate``)
 and no actor holds two beliefs in one entry (``belief_actor``). An entry
 may match a stated pair or none: an entry of a pair not stated is a
-candidate. Last, the provenance of the flow-control elements and of the
-FlowMaps, whose entries name no pair: every compact IRI names a declared
+candidate. Last, the provenance of the flow-control elements, of the
+FlowMaps and of the readings and oscillators of the metric maps, whose
+entries name no pair: every compact IRI names a declared
 prefix (``iri``), every ``#`` reference an element (``dangling_target``), a
 date is a calendar day (``calendar_date``), then entry by entry no actor
 holds two beliefs (``belief_actor``). After them, rule by rule, the ``class``
@@ -268,7 +269,8 @@ def statement_rule_problems(
     The context rule over every subject, then the reserved keys of the
     manifest, the timelines and regions in subject order and the groups,
     each element's keys in code-point order, then the subject walk, then
-    the provenance of the flow-control elements and the FlowMaps, then the
+    the provenance of the flow-control elements, the FlowMaps, the readings
+    and the oscillators, then the
     ``class`` of each rule's selector. The manifest is taken with bare IDs
     and its statements and provenance as schema-checked; everything else is
     read wherever it has the expected type.

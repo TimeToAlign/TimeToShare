@@ -61,6 +61,7 @@ import {
 } from "./flow.js";
 import { membershipProblems, parentsOf } from "./identity.js";
 import { MEASURE_VIEWS, ownMapProblems, timelineMaps } from "./maps.js";
+import { metricMapsProblems } from "./metric.js";
 import {
   offsetRepresentation,
   ownRepresentation,
@@ -445,7 +446,8 @@ export class Proof {
       clean(matchstampProblems(manifest)) &&
       clean(resourceProblems(manifest, axes)) &&
       (flowMaps.length === 0 && virtual.length === 0 ? true : clean(flowMapProblems(manifest))) &&
-      clean(flowRuleProblems(manifest))
+      clean(flowRuleProblems(manifest)) &&
+      (entries(manifest, "metric_maps").length === 0 || clean(metricMapsProblems(manifest)))
     );
   }
 

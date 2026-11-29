@@ -409,6 +409,43 @@ export type Resource = Descriptor & {
   timelines: Id[];
 };
 /**
+ * A use of a definition: its name, or an object naming it in `use` that changes `start_beat` or `cycle_shift` for this oscillator and, in a reading that varies another, may state `overrides` (checked after the schema).
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricUse".
+ */
+export type MetricUse =
+  | string
+  | {
+      /**
+       * The name of the definition used, a meter's for `meter`, a hypermeter's for `hypermeter` (checked after the schema).
+       */
+      use: string;
+      start_beat?: MetricStartBeat;
+      /**
+       * Replaces the definition's `cycle_shift` for this oscillator.
+       */
+      cycle_shift?: MetricShift;
+      /**
+       * In a reading that varies another: `true` switches off, over this oscillator's stretch, every meter (for `meter`) or every hypermeter (for `hypermeter`) of the readings it varies; a definition's name switches off only their oscillators using that definition (checked after the schema).
+       */
+      overrides?: true | string;
+    };
+/**
+ * The beat an oscillator begins on where it does not begin where a cycle starts: the beat's label, counted through the list's whole cycle from 1, or a Fraction, a share of a beat (`[5, 3]`: two thirds through beat 1). Absent: the oscillator begins where a cycle starts.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricStartBeat".
+ */
+export type MetricStartBeat = number | FractionPositive;
+/**
+ * A shift of ticks: a Fraction in whole notes, so that it holds when a finer pulse is added; under a pulse of `unknown` note value, an integer count of pulses instead (checked after the schema).
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricShift".
+ */
+export type MetricShift = Fraction | number;
+/**
  * The type of an element of the drawing. Four types are the boxes, the containers of the drawing, each drawing a semantic container: the `block`, the whole drawing, draws the bundle; a `frame` draws a group; a `card` draws a timeline, one card per group that has the timeline as a member and one for an ungrouped root or a placed virtual timeline that is a member of no group, and an `ancestor_card` is the card of the root of a member that is a child timeline, drawn whole behind the frame of that member's group at the proportions of the root's own axis, shown unless a rule hides it; a `band` draws one facet of a timeline and holds what the timeline has of that facet, drawing nothing of its own; a root's flow control band lays out the flow control of the root's whole tree. The others are content and keep their semantic names: a root timeline's line (`timeline`, a group member's or an ungrouped root's, a virtual timeline's included), a child timeline's line at any depth (`child`), a conversion map (`map`), a region (`region`), a chunk (`chunk`, the segment of the line of a virtual timeline or of the root line of a switched card that one entry of its FlowMap plays, drawing nothing of its own; on a virtual timeline it holds the five bands of its window, which show what its source holds in its stretch and which the defaults hide), a break, a section break and a barline (`break`, `section_break`, `barline`, each a vertical line at its coordinate), a jump (`jump`, its arcs: one arc per destination whose place is not `by` 0, from the jump's coordinate to that place, hidden by default, and none for a destination whose manifestation is `volta`, which its fork shows; an arc is labelled with its destination's `label` alone, and the jump's own `name`, ID and `label` label the jump once, never each of its arcs, as its `label-display` lists them; no arc is drawn to a place that a `to` names where the element named is rejected, as a destination of a rejected jump may name one), the symbol of a flow-control element (`symbol`, the music-font glyphs of its manifestation or of its destinations' manifestations on the flow row; a jump target draws its symbol alone), a volta fork (`fork`, one per jump with destinations whose manifestation is `volta`, a stem splitting into one arrow per such destination, the first straight on and each further one bent further away from the line, each with its passes as text), a leader line (`leader`, the thin line joining a label moved to a further tier to its element), a wedge (a coordinate marker of a named timestamp of any timeline), a name in the name column (or the title of a group or of the manifest), any other text label, a segment's boundary tick on its segment line, or the tick where a chunk of a virtual timeline or of a switched card starts (`boundary`), a cross-section line (`cross_section`), the vertical line of a named timestamp across its timeline's line, children band and conversion-maps band and, for a member that is a child timeline, its ancestor lines, the line of an alignment anchor of a named MatchStamp (`alignment_anchor`, the shortest line between the cross-section lines of its two timestamps), an ancestor line of a member that is a child timeline (`ancestor`), the gap of an elision (`elision`), held by the line of the timeline the elision lies on, or by a group's frame where that timeline lies in the group, and the ellipsis of an elision, one centred in each drawing of its gap (`ellipsis`); an elision's ellipsis and labels are held by its gap, its labels as `label` elements.
  *
  * This interface was referenced by `Manifest`'s JSON-Schema
@@ -498,6 +535,13 @@ export type Coordinate =
       value: Fraction;
     };
 /**
+ * A role of a layer: `beat` and `measure` in a meter, `hyperbeat` and `hypermeasure` in a hypermeter.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricRole".
+ */
+export type MetricRole = "beat" | "measure" | "hyperbeat" | "hypermeasure";
+/**
  * One order of `graphical.order`, top to bottom, never reordered by a writer: a group's display order, a permutation of its members' IDs (each written as every ID is, `#` followed by the ID), or a timeline's band order, `line` (the timeline's own line) and any of its five facets `markers`, `conversion_maps`, `children`, `regions` and `flow_control`, each drawn as a band. A band order lists `line`; a facet it leaves out keeps the side of `line` it has in the order the timeline follows without an entry (its parent's, for a root the default band order) and lies on that side beyond the listed facets, in that order's sequence.
  *
  * This interface was referenced by `Manifest`'s JSON-Schema
@@ -558,6 +602,7 @@ export type CompleteManifest = {
   resources: Lossless<Resource>[];
   flow_maps?: CompleteFlowMap[];
   virtual_timelines?: CompleteVirtualTimeline[];
+  metric_maps?: CompleteMetricMap[];
   statements?: Lossless<Statements>;
   provenance?: Lossless<Provenance>;
   graphical?: CompleteGraphical;
@@ -861,6 +906,29 @@ export type CompleteVirtualTimeline = {
   name: Name;
 };
 /**
+ * `MetricMap` in the complete form: every key with a default present, every number as `parseJson` reads it.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "CompleteMetricMap".
+ */
+export type CompleteMetricMap = {
+  id: Id;
+  timeline: Id;
+  meters?: CompleteMetricDefinitions;
+  hypermeters?: CompleteMetricDefinitions;
+  readings?: Lossless<MetricReading>[];
+  tempo_maps?: Lossless<TempoMap>[];
+};
+/**
+ * `MetricDefinitions` in the complete form: every key with a default present, every number as `parseJson` reads it.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "CompleteMetricDefinitions".
+ */
+export type CompleteMetricDefinitions = {
+  [k: string]: CompleteMetricDefinition;
+};
+/**
  * `Graphical` in the complete form: every key with a default present, every number as `parseJson` reads it.
  *
  * This interface was referenced by `Manifest`'s JSON-Schema
@@ -942,9 +1010,37 @@ export type CompleteElision = {
   };
   display: ("ellipsis" | "name" | "id" | "coordinate" | "continuation")[];
 };
+/**
+ * `MetricLayer` in the complete form: every key with a default present, every number as `parseJson` reads it.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "CompleteMetricLayer".
+ */
+export type CompleteMetricLayer = {
+  pulse?: Lossless<FractionPositive> | "unknown";
+  grouping?: JsonNumber | [JsonNumber | Lossless<FractionPositive>, ...(JsonNumber | Lossless<FractionPositive>)[]];
+  role?: MetricRole | [MetricRole, ...MetricRole[]];
+  name?: string;
+  weight: JsonNumber;
+  phase_shift?: Lossless<MetricShift>;
+};
+/**
+ * `MetricDefinition` in the complete form: every key with a default present, every number as `parseJson` reads it.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "CompleteMetricDefinition".
+ */
+export type CompleteMetricDefinition = {
+  /**
+   * @minItems 1
+   */
+  layers: [CompleteMetricLayer, ...CompleteMetricLayer[]];
+  start_beat?: Lossless<MetricStartBeat>;
+  cycle_shift?: Lossless<MetricShift>;
+};
 
 /**
- * A TimeToShare manifest: an array of root timelines, possibly empty, with all their descendants (child timelines) and the MeasureMaps their conversion maps read, optionally named, optionally attributing timelines to groups, and optionally styled. A single timeline is represented as a manifest of a single root; a TimelineGroup is represented as a manifest with a single group. A manifest with an ID or a name constitutes a named AlignmentBundle, one with neither is anonymous. Every ID of a manifest is unique across the manifest: the manifest's own and that of every timeline (root or descendant), group, MeasureMap, conversion map at any nesting depth, region, flow-control element, named timestamp, elision, MatchStamp, alignment anchor, resource, FlowMap and virtual timeline. Every element of the drawing is addressed by an `Address` object, never by a string composed from IDs. An element drawn more than once (a timeline drawn in a card of each group that has it as a member or as the ancestor line of several members, with its descendants, bands, conversion maps, regions and flow-control elements; an ancestor line with its marks; and the parts of each) keeps one address, which every drawing of it carries, so a rule selecting that address styles every drawing of it. Object keys carry no order and are written sorted by code point. The roots, the groups, the MeasureMaps, the resources, the FlowMaps and the virtual timelines are written sorted by ID, each group's members by code point, the named timestamps by timeline, then coordinate, then ID, and the elisions by timeline, then start, then ID; readers accept any order. The manifest, every timeline at any depth and every region may carry `statements` and `provenance`; a flow-control element and a FlowMap may carry `provenance` alone, whose entries are about the element itself and name no pair; no other element carries any. A manifest carrying either holds the inline JSON-LD context `@context`, which makes it a YAML-LD document. The values of a pair and the entries of `provenance` keep the order they are given in.
+ * A TimeToShare manifest: an array of root timelines, possibly empty, with all their descendants (child timelines) and the MeasureMaps their conversion maps read, optionally named, optionally attributing timelines to groups, and optionally styled. A single timeline is represented as a manifest of a single root; a TimelineGroup is represented as a manifest with a single group. A manifest with an ID or a name constitutes a named AlignmentBundle, one with neither is anonymous. Every ID of a manifest is unique across the manifest: the manifest's own and that of every timeline (root or descendant), group, MeasureMap, conversion map at any nesting depth, region, flow-control element, named timestamp, elision, MatchStamp, alignment anchor, resource, FlowMap, virtual timeline, metric map, reading, oscillator and tempo map. Every element of the drawing is addressed by an `Address` object, never by a string composed from IDs. An element drawn more than once (a timeline drawn in a card of each group that has it as a member or as the ancestor line of several members, with its descendants, bands, conversion maps, regions and flow-control elements; an ancestor line with its marks; and the parts of each) keeps one address, which every drawing of it carries, so a rule selecting that address styles every drawing of it. Object keys carry no order and are written sorted by code point. The roots, the groups, the MeasureMaps, the resources, the FlowMaps, the virtual timelines and the metric maps are written sorted by ID, each group's members by code point, the named timestamps by timeline, then coordinate, then ID, and the elisions by timeline, then start, then ID; readers accept any order. The manifest, every timeline at any depth and every region may carry `statements` and `provenance`; a flow-control element, a FlowMap and a metric map's readings and oscillators may carry `provenance` alone, whose entries are about the element itself and name no pair; no other element carries any. A manifest carrying either holds the inline JSON-LD context `@context`, which makes it a YAML-LD document. The values of a pair and the entries of `provenance` keep the order they are given in.
  */
 export interface Manifest {
   /**
@@ -992,6 +1088,10 @@ export interface Manifest {
    * The virtual timelines: each the statement that a map was applied to a timeline, giving a timeline of which nothing else is written. Absent where the manifest states none.
    */
   virtual_timelines?: VirtualTimeline[];
+  /**
+   * The metric maps: each the meters, hypermeters, readings and tempo maps of one timeline, on that timeline's own axis. A timeline has at most one; a metric map refers to no MeasureMap. Absent where the manifest states none.
+   */
+  metric_maps?: MetricMap[];
   /**
    * Property–value pairs about the bundle, which names the work it bundles manifestations of (`schema:about`).
    */
@@ -1212,7 +1312,7 @@ export interface Statements {
   [k: string]: Values | Types | undefined;
 }
 /**
- * The one provenance entry of TimeToShare 0.2.0, shared by the statements of a manifest (`timetoshare.schema.json`, whose entries add the pair they are about, `property` and `value`), its flow-control elements and FlowMaps (whose entries are about the element itself and name no pair) and the rows of a MatchClaim table (its `provenance` column). It holds how an item was made (paradata: who stated it, when, how, by which service, on what basis, how closely it matches, a note) and who believes it (`beliefs`). Nothing in the format derives a truth value from the beliefs: one actor's belief leaves another's standing. One reading is fixed, for flow control alone: a flow-control element that some actor believes `false` is rejected and left out when a flow is computed. A person stating an item through an editor or a library is recorded with the belief `true`; a loader or a service records how the item was made and holds no belief. Every key is optional. Each actor holds at most one belief, which the TimeToShare validators check after the schema; a later belief of an actor replaces the earlier one.
+ * The one provenance entry of TimeToShare 0.2.0, shared by the statements of a manifest (`timetoshare.schema.json`, whose entries add the pair they are about, `property` and `value`), its flow-control elements, FlowMaps and the readings and oscillators of its metric maps (whose entries are about the element itself and name no pair) and the rows of a MatchClaim table (its `provenance` column). It holds how an item was made (paradata: who stated it, when, how, by which service, on what basis, how closely it matches, a note) and who believes it (`beliefs`). Nothing in the format derives a truth value from the beliefs: one actor's belief leaves another's standing. One reading is fixed, for flow control alone: a flow-control element that some actor believes `false` is rejected and left out when a flow is computed. A person stating an item through an editor or a library is recorded with the belief `true`; a loader or a service records how the item was made and holds no belief. Every key is optional. Each actor holds at most one belief, which the TimeToShare validators check after the schema; a later belief of an actor replaces the earlier one.
  *
  * This interface was referenced by `Manifest`'s JSON-Schema
  * via the `definition` "ProvenanceRecord".
@@ -1621,6 +1721,183 @@ export interface VirtualTimeline {
   name?: Name;
 }
 /**
+ * A metric map: the meters and hypermeters of one timeline as named definitions, the readings that place them on the timeline as oscillators, and the tempo maps that clock them. Every position it states lies on the timeline's own axis, in its number type, or is an address (`MetricAddress`). A beat is no element and has no ID: an address names it.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricMap".
+ */
+export interface MetricMap {
+  /**
+   * The metric map ID.
+   */
+  id: Id;
+  /**
+   * The ID of the timeline, at any depth, whose metric map this is. No two metric maps name one timeline (checked after the schema).
+   */
+  timeline: Id;
+  /**
+   * The meters, by name. The roles of their layers are `beat` and `measure`.
+   */
+  meters?: MetricDefinitions;
+  /**
+   * The hypermeters, by name, built as meters are, each with a pulse of its own in whole notes. The roles of their layers are `hyperbeat` and `hypermeasure`. Where a reading states none, every measure is its own hypermeasure.
+   */
+  hypermeters?: MetricDefinitions;
+  /**
+   * The readings, each one interpreter's array of oscillators. Their order is kept and no rule reads it.
+   */
+  readings?: MetricReading[];
+  /**
+   * The tempo maps: each a clock on one layer, which places the ticks of the readings in seconds. Their order is kept and no rule reads it.
+   */
+  tempo_maps?: TempoMap[];
+}
+/**
+ * Named definitions of meters or of hypermeters. A key is the definition's name, free text that the oscillators of a reading use; the value is the definition.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricDefinitions".
+ */
+export interface MetricDefinitions {
+  [k: string]: MetricDefinition;
+}
+/**
+ * A reading: one interpreter's array of oscillators. A reading that varies another adds its oscillators to those of the other, after them.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricReading".
+ */
+export interface MetricReading {
+  /**
+   * The reading's ID.
+   */
+  id: Id;
+  /**
+   * The reading's name.
+   */
+  name?: string;
+  /**
+   * The provenance of the whole reading: who states it, and on what basis.
+   *
+   * @minItems 1
+   */
+  provenance?: [ProvenanceRecord, ...ProvenanceRecord[]];
+  /**
+   * The ID of the reading of the same metric map that this one varies: its oscillators come first, and an oscillator here whose meter or hypermeter `overrides` replaces theirs over its stretch. Reading by reading, no reading varies itself (checked after the schema).
+   */
+  varies?: Id;
+  /**
+   * The oscillators, in order. The first of a reading that varies none begins the reading; every later one may start at an address on an earlier one. Their order is kept.
+   *
+   * @minItems 1
+   */
+  oscillators: [MetricOscillator, ...MetricOscillator[]];
+}
+/**
+ * An oscillator: one use of a meter, a hypermeter or both over a stretch of the timeline. It states at least one of `meter` and `hypermeter` (checked after the schema). Without `until` it runs on, and what comes in later overlaps it.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricOscillator".
+ */
+export interface MetricOscillator {
+  /**
+   * The oscillator's ID.
+   */
+  id: Id;
+  /**
+   * The meter that ticks: the name of a meter of the metric map, or its use with changes.
+   */
+  meter?: MetricUse;
+  /**
+   * The hypermeter that ticks: the name of a hypermeter of the metric map, or its use with changes.
+   */
+  hypermeter?: MetricUse;
+  /**
+   * Where the oscillator starts: an address on an earlier oscillator of the reading or of a reading it varies, or a position on the timeline's own axis, in its number type. Absent: where the timeline starts. The first oscillator of a reading that varies none states no address (checked after the schema).
+   */
+  from?: {
+    [k: string]: unknown;
+  };
+  /**
+   * Where the oscillator stops: an address, or its counts alone, which count on this oscillator; an object whose every value is an object is read as an address. Absent: it runs on.
+   */
+  until?: {
+    [k: string]: unknown;
+  };
+  /**
+   * The provenance of this oscillator: who states it, and on what basis.
+   *
+   * @minItems 1
+   */
+  provenance?: [ProvenanceRecord, ...ProvenanceRecord[]];
+}
+/**
+ * A tempo map: a clock on one layer. A map of `observed` kind states one time per tick of a layer; every other kind states entries.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "TempoMap".
+ */
+export interface TempoMap {
+  /**
+   * The tempo map's ID.
+   */
+  id: Id;
+  /**
+   * What the tempo map states: `tempo_indication` a score's marking, turned into seconds only on request; `steady` the grid of a DJ or a sequencer; `observed` the annotated times of the ticks of a layer; `modelled` a performance model, with ramps.
+   */
+  kind: "tempo_indication" | "steady" | "observed" | "modelled";
+  /**
+   * The tempo statements, in order.
+   *
+   * @minItems 1
+   */
+  entries?: [TempoEntry, ...TempoEntry[]];
+  /**
+   * The layer whose ticks `times` lists: `pulse`, a role or a layer's name.
+   */
+  per?: string;
+  /**
+   * One position on the timeline's own axis per tick of the layer `per`, in its number type, in order.
+   *
+   * @minItems 1
+   */
+  times?: [Number, ...Number[]];
+}
+/**
+ * One tempo statement: a rate from a place on, for a note value.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "TempoEntry".
+ */
+export interface TempoEntry {
+  /**
+   * Where the rate holds from: an address, or a position on the timeline's own axis, in its number type.
+   */
+  at: {
+    [k: string]: unknown;
+  };
+  /**
+   * The rate, in units of `per` per minute.
+   */
+  bpm: NumberPositive;
+  /**
+   * The note value the rate is stated for, in whole notes.
+   */
+  per: FractionPositive;
+  /**
+   * The rate a ramp reaches at the next entry.
+   */
+  to_bpm?: NumberPositive;
+  /**
+   * The share of the ramp's span at which its mean rate falls, the ramp's shape.
+   */
+  mean_at?: NumberNonnegative;
+  /**
+   * The tempo as the source words it.
+   */
+  text?: string;
+}
+/**
  * How the manifest is drawn (`docs/drawing.md`): named styles, an ordered list of rules, the display order of each group's members, the band order of each timeline, the named timestamps, the named MatchStamps and the elisions. A rule selects drawn elements and sets presentation properties on them, either directly or by naming a style of `styles`; a name that `styles` does not hold sets nothing. Writers never reorder the rules or an order. An absent `graphical` object draws every element with the other style layers alone.
  *
  * This interface was referenced by `Manifest`'s JSON-Schema
@@ -1929,6 +2206,75 @@ export interface Elision {
    * What is drawn of the elision besides its gap, each word at most once: `ellipsis` its ellipsis, one centred in each drawing of its gap, `name` its name label (below the ellipsis), `id` its ID label, `coordinate` the label of its elided coordinates and `continuation` the grey continuations of the rows across its gap. The gap is drawn whatever `display` lists, so an empty array draws a bare gap; absent, the elision draws its ellipsis and its name label. The order carries no meaning: readers accept any order, and writers write the canonical order ellipsis, name, id, coordinate, continuation.
    */
   display?: ("ellipsis" | "name" | "id" | "coordinate" | "continuation")[];
+}
+/**
+ * A meter or a hypermeter: a list of layers, bottom-up. The first layer is the pulse; every further layer groups units of the layer below. Every layer ticks where one of its units begins, and the weight of a point is the sum of the weights of the layers ticking there. One unit of the top layer is a cycle; an oscillator starts where a cycle starts unless `start_beat` says otherwise.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricDefinition".
+ */
+export interface MetricDefinition {
+  /**
+   * The layers, bottom-up: the first states `pulse`, every other `grouping` (checked after the schema).
+   *
+   * @minItems 1
+   */
+  layers: [MetricLayer, ...MetricLayer[]];
+  start_beat?: MetricStartBeat;
+  /**
+   * Moves every tick of the list later against the start of the cycle (an anacrusis); a negative value moves them earlier. Absent: no shift.
+   */
+  cycle_shift?: MetricShift;
+}
+/**
+ * One layer of a meter or a hypermeter: the pulse, which ticks every pulse value, or a grouping of units of the layer below. A layer is addressed by its role, or by its name where it has none.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricLayer".
+ */
+export interface MetricLayer {
+  /**
+   * The note value of the lowest layer, a Fraction in whole notes, or `unknown` for a source that counts beats without stating their note value.
+   */
+  pulse?: FractionPositive | "unknown";
+  /**
+   * How many units of the layer below make one unit of this layer: a positive integer, or a list of sizes that cycles (`[3, 2]`: after 3, then after 2, then 3 again), each a positive integer or a positive Fraction, which makes the layer tick at that multiple of the period below.
+   */
+  grouping?: number | [number | FractionPositive, ...(number | FractionPositive)[]];
+  /**
+   * What the layer is counted as: one role or a list of roles, `beat` and `measure` in a meter, `hyperbeat` and `hypermeasure` in a hypermeter (checked after the schema).
+   */
+  role?: MetricRole | [MetricRole, ...MetricRole[]];
+  /**
+   * The layer's name, free text; an address names a layer without a role by it.
+   */
+  name?: string;
+  /**
+   * The layer's weight where it ticks.
+   */
+  weight?: number;
+  /**
+   * Moves this layer's ticks only, on top of the cycle shift; the layers above still group the unshifted units. Absent: no shift.
+   */
+  phase_shift?: MetricShift;
+}
+/**
+ * An address: a place named by counts on an oscillator's layers, `{"#oscillator_0k3f9a2m7xq1b": {"measure": 177, "beat": 3}}`, never by a number on the axis. The one key is the oscillator's ID; a count may run past the oscillator's `until`. The oscillator is one of the metric map's (checked after the schema).
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricAddress".
+ */
+export interface MetricAddress {
+  [k: string]: MetricCounts;
+}
+/**
+ * Counts on an oscillator's layers, each keyed by a role or by the name of a layer the oscillator's definitions have (checked after the schema). The units of a layer are counted from 1 at its first cycle start within the oscillator, what lies before being unit 0; inside a unit, a lower layer's ticks are counted from 1 at the unit's downbeat.
+ *
+ * This interface was referenced by `Manifest`'s JSON-Schema
+ * via the `definition` "MetricCounts".
+ */
+export interface MetricCounts {
+  [k: string]: number;
 }
 /**
  * Values in order (an RDF list).

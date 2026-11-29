@@ -704,6 +704,7 @@ def test_the_defaults_are_the_table() -> None:
         "jump_destination": ["JumpDestination"],
         "flow_map": ["FlowMap"],
         "virtual_timeline": ["VirtualTimeline"],
+        "metric_layer": ["MetricLayer"],
     }
     assert sorted(
         [*kinds, "conversion_map", "match_timestamp", *own.values()]
@@ -718,7 +719,7 @@ def test_the_defaults_are_the_table() -> None:
     covered = {"MapBase", "MeasureView"}
     destination = defs["JumpDestination"]["properties"]
     assert "default" not in destination["repeat_count"]
-    for member in ("flow_maps", "virtual_timelines"):
+    for member in ("flow_maps", "virtual_timelines", "metric_maps"):
         assert "default" not in defs["Manifest"]["properties"][member], member
     for kind, names in kinds.items():
         for name in names:
@@ -742,6 +743,8 @@ def test_statements_provenance_and_the_context() -> None:
             "FlowControlElement",
             "FlowMap",
             "Manifest",
+            "MetricOscillator",
+            "MetricReading",
             "Region",
             "Timeline",
             "ValueNode",

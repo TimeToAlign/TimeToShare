@@ -62,13 +62,24 @@ function* representationProblem(
   numberType: NumberType,
   of: string = text(owner, "id"),
 ): Generator<SchemaValidationError> {
-  const value = owner[key];
-  if (value === undefined || value === null || represents(value, numberType)) return;
+  yield* valueProblem(owner[key], [...path, key], key, of, numberType);
+}
+
+/** The representation problem of a value at `path`, if any; an address is no own-axis value. */
+function* valueProblem(
+  value: unknown,
+  path: readonly PathSegment[],
+  label: string,
+  of: string,
+  numberType: NumberType,
+): Generator<SchemaValidationError> {
+  if (value === undefined || value === null || isJsonObject(value)) return;
+  if (represents(value, numberType)) return;
   const fix = rewritten(value, numberType) ?? ARTICLES[numberType];
   yield new SchemaValidationError(
     "representation",
-    [...path, key],
-    `${key} ${spell(value)} of '${of}' is ${ARTICLES[writtenAs(value)]} on ${ARTICLES[numberType]} axis: write ${fix}`,
+    path,
+    `${label} ${spell(value)} of '${of}' is ${ARTICLES[writtenAs(value)]} on ${ARTICLES[numberType]} axis: write ${fix}`,
   );
 }
 
@@ -84,6 +95,39 @@ export function offsetRepresentation(
   numberType: NumberType,
 ): Generator<SchemaValidationError> {
   return representationProblem("offset", timeline, path, numberType);
+}
+
+/**
+ * The representation problems of a metric map's positions on its axis:
+ * reading by reading, each oscillator's `from`; then tempo map by tempo map,
+ * each entry's `at` and each of its `times`.
+ */
+function* metricMapRepresentation(
+  metricMap: JsonObject,
+  path: readonly PathSegment[],
+  numberType: NumberType,
+): Generator<SchemaValidationError> {
+  for (const [index, reading] of entries(metricMap, "readings").entries()) {
+    for (const [number, oscillator] of entries(reading, "oscillators").entries()) {
+      yield* representationProblem(
+        "from",
+        oscillator,
+        [...path, "readings", index, "oscillators", number],
+        numberType,
+      );
+    }
+  }
+  for (const [index, tempoMap] of entries(metricMap, "tempo_maps").entries()) {
+    const at = [...path, "tempo_maps", index];
+    const id = text(tempoMap, "id");
+    for (const [number, entry] of entries(tempoMap, "entries").entries()) {
+      yield* representationProblem("at", entry, [...at, "entries", number], numberType, id);
+    }
+    const times = Array.isArray(tempoMap.times) ? tempoMap.times : [];
+    for (const [number, time] of times.entries()) {
+      yield* valueProblem(time, [...at, "times", number], `times[${number}]`, id, numberType);
+    }
+  }
 }
 
 function* timelineRepresentation(
@@ -140,7 +184,8 @@ export function* ownRepresentation(
  * timestamp on a timeline of the manifest or a virtual timeline, then the `start`, `end` and width
  * `span` of every elision on one, then the gaps of every FlowMap of a timeline of the manifest, each
  * read as that timeline's number type, then the `length` of every virtual
- * timeline, read as its own.
+ * timeline, read as its own, then the positions of every metric map of a
+ * timeline of the manifest, read as that timeline's number type.
  */
 export function* representationProblems(manifest: JsonObject): Generator<SchemaValidationError> {
   for (const [index, root] of entries(manifest, "timelines").entries()) {
@@ -210,6 +255,15 @@ export function* representationBeyondTimelines(
       virtual,
       ["virtual_timelines", index],
       virtual.number_type as NumberType,
+    );
+  }
+  for (const [index, metricMap] of entries(manifest, "metric_maps").entries()) {
+    const timeline = timelines.get(text(metricMap, "timeline"));
+    if (timeline === undefined) continue;
+    yield* metricMapRepresentation(
+      metricMap,
+      ["metric_maps", index],
+      numberTypeOf(timeline as { unit: TimeUnit; number_type?: NumberType }),
     );
   }
 }

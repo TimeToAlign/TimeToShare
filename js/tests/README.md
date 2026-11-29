@@ -337,9 +337,33 @@ refused at the selector's `class`, and the word `bracket`, which `fork`
 replaced, at the selector's `element` and at an address's `part`
 (`validate.test.ts`).
 
+## Metric maps
+
+`metric.test.ts` asserts the Python README's section "Metric maps" with the
+same documents, paths and messages: the forms of the format the rules
+admit (a later oscillator without `from`, an `until` naming its own
+oscillator, an override by name, the first oscillator of a varying reading
+at an address on the varied reading, a count past the addressed
+oscillator's `until`, a pulse of `unknown` note value with integer shifts,
+`start_beat: [5, 3]`, two roles on one layer, a fractional grouping), the
+fixture `bundles/bundle_metric_maps` and its twin, the timeline read
+before the definitions; the default `weight: 1` on 75 of the fixture's 76
+layers, the backbeat layer's `weight: 2` the one left in the twin; the
+key of every address bare in memory and the counts an `until` states alone
+kept as written; the metric maps sorted by ID with their readings,
+oscillators and tempo maps in their order; a `from: [2, 4]` on a fraction
+axis written `[1, 2]`, `times: [1, 2]` and `at: 3` on a float axis written
+as the floats `JsonFloat(1)`, `JsonFloat(2)` and `JsonFloat(3)`, an address
+kept; and an oscillator's provenance read with the element provenance,
+an undeclared prefix refused as `iri`. The shared rejection cases
+`metric_*` and `tempo_map_*` prove every rule of the codes
+`metric_map_timeline`, `metric_definition`, `metric_reading` and
+`metric_address`, and the metric positions under `representation`, in
+`validate.test.ts`.
+
 ## Shared rejection cases
 
-Each of the 257 cases (`validate.test.ts`), found by its name whatever
+Each of the 292 cases (`validate.test.ts`), found by its name whatever
 its extension and read by `loads`, is stored as the writers write it,
 byte for byte (a canonical YAML text is `dumps`'s bytes, a JSON text the
 bytes of `dumps` in pretty JSON) and raises
@@ -532,7 +556,7 @@ new JsonFloat(-0)` are left out as the defaults `1` and `0` are, and the complet
 remains states the defaults; the round trips compare `dumps` texts, which
 tell `1.0` from `1`. No result shares
 an object with `DEFAULTS`. The typed forms' oracle is the fixtures: each
-minimal twin (109, one per fixture) completes to the canonical YAML of its
+minimal twin (110, one per fixture) completes to the canonical YAML of its
 fixture, keeps it in canonical order,
 and strips back to its own; a literal `CompleteManifest` compiles, and
 keys whose default is absent (`id`, `graphical`, a root's `offset`) stay
@@ -990,7 +1014,7 @@ the form is the one `fileForm(text)` gives. What proves them
 (`files.test.ts`):
 
 - **Every fixture comes back byte for byte.** For every fixture and every
-  minimal twin (218 files: bundles, the flow fixtures, groups and statements included), its value and its value
+  minimal twin (220 files: bundles, the flow fixtures, groups and statements included), its value and its value
   without `graphical` are each written in all three serializations; every
   such text reads as `{ minimal: <is a twin>, styling: <holds graphical>,
   serialization: <the one it was written in> }`, and

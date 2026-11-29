@@ -479,7 +479,9 @@ function* flowEntries(timeline: unknown, path: readonly PathSegment[]): Generato
 /**
  * Every provenance entry about an element itself: the entries of the
  * flow-control elements, root by root, each timeline's before its children's,
- * then those of the FlowMaps. Such an entry names no pair. Any value is read;
+ * then those of the FlowMaps, then those of the metric maps, reading by
+ * reading, each reading's before its oscillators'. Such an entry names no
+ * pair. Any value is read;
  * what is no object is passed over.
  */
 export function* elementProvenance(manifest: unknown): Generator<ElementEntry> {
@@ -489,6 +491,17 @@ export function* elementProvenance(manifest: unknown): Generator<ElementEntry> {
   }
   for (const [index, flowMap] of listed(manifest, "flow_maps").entries()) {
     yield* heldEntries(flowMap, ["flow_maps", index]);
+  }
+  for (const [index, metricMap] of listed(manifest, "metric_maps").entries()) {
+    if (!isJsonObject(metricMap)) continue;
+    for (const [number, reading] of listed(metricMap, "readings").entries()) {
+      const at = ["metric_maps", index, "readings", number];
+      yield* heldEntries(reading, at);
+      if (!isJsonObject(reading)) continue;
+      for (const [place, oscillator] of listed(reading, "oscillators").entries()) {
+        yield* heldEntries(oscillator, [...at, "oscillators", place]);
+      }
+    }
   }
 }
 
@@ -508,8 +521,8 @@ function* visitBeliefs(beliefs: unknown, path: readonly PathSegment[]): Generato
 
 /**
  * Every position of every subject's statements and provenance, in subject
- * order, then those of the provenance of the flow-control elements and the
- * FlowMaps.
+ * order, then those of the provenance of the flow-control elements, the
+ * FlowMaps, the readings and the oscillators.
  */
 export function* visitManifest(manifest: unknown): Generator<Visit> {
   for (const { element, path } of subjects(manifest)) yield* visitSubject(element, path, false);

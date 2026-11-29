@@ -8,14 +8,18 @@ address's ``id``, a selector's ``within``, a declaration's ``flow``, the ``to``
 of a jump's destination,
 the ``jump`` and ``to`` of an ``after``, a FlowMap's ``timeline`` and the IDs
 among its ``chunks``, a virtual timeline's ``map``, ``timeline`` and
-``through``, a measure view's ``measure_map``). The IDs of MatchClaims a
+``through``, a measure view's ``measure_map``, a metric map's ``timeline``, a
+reading's ``varies``, and the key of every address: an oscillator's ``from``
+and ``until``, a tempo entry's ``at``). The IDs of MatchClaims a
 MatchStamp lists name rows of a MatchClaim table, not elements, and are no
 ID position. In memory an ID is bare: ``clt_1``. Exactly one ``#`` is
 stripped, so the file text ``##x`` is the bare ID ``#x``.
 
 One position holds an ID or something else: the values of a group's entry
 in ``graphical.order`` are member IDs, while a timeline's entry holds band
-words, which stay bare. The IRIs of ``statements`` and ``provenance``, a
+words, which stay bare; an address's key is an oscillator's ID where its
+value is an object of counts, while the counts an ``until`` states alone are
+keyed by layers and stay as they are. The IRIs of ``statements`` and ``provenance``, a
 reference to an element (``{"id": "#clt_1"}``) among them, are no ID
 position: they are written the same in a file and in memory.
 
@@ -52,7 +56,7 @@ SENTINELS = (NOMATCH_SENTINEL, CHUNK_SENTINEL)
 """The two reserved strings: an event ID column holds them besides event
 IDs, and no element, event, MatchClaim or parse takes either as its ID."""
 
-Shape = Literal["id", "ref", "ids", "order"]
+Shape = Literal["id", "ref", "ids", "order", "keyed"]
 """How a member holds IDs.
 
 ``id`` the member is one ID; ``ref`` one ID too, in a member named ``id``
@@ -60,7 +64,10 @@ that names another element rather than the object's own (an address's
 ``id``); ``ids`` a list of IDs, an item that is no
 string (a FlowMap's gap) kept as it is; ``order`` an object
 keyed by IDs whose value, where the key names a group, is a list of member
-IDs (a timeline's value holds band words).
+IDs (a timeline's value holds band words); ``keyed`` an object (an
+address) whose keys are IDs where their values are objects, any other key a
+layer's (counts stated alone), and a value that is no object kept as it is
+(a position on the axis).
 """
 
 ID_POSITIONS: tuple[tuple[str, str, Shape], ...] = (
@@ -96,6 +103,15 @@ ID_POSITIONS: tuple[tuple[str, str, Shape], ...] = (
     ("Declaration", "flow", "id"),
     ("MapBase", "id", "id"),
     ("MeasureView", "measure_map", "id"),
+    ("MetricMap", "id", "id"),
+    ("MetricMap", "timeline", "id"),
+    ("MetricReading", "id", "id"),
+    ("MetricReading", "varies", "id"),
+    ("MetricOscillator", "id", "id"),
+    ("MetricOscillator", "from", "keyed"),
+    ("MetricOscillator", "until", "keyed"),
+    ("TempoMap", "id", "id"),
+    ("TempoEntry", "at", "keyed"),
 )
 """Every member of a schema definition that holds IDs, and how it holds them."""
 
@@ -110,6 +126,7 @@ CONTAINERS: tuple[tuple[str, str, Holding, str], ...] = (
     ("Manifest", "graphical", "one", "Graphical"),
     ("Manifest", "flow_maps", "list", "FlowMap"),
     ("Manifest", "virtual_timelines", "list", "VirtualTimeline"),
+    ("Manifest", "metric_maps", "list", "MetricMap"),
     ("Timeline", "children", "list", "Timeline"),
     ("Timeline", "conversion_maps", "list", "ConversionMap"),
     ("Timeline", "regions", "list", "Region"),
@@ -130,6 +147,10 @@ CONTAINERS: tuple[tuple[str, str, Holding, str], ...] = (
     ("ChainMap", "maps", "list", "ConversionMap"),
     ("PiecewiseMap", "maps", "list", "ConversionMap"),
     ("CombinationMap", "maps", "values", "ConversionMap"),
+    ("MetricMap", "readings", "list", "MetricReading"),
+    ("MetricMap", "tempo_maps", "list", "TempoMap"),
+    ("MetricReading", "oscillators", "list", "MetricOscillator"),
+    ("TempoMap", "entries", "list", "TempoEntry"),
 )
 """Every member through which a definition holds another that holds IDs."""
 
@@ -295,6 +316,17 @@ class _Converter:
             else:
                 result[renamed] = _copied(entry)
         return result
+
+    def keyed(self, value: Any, path: _Path) -> Any:
+        """An address converted: each key whose value is an object is an ID."""
+        if not isinstance(value, Mapping):
+            return _copied(value)
+        return {
+            (
+                self.id(key, (*path, key)) if isinstance(entry, Mapping) else key
+            ): _copied(entry)
+            for key, entry in value.items()
+        }
 
     def held(self, value: Any, definition: str, path: _Path) -> Any:
         """A value held as ``definition`` converted, member by member."""
