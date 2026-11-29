@@ -588,7 +588,7 @@ def test_an_edited_row_is_minor(tmp_path: Path) -> None:
     rows = claim_rows()
     changed = claim_rows()
     (row,) = [row for row in changed if row["id"] == "claim_6"]
-    row["event_a_name"] = "D4"
+    row["nodes"][0]["event_name"] = "D4"
     report = table_trees(tmp_path, rows, changed)
     assert summary(report)["findings"] == [
         {"kind": "edited_row", "step": "minor", "id": "claim_6"}
@@ -972,7 +972,7 @@ def test_the_named_files_are_those_loads_reads() -> None:
             or path.name == "package.yaml"
         )
     )
-    assert len(documents) == 227
+    assert len(documents) == 248
     named = 0
     for path in documents:
         relative = path.relative_to(fixtures).as_posix()
@@ -981,7 +981,7 @@ def test_the_named_files_are_those_loads_reads() -> None:
         named += len(expected)
         found = _named_tables(relative, text)
         assert (found is not None and sorted(found)) == expected, relative
-    assert named == 458
+    assert named == 521
 
 
 HEADER = "timetoshare: 0.2.0\n"

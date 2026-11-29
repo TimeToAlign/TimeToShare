@@ -147,18 +147,30 @@ DPT_1 = {
 CLAIM_13 = {
     "registry": CLAIM_13_ROW,
     "table": {
-        "timeline_a_id": "clt_1",
-        "timeline_b_id": "dpt_1",
-        "start_anchor": {
-            "coordinate_a": {
-                "unit": "quarters",
-                "number_type": "fraction",
-                "value": [10, 1],
-            },
-            "coordinate_b": {"unit": "samples", "number_type": "int", "value": 441000},
-        },
-        "end_anchor": None,
+        "id": "claim_13",
         "is_synchronous": True,
+        "nodes": [
+            {
+                "timeline_id": "clt_1",
+                "event_id": "note_11",
+                "event_name": "F5",
+                "start": {
+                    "unit": "quarters",
+                    "number_type": "fraction",
+                    "value": [10, 1],
+                },
+                "end": None,
+                "parse_id": None,
+            },
+            {
+                "timeline_id": "dpt_1",
+                "event_id": "projection_8",
+                "event_name": None,
+                "start": {"unit": "samples", "number_type": "int", "value": 441000},
+                "end": None,
+                "parse_id": None,
+            },
+        ],
         "provenance": {
             "stated_by": None,
             "date": "2026-11-20",
@@ -183,17 +195,12 @@ CLAIM_13 = {
             ],
         },
         "certainty": 1.0,
-        "event_a_id": "note_11",
-        "event_a_name": "F5",
-        "event_b_id": "projection_8",
-        "event_b_name": None,
-        "id": "claim_13",
     },
 }
-CLAIM_6_ANCHOR = {
-    "coordinate_a": {"unit": "samples", "number_type": "int", "value": 176400},
-    "coordinate_b": {"unit": "seconds", "number_type": "float", "value": 4.0},
-}
+CLAIM_6_STARTS = [
+    {"unit": "samples", "number_type": "int", "value": 176400},
+    {"unit": "seconds", "number_type": "float", "value": 4.0},
+]
 CLT_1 = {
     "registry": CLT_1_ROW,
     "element": {
@@ -246,12 +253,12 @@ def test_a_match_claim_with_its_own_provenance() -> None:
         Resolution("MatchClaim", "match_claims.parquet", TABLES_MANIFEST, CLAIM_13_ROW)
     ]
     assert_contents(found, [CLAIM_13])
-    (float_side,) = contents(resolve(TABLES / TABLES_MANIFEST, "claim_6"))
-    assert float_side is not None
-    assert typed(float_side["table"]["start_anchor"]) == typed(CLAIM_6_ANCHOR)
-    coordinates = float_side["table"]["start_anchor"]
-    assert type(coordinates["coordinate_a"]["value"]) is int
-    assert type(coordinates["coordinate_b"]["value"]) is float
+    (seconds_claim,) = contents(resolve(TABLES / TABLES_MANIFEST, "claim_6"))
+    assert seconds_claim is not None
+    starts = [held["start"] for held in seconds_claim["table"]["nodes"]]
+    assert typed(starts) == typed(CLAIM_6_STARTS)
+    assert type(starts[0]["value"]) is int
+    assert type(starts[1]["value"]) is float
 
 
 def test_a_parse() -> None:

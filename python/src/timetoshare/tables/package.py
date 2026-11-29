@@ -263,7 +263,8 @@ def _timeline_columns(kind: str) -> tuple[str, ...]:
 
 def node_rows(table: pa.Table) -> pa.Table:
     """Each node of a MatchClaim table's rows: its ``row``, its index in the
-    row (``node``), its ``timeline_id`` and its ``parse_id``, in the order of
+    row (``node``), its ``timeline_id``, its ``parse_id`` and whether the
+    node itself is stated (``present``), in the order of
     the rows and of their nodes; none where the table holds no ``nodes`` of
     the declared type, which its table check reports. A null node has a
     null timeline and parse."""
@@ -283,6 +284,7 @@ def node_rows(table: pa.Table) -> pa.Table:
             "node": pc.subtract(_arange(len(flat)), first.take(row)),
             "timeline_id": _member(flat, "timeline_id"),
             "parse_id": _member(flat, "parse_id"),
+            "present": pc.is_valid(flat),
         },
         schema=_NODE_ROWS,
     )
@@ -294,6 +296,7 @@ _NODE_ROWS = pa.schema(
         pa.field("node", pa.int64()),
         pa.field("timeline_id", pa.string()),
         pa.field("parse_id", pa.string()),
+        pa.field("present", pa.bool_()),
     ]
 )
 """The columns of :func:`node_rows`."""
@@ -1457,6 +1460,7 @@ class _Check:
                         "node": held.column("node"),
                         "timeline_id": held.column("timeline_id"),
                         "parse_id": held.column("parse_id"),
+                        "present": held.column("present"),
                         "entry": pa.repeat(pa.scalar(entry.index, pa.int64()), len(at)),
                         "file": files.take(at),
                         "row": rows.take(at),
@@ -1619,9 +1623,26 @@ class _Check:
             self._add_rows("unlisted_timeline", placed, mask, column, message)
 
     def _unknown_nodes(self, nodes: pa.Table) -> None:
-        """A MatchClaim's node naming a timeline no manifest holds
-        (``unknown_timeline``); a null one is its table check's."""
+        """A null node or a node's null timeline (``schema_violation``, as
+        the table checks word it: a claim reaching no manifest is fed to no
+        table check), then a node naming a timeline no manifest holds
+        (``unknown_timeline``)."""
         timelines = _array(nodes, "timeline_id")
+        present = _array(nodes, "present")
+        self._add_rows(
+            "schema_violation",
+            nodes,
+            pc.invert(present),
+            lambda row: ("nodes", row["node"]),
+            lambda row: f"'nodes[{row['node']}]' is null",
+        )
+        self._add_rows(
+            "schema_violation",
+            nodes,
+            pc.and_(present, pc.is_null(timelines)),
+            _node_timeline,
+            lambda row: f"'nodes[{row['node']}].timeline_id' is null",
+        )
         unknown = pc.and_(pc.is_valid(timelines), pc.is_null(self._owners(timelines)))
         self._add_rows(
             "unknown_timeline",
@@ -2156,6 +2177,7 @@ _CLAIM_NODES = pa.schema(
         pa.field("node", pa.int64()),
         pa.field("timeline_id", pa.string()),
         pa.field("parse_id", pa.string()),
+        pa.field("present", pa.bool_()),
         pa.field("entry", pa.int64()),
         pa.field("file", pa.int64()),
         pa.field("row", pa.int64()),

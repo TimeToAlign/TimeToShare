@@ -5,6 +5,7 @@ The strategy is the README's section "Packages".
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import shutil
@@ -778,8 +779,12 @@ def test_a_shared_timeline_keeps_its_event_rows_in_both_manifests() -> None:
 def test_every_rejection_is_stated() -> None:
     assert CASES == [
         "axis_mismatch",
+        "chunk_without_start",
         "claim_across_manifests",
+        "claim_of_one_node",
+        "claim_repeating_a_node",
         "column_in_two_types",
+        "end_on_some_nodes",
         "event_table_listed_twice",
         "file_in_a_listed_folder",
         "file_of_another_type",
@@ -787,6 +792,7 @@ def test_every_rejection_is_stated() -> None:
         "foreign_table",
         "locator_twice",
         "missing_content",
+        "nomatch_with_coordinates",
         "non_event_row_with_a_position",
         "parse_table_listed_twice",
         "projection_of_its_own_timeline",
@@ -799,10 +805,12 @@ def test_every_rejection_is_stated() -> None:
         "registry_missing",
         "resource_naming_no_table",
         "row_of_no_manifest",
+        "second_nomatch_on_a_timeline",
         "stale_non_event_row",
         "table_listed_twice",
         "timeline_unlisted",
         "unknown_location",
+        "unknown_node_parse",
         "unknown_parse",
         "unregistered_id",
         "version_mismatch",
@@ -820,11 +828,38 @@ EXPECTED = {
         ("unknown_timeline", "registry.parquet", 33, ["timeline_id"])
     ],
     "claim_across_manifests": [
+        ("claim_across_manifests", "tables/MatchClaim/part_a.parquet", 2, ["nodes"])
+    ],
+    "claim_of_one_node": [
+        ("claim_nodes", "tables/MatchClaim/part_a.parquet", 1, ["nodes"])
+    ],
+    "claim_repeating_a_node": [
+        ("claim_nodes", "tables/MatchClaim/part_a.parquet", 1, ["nodes", 2])
+    ],
+    "second_nomatch_on_a_timeline": [
         (
-            "claim_across_manifests",
+            "claim_events",
             "tables/MatchClaim/part_a.parquet",
-            2,
-            ["timeline_b_id"],
+            1,
+            ["nodes", 2, "event_id"],
+        ),
+        ("claim_nodes", "tables/MatchClaim/part_a.parquet", 1, ["nodes", 2]),
+    ],
+    "nomatch_with_coordinates": [
+        ("claim_anchors", "tables/MatchClaim/part_a.parquet", 1, ["nodes", 1, "start"])
+    ],
+    "end_on_some_nodes": [
+        ("claim_anchors", "tables/MatchClaim/part_a.parquet", 3, ["nodes", 1, "end"])
+    ],
+    "chunk_without_start": [
+        ("claim_anchors", "tables/MatchClaim/part_a.parquet", 1, ["nodes", 1, "start"])
+    ],
+    "unknown_node_parse": [
+        (
+            "unknown_parse",
+            "tables/MatchClaim/part_a.parquet",
+            0,
+            ["nodes", 1, "parse_id"],
         )
     ],
     "column_in_two_types": [
@@ -949,8 +984,8 @@ def test_the_package_check_words_its_new_rules() -> None:
         "'tables/ScoreNote/' already",
     ]
     assert first("claim_across_manifests") == (
-        "no manifest of the package holds both the timeline 'clt_1' and the "
-        "timeline 'dpt_2'"
+        "no manifest of the package holds every timeline of the MatchClaim: "
+        "'clt_1', 'dpt_2'"
     )
     assert first("unknown_parse") == ("no parse of the package has the ID 'parse_9'")
     assert first("unknown_location") == (
@@ -1275,10 +1310,15 @@ def test_a_null_timeline_is_reported_at_its_row(tmp_path: Path) -> None:
 
     # Row 18 of the registry is the event row of projection_1.
     _rewrite(directory / "registry.parquet", nulled("timeline_id", row=18))
-    _rewrite(
-        directory / "tables" / "MatchClaim" / "part_a.parquet",
-        nulled("timeline_a_id", "timeline_b_id"),
-    )
+
+    def nodes_nulled(table: Any) -> Any:
+        rows = table.to_pylist()
+        for held in rows[0]["nodes"]:
+            held["timeline_id"] = None
+        replaced = pa.Table.from_pylist(rows, schema=table.schema)
+        return replaced.replace_schema_metadata(table.schema.metadata)
+
+    _rewrite(directory / "tables" / "MatchClaim" / "part_a.parquet", nodes_nulled)
     assert _problems(directory) == [
         {
             "code": "schema_violation",
@@ -1291,15 +1331,15 @@ def test_a_null_timeline_is_reported_at_its_row(tmp_path: Path) -> None:
             "code": "schema_violation",
             "file": "tables/MatchClaim/part_a.parquet",
             "row": 0,
-            "path": ["timeline_a_id"],
-            "message": "'timeline_a_id' is null",
+            "path": ["nodes", 0, "timeline_id"],
+            "message": "'nodes[0].timeline_id' is null",
         },
         {
             "code": "schema_violation",
             "file": "tables/MatchClaim/part_a.parquet",
             "row": 0,
-            "path": ["timeline_b_id"],
-            "message": "'timeline_b_id' is null",
+            "path": ["nodes", 1, "timeline_id"],
+            "message": "'nodes[1].timeline_id' is null",
         },
     ]
 
@@ -1573,9 +1613,9 @@ def test_a_large_package_checks_each_row_once(
 
         def feed(self, batch: Any) -> None:
             seen = {
-                value
-                for column in ("timeline_a_id", "timeline_b_id")
-                for value in batch.column(column).to_pylist()
+                held["timeline_id"]
+                for nodes in batch.column("nodes").to_pylist()
+                for held in nodes
             }
             calls.append(("MatchClaim", self.name, len(batch), seen))
             super().feed(batch)
@@ -1843,6 +1883,18 @@ def test_the_fixture_files_are_the_scripts() -> None:
     ]
 
 
+def _node(timeline: str, event: str, start: dict[str, Any]) -> dict[str, Any]:
+    """A node of an event at ``start``, read from no file."""
+    return {
+        "timeline_id": timeline,
+        "event_id": event,
+        "event_name": None,
+        "start": start,
+        "end": None,
+        "parse_id": None,
+    }
+
+
 def _claim_row(row: int) -> dict[str, Any]:
     """Row ``row`` of the MatchClaim folder the batch test reads."""
     samples = {
@@ -1869,34 +1921,31 @@ def _claim_row(row: int) -> dict[str, Any]:
     return {
         **dict.fromkeys(MATCH_CLAIM_SCHEMA.names),
         "id": f"claim_{1 if row == 13 else row}",
-        "timeline_a_id": "clt_1",
-        "timeline_b_id": "dpt_1",
-        "event_a_id": f"note_{row}",
-        "event_b_id": f"onset_{row}",
         "is_synchronous": True,
-        "start_anchor": {
-            "coordinate_a": quarters,
-            "coordinate_b": seconds if row == 6 else samples,
-        },
+        "nodes": [
+            _node("clt_1", f"note_{row}", quarters),
+            _node("dpt_1", f"onset_{row}", seconds if row == 6 else samples),
+        ],
         "certainty": 1.5 if row == 11 else 1.0,
     }
 
 
 def _interleaved_claim(base: dict[str, Any], row: int) -> dict[str, Any]:
     """Row ``row`` of the interleaved MatchClaim folder: ``base`` renamed
-    ``claim_<row>``, with the certainty 1.5 at rows 7 and 14 and its start
-    anchor's side B in seconds at rows 3 and 16."""
-    claim = {**base, "id": f"claim_{row}", "certainty": 1.5 if row in (7, 14) else 1.0}
+    ``claim_<row>``, with the certainty 1.5 at rows 7 and 14 and the start
+    of its second node in seconds at rows 3 and 16."""
+    claim = {
+        **copy.deepcopy(base),
+        "id": f"claim_{row}",
+        "certainty": 1.5 if row in (7, 14) else 1.0,
+    }
     if row in (3, 16):
-        claim["start_anchor"] = {
-            **base["start_anchor"],
-            "coordinate_b": {
-                "numerator": None,
-                "denominator": None,
-                "value": 1.0,
-                "unit": "seconds",
-                "number_type": "float",
-            },
+        claim["nodes"][1]["start"] = {
+            "numerator": None,
+            "denominator": None,
+            "value": 1.0,
+            "unit": "seconds",
+            "number_type": "float",
         }
     return claim
 
@@ -1964,7 +2013,7 @@ def test_two_manifests_share_a_match_claim_table_across_batches(
             "code": "axis_mismatch",
             "file": "tables/MatchClaim/part_2.parquet",
             "row": 4,
-            "path": ["start_anchor", "coordinate_b"],
+            "path": ["nodes", 1, "start"],
             "message": "a coordinate in seconds (float) on the timeline 'dpt_1' "
             "in samples (int)",
         },
@@ -1972,7 +2021,7 @@ def test_two_manifests_share_a_match_claim_table_across_batches(
             "code": "axis_mismatch",
             "file": "tables/MatchClaim/part_0.parquet",
             "row": 3,
-            "path": ["start_anchor", "coordinate_b"],
+            "path": ["nodes", 1, "start"],
             "message": "a coordinate in seconds (float) on the timeline 'dpt_2' "
             "in samples (int)",
         },
@@ -2013,7 +2062,7 @@ def test_a_match_claim_table_is_checked_batch_by_batch(
         (
             "axis_mismatch",
             6,
-            ("start_anchor", "coordinate_b"),
+            ("nodes", 1, "start"),
             "the timeline 'dpt_1' has coordinates "
             "in samples (int) and in seconds (float)",
         ),

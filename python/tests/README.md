@@ -4334,7 +4334,7 @@ however it is written: the same repository with the manifest as
 `base.tts.json`, or in YAML with `resources` in flow style and the URL
 double-quoted with an escape (`"take\x5f1.flac"`), materialises the same
 two files and gives the same finding; for every manifest and
-`package.yaml` of `fixtures/` (227 documents naming 458 files, both
+`package.yaml` of `fixtures/` (248 documents naming 521 files, both
 counts exact, so a fixture added or dropped is seen), the files found
 named are exactly those the `url`s of its resources or tables name as
 `loads` reads it. Hostile YAML is read so that it names every file
