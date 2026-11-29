@@ -58,7 +58,6 @@ from ..validation.diagnostics import (
 )
 from .checks import (
     EVENT_TIMELINES,
-    MATCH_CLAIM_TIMELINES,
     TableCode,
     TableError,
     TableProblem,
@@ -71,6 +70,7 @@ from .checks import (
     _firsts,
     _held,
     _int,
+    _member,
     _MatchClaimCheck,
     _ParseCheck,
     _RegistryCheck,
@@ -258,22 +258,77 @@ def _unified(files: Sequence[Path], schemas: Sequence[pa.Schema]) -> pa.Schema:
 
 def _timeline_columns(kind: str) -> tuple[str, ...]:
     """The columns naming a row's timelines in a table of ``kind``."""
-    return MATCH_CLAIM_TIMELINES if kind == "MatchClaim" else EVENT_TIMELINES
+    return ("nodes",) if kind == "MatchClaim" else EVENT_TIMELINES
+
+
+def node_rows(table: pa.Table) -> pa.Table:
+    """Each node of a MatchClaim table's rows: its ``row``, its index in the
+    row (``node``), its ``timeline_id`` and its ``parse_id``, in the order of
+    the rows and of their nodes; none where the table holds no ``nodes`` of
+    the declared type, which its table check reports. A null node has a
+    null timeline and parse."""
+    if "nodes" not in table.column_names or _shape(
+        table.schema.field("nodes").type
+    ) != _shape(MATCH_CLAIM_SCHEMA.field("nodes").type):
+        return _NODE_ROWS.empty_table()
+    nodes = table.column("nodes").combine_chunks()
+    count = pc.coalesce(pc.list_value_length(nodes), pa.scalar(0, pa.int32()))
+    count = count.cast(pa.int64())
+    first = pc.subtract(pc.cumulative_sum(count), count)
+    row = pc.list_parent_indices(nodes).cast(pa.int64())
+    flat = pc.list_flatten(nodes)
+    return pa.table(
+        {
+            "row": row,
+            "node": pc.subtract(_arange(len(flat)), first.take(row)),
+            "timeline_id": _member(flat, "timeline_id"),
+            "parse_id": _member(flat, "parse_id"),
+        },
+        schema=_NODE_ROWS,
+    )
+
+
+_NODE_ROWS = pa.schema(
+    [
+        pa.field("row", pa.int64()),
+        pa.field("node", pa.int64()),
+        pa.field("timeline_id", pa.string()),
+        pa.field("parse_id", pa.string()),
+    ]
+)
+"""The columns of :func:`node_rows`."""
+
+
+def _row_timelines(kind: str, table: pa.Table) -> pa.Table:
+    """Each timeline a row of ``kind`` names, with its ``row``: an event
+    row's own, every node's of a MatchClaim; a null timeline is none."""
+    if kind == "MatchClaim":
+        held = node_rows(table)
+        timelines, rows = held.column("timeline_id"), held.column("row")
+    else:
+        timelines = _strings(table, EVENT_TIMELINES[0])
+        rows = _arange(len(table))
+    held = pa.table({"timeline": timelines, "row": rows})
+    return held.filter(pc.is_valid(held.column("timeline")))
+
+
+def _holding(kind: str, table: pa.Table, listed: pa.Array) -> pa.Array:
+    """Where a row of ``kind`` names one of the ``listed`` timelines."""
+    named = _row_timelines(kind, table)
+    rows = named.filter(pc.is_in(named.column("timeline"), value_set=listed))
+    return pc.is_in(_arange(len(table)), value_set=rows.column("row").combine_chunks())
 
 
 def _rows_of(
     kind: str, timelines: Iterable[str] | None, ids: Iterable[str] | None = None
 ) -> ds.Expression | None:
     """The filter keeping the rows of ``timelines`` (an event row's own
-    timeline, either timeline of a MatchClaim) and of ``ids``, both where
-    both are given."""
+    timeline; a MatchClaim's are kept after reading, :func:`_holding`) and
+    of ``ids``, both where both are given."""
     expression = None
-    if timelines is not None:
+    if timelines is not None and kind != "MatchClaim":
         listed = pa.array(list(timelines), pa.string())
-        columns = _timeline_columns(kind)
-        expression = ds.field(columns[0]).isin(listed)
-        for column in columns[1:]:
-            expression = expression | ds.field(column).isin(listed)
+        expression = ds.field(EVENT_TIMELINES[0]).isin(listed)
     if ids is not None:
         kept = ds.field("id").isin(pa.array(list(ids), pa.string()))
         expression = kept if expression is None else expression & kept
@@ -321,11 +376,20 @@ def _read(
     names = None
     if columns is not None:
         names = [name for name in columns if name in schema.names]
+    claims = kind == "MatchClaim" and timelines is not None
+    reading = names
+    if claims and names is not None and "nodes" not in names:
+        reading = [*names, "nodes"]
     dataset = ds.dataset([str(file) for file in files], schema=schema, format="parquet")
     parts = [
-        fragment.to_table(schema=schema, columns=names, filter=expression)
+        fragment.to_table(schema=schema, columns=reading, filter=expression)
         for fragment in dataset.get_fragments()
     ]
+    if claims:
+        listed = pa.array(list(timelines or ()), pa.string())
+        parts = [part.filter(_holding(kind, part, listed)) for part in parts]
+        if reading is not names:
+            parts = [part.select(names) for part in parts]
     if parts:
         table = pa.concat_tables(parts)
     else:
@@ -391,10 +455,10 @@ def read_table(
 
     The files of a folder are :func:`table_files`'; they are read through
     ``pyarrow.dataset``, their schemas unified by name, a column a file
-    lacks read as null. ``timelines`` (bare IDs) keeps, in the reader, the
-    rows of those timelines: a registry row whose ``timeline_id`` is listed,
-    a MatchClaim's either of whose timelines is, so that a check sees a
-    MatchClaim reaching outside them. ``ids`` (bare IDs) keeps, in the
+    lacks read as null. ``timelines`` (bare IDs) keeps the rows of those
+    timelines: a registry row whose ``timeline_id`` is listed (in the
+    reader), a MatchClaim any of whose nodes' timelines is (after reading
+    each file), so that a check sees a MatchClaim reaching outside them. ``ids`` (bare IDs) keeps, in the
     reader, the rows whose ``id`` is listed: a registry's rows of an ID, a
     pre-parsed table's content of some events; given both, a row is kept
     where both keep it. ``columns`` reads only those columns, of those the
@@ -586,8 +650,9 @@ def package_problems(path: str | os.PathLike[str]) -> list[PackageProblem]:
       that the registry lacks, by location and ID (a missing row). A
       manifest or table that could not be read gives no row and has none
       compared;
-    - ``claim_across_manifests``: a MatchClaim whose two timelines no one
-      manifest holds.
+    - ``claim_across_manifests``: a MatchClaim whose timelines are all held
+      by manifests of the package, but which belongs to none of them
+      (:meth:`_Check._claim_manifests`).
 
     These read the identifying columns of each table, column by column, and
     no other. Last, the table checks: of the registry
@@ -869,7 +934,7 @@ _REGISTRY_COLUMNS = (
     "number_type",
     "parse_id",
 )
-_CLAIM_COLUMNS = ("id", "timeline_a_id", "timeline_b_id")
+_CLAIM_COLUMNS = ("id", "nodes")
 _COMPARED = ("kind", "timeline_id")
 """The columns of a non-event row compared with what the manifests give."""
 
@@ -1213,7 +1278,7 @@ class _Check:
         registry = self._registry_rows()
         events = registry.filter(pc.invert(is_non_event(registry["kind"])))
         contents = self._rows(_content=True)
-        claims = self._rows(_content=False)
+        claims, nodes = self._claim_rows()
         parses = self._column_rows(self.parse, "id")
         self._registry_duplicates(registry)
         self._duplicates(contents, "event ID")
@@ -1223,12 +1288,13 @@ class _Check:
         self._axes(events)
         if not self.parses_unread:
             self._parses(events, parses)
+            self._node_parses(nodes, parses)
         located = self._locations(events)
         self._content(events, located, contents)
         self._stale(registry, claims, parses)
-        self._unknown(claims, MATCH_CLAIM_TIMELINES)
-        self._unlisted(claims, MATCH_CLAIM_TIMELINES)
-        self._across(claims)
+        self._unknown_nodes(nodes)
+        self._unlisted_nodes(nodes)
+        self._across(claims, nodes)
         self._table_checks()
 
     # The manifests.
@@ -1360,22 +1426,49 @@ class _Check:
         )
 
     def _rows(self, *, _content: bool) -> pa.Table:
-        """The identifying columns of every row of the pre-parsed tables
-        (``id``), or of the MatchClaim tables (``id`` and both timelines),
-        with the table entry, the file (an index of :attr:`names`) and the
-        row in the file of each."""
-        columns = ("id",) if _content else _CLAIM_COLUMNS
-        timelines = () if _content else MATCH_CLAIM_TIMELINES
+        """The ``id`` of every row of the pre-parsed tables, with the table
+        entry, the file (an index of :attr:`names`) and the row in the file
+        of each."""
         parts = [
-            self._framed(number, entry, columns, timelines)
+            self._framed(number, entry, ("id",), ())
             for number, entry in enumerate(self.entries)
-            if (
-                entry.kind not in _TABLE_KINDS
-                if _content
-                else entry.kind == "MatchClaim"
-            )
+            if entry.kind not in _TABLE_KINDS
         ]
-        return pa.concat_tables(parts) if parts else self._empty(columns, timelines)
+        return pa.concat_tables(parts) if parts else self._empty(("id",), ())
+
+    def _claim_rows(self) -> tuple[pa.Table, pa.Table]:
+        """The MatchClaim tables' rows as :meth:`_rows` gives them, and their
+        nodes (:func:`node_rows`), each with its table entry, file and row
+        and the position of its MatchClaim among the rows (``claim``); one
+        reading of each table, of its ``id`` and ``nodes``."""
+        claims, nodes = [], []
+        for number, entry in enumerate(self.entries):
+            if entry.kind != "MatchClaim":
+                continue
+            read = _read(entry.files, entry.schemas, entry.kind, columns=_CLAIM_COLUMNS)
+            files, rows = _origins(self.first_file[number], read.lengths)
+            offset = sum(len(part) for part in claims)
+            claims.append(self._frame(entry, read.table, files, rows, ("id",), ()))
+            held = node_rows(read.table)
+            at = held.column("row").combine_chunks()
+            nodes.append(
+                pa.table(
+                    {
+                        "node": held.column("node"),
+                        "timeline_id": held.column("timeline_id"),
+                        "parse_id": held.column("parse_id"),
+                        "entry": pa.repeat(pa.scalar(entry.index, pa.int64()), len(at)),
+                        "file": files.take(at),
+                        "row": rows.take(at),
+                        "claim": pc.add(at, _int(offset)),
+                    }
+                )
+            )
+        if not claims:
+            return self._empty(("id",), ()), _CLAIM_NODES.empty_table()
+        return pa.concat_tables(claims), pa.concat_tables(
+            [_CLAIM_NODES.empty_table(), *(part.cast(_CLAIM_NODES) for part in nodes)]
+        )
 
     def _registry_rows(self) -> pa.Table:
         """The registry's identifying columns, none where its shape is broken,
@@ -1409,14 +1502,15 @@ class _Check:
         code: ProblemCode,
         rows: pa.Table,
         mask: pa.Array,
-        column: str | Path_,
+        column: str | Path_ | Callable[[Mapping[str, Any]], Path_],
         message: Any,
     ) -> None:
         """Add a problem at each row ``mask`` flags, worded by ``message``
-        from the row read in Python."""
-        path = (column,) if isinstance(column, str) else column
+        from the row read in Python; ``column`` may be a function of it."""
         flagged = rows.filter(_held(mask)).to_pylist()
         for row in flagged:
+            path = column(row) if callable(column) else column
+            path = (path,) if isinstance(path, str) else path
             self.problems.add(
                 code, self.names[row["file"]], row["row"], path, message(row)
             )
@@ -1524,6 +1618,49 @@ class _Check:
 
             self._add_rows("unlisted_timeline", placed, mask, column, message)
 
+    def _unknown_nodes(self, nodes: pa.Table) -> None:
+        """A MatchClaim's node naming a timeline no manifest holds
+        (``unknown_timeline``); a null one is its table check's."""
+        timelines = _array(nodes, "timeline_id")
+        unknown = pc.and_(pc.is_valid(timelines), pc.is_null(self._owners(timelines)))
+        self._add_rows(
+            "unknown_timeline",
+            nodes,
+            unknown,
+            _node_timeline,
+            lambda row: (
+                f"no manifest of the package has the timeline '{row['timeline_id']}'"
+            ),
+        )
+
+    def _unlisted_nodes(self, nodes: pa.Table) -> None:
+        """A MatchClaim's node whose timeline no resource naming its table
+        lists, in any manifest; worded with the first manifest holding it."""
+        kinds = {entry.index: entry.kind for entry in self.entries}
+        owners = self._owners(_array(nodes, "timeline_id"))
+        placed = nodes.append_column("owner", owners).append_column(
+            "order", _arange(len(nodes))
+        )
+        held = placed.filter(pc.is_valid(owners))
+        keys = held.select(["entry", "timeline_id", "order"]).rename_columns(
+            ["entry", "timeline", "order"]
+        )
+        missing = keys.join(
+            self.listings.select(["entry", "timeline"]),
+            keys=["entry", "timeline"],
+            join_type="left anti",
+        )
+        mask = pc.is_in(_arange(len(nodes)), value_set=missing.column("order"))
+
+        def message(row: Mapping[str, Any]) -> str:
+            manifest = self.manifests[row["owner"]].file
+            return (
+                f"the timeline '{row['timeline_id']}' of '{manifest}' is listed by "
+                f"no resource of the type {kinds[row['entry']]} naming this table"
+            )
+
+        self._add_rows("unlisted_timeline", placed, mask, _node_timeline, message)
+
     def _axes(self, events: pa.Table) -> None:
         """Each event row against its timeline's axis in every manifest
         holding it; one problem per distinct axis it is not on."""
@@ -1596,6 +1733,21 @@ class _Check:
             events,
             unknown,
             "parse_id",
+            lambda row: f"no parse of the package has the ID '{row['parse_id']}'",
+        )
+
+    def _node_parses(self, nodes: pa.Table, parses: pa.Table) -> None:
+        """A MatchClaim's node whose ``parse_id`` names no parse."""
+        values = _array(nodes, "parse_id")
+        unknown = pc.and_(
+            pc.is_valid(values),
+            pc.invert(pc.is_in(values, value_set=_array(parses, "id"))),
+        )
+        self._add_rows(
+            "unknown_parse",
+            nodes,
+            unknown,
+            lambda row: ("nodes", row["node"], "parse_id"),
             lambda row: f"no parse of the package has the ID '{row['parse_id']}'",
         )
 
@@ -1727,42 +1879,61 @@ class _Check:
             stale.feed(rows)
         self.problems.found.extend(stale.problems())
 
-    def _across(self, claims: pa.Table) -> None:
-        """A MatchClaim whose two timelines are held, but by no one manifest."""
-        a = _array(claims, "timeline_a_id")
-        b = _array(claims, "timeline_b_id")
+    def _claim_manifests(self, nodes: pa.Table) -> pa.Table:
+        """The manifests each MatchClaim belongs to, as pairs of its position
+        among the claims (``claim``) and a manifest's index (``manifest``).
+
+        The current rule, kept here alone so that it changes in one place: a
+        MatchClaim belongs to each manifest holding every timeline its nodes
+        name (for a claim of two nodes, both of its timelines); a node whose
+        timeline is null names none."""
+        named = nodes.filter(pc.is_valid(nodes.column("timeline_id")))
+        pairs = named.group_by(["claim", "timeline_id"]).aggregate([])
+        wanted = pairs.group_by("claim").aggregate([("timeline_id", "count")])
+        held = self.held.select(["timeline", "manifest"]).rename_columns(
+            ["timeline_id", "manifest"]
+        )
+        holding = (
+            pairs.join(held, keys="timeline_id", join_type="inner")
+            .group_by(["claim", "manifest"])
+            .aggregate([("timeline_id", "count_distinct")])
+            .join(wanted, keys="claim", join_type="inner")
+        )
+        whole = pc.equal(
+            holding.column("timeline_id_count_distinct"),
+            holding.column("timeline_id_count"),
+        )
+        return holding.filter(whole).select(["claim", "manifest"])
+
+    def _across(self, claims: pa.Table, nodes: pa.Table) -> None:
+        """A MatchClaim whose nodes' timelines are all held by manifests of
+        the package, but which belongs to none of them
+        (:meth:`_claim_manifests`)."""
+        timelines = _array(nodes, "timeline_id")
+        unheld = pc.invert(pc.is_valid(self._owners(timelines)))
+        claim = _array(nodes, "claim")
+        loose = claim.filter(_held(pc.or_(unheld, pc.is_null(timelines))))
         order = _arange(len(claims))
-        held = self.held.select(["timeline", "manifest"])
-        sides = [
-            pa.table({"order": order, "timeline": side}).join(
-                held, keys="timeline", join_type="inner"
-            )
-            for side in (a, b)
-        ]
-        shared = (
-            sides[0]
-            .select(["order", "manifest"])
-            .join(
-                sides[1].select(["order", "manifest"]),
-                keys=["order", "manifest"],
-                join_type="inner",
-            )
-        )
+        member = self._claim_manifests(nodes).column("claim").combine_chunks()
         across = _all(
-            pc.is_valid(self._owners(a)),
-            pc.is_valid(self._owners(b)),
-            pc.invert(pc.is_in(order, value_set=shared["order"].combine_chunks())),
+            pc.is_in(order, value_set=claim),
+            pc.invert(pc.is_in(order, value_set=loose)),
+            pc.invert(pc.is_in(order, value_set=member)),
         )
+        named: dict[int, list[str]] = {}
+        for row in nodes.select(["claim", "timeline_id"]).to_pylist():
+            if row["timeline_id"] not in named.setdefault(row["claim"], []):
+                named[row["claim"]].append(row["timeline_id"])
+        placed = claims.append_column("claim", order)
 
         def message(row: Mapping[str, Any]) -> str:
+            spelled = ", ".join(f"'{timeline}'" for timeline in named[row["claim"]])
             return (
-                "no manifest of the package holds both the timeline "
-                f"'{row['timeline_a_id']}' and the timeline '{row['timeline_b_id']}'"
+                "no manifest of the package holds every timeline of the "
+                f"MatchClaim: {spelled}"
             )
 
-        self._add_rows(
-            "claim_across_manifests", claims, across, "timeline_b_id", message
-        )
+        self._add_rows("claim_across_manifests", placed, across, "nodes", message)
         self.across = {
             (row["file"], row["row"]) for row in claims.filter(across).to_pylist()
         }
@@ -1911,13 +2082,10 @@ class _Check:
                     check.feed(table)
                 start += len(table)
                 continue
-            found = pa.concat_tables(
-                pa.table(
-                    {"timeline": _strings(table, column), "row": _arange(len(table))}
-                )
+            found = (
+                _row_timelines(entry.kind, table)
                 .join(owners, keys="timeline", join_type="inner")
                 .select(["check", "row"])
-                for column in _timeline_columns(entry.kind)
             )
             for number, check in enumerate(checks):
                 rows = pc.unique(found.filter(pc.equal(found["check"], number))["row"])
@@ -1981,6 +2149,25 @@ class _Check:
                     break
                 row -= file_schema_rows
         self.problems.add(problem.code, file, row, problem.column, problem.message)
+
+
+_CLAIM_NODES = pa.schema(
+    [
+        pa.field("node", pa.int64()),
+        pa.field("timeline_id", pa.string()),
+        pa.field("parse_id", pa.string()),
+        pa.field("entry", pa.int64()),
+        pa.field("file", pa.int64()),
+        pa.field("row", pa.int64()),
+        pa.field("claim", pa.int64()),
+    ]
+)
+"""The columns of the nodes :meth:`_Check._claim_rows` gives."""
+
+
+def _node_timeline(row: Mapping[str, Any]) -> Path_:
+    """The path of a node's timeline in the ``nodes`` column."""
+    return ("nodes", row["node"], "timeline_id")
 
 
 _READ = "read:"
