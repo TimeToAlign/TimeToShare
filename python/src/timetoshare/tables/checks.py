@@ -13,7 +13,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -441,8 +441,8 @@ class _Found:
         return [found[3] for found in sorted(self._found, key=lambda f: f[:3])]
 
 
-def _null_problems(table: pa.Table, required: tuple[str, ...]) -> list[TableProblem]:
-    found = _Found()
+def _add_nulls(found: _Found, table: pa.Table, required: tuple[str, ...]) -> None:
+    """A null in a column that holds none, at the place of the column."""
     for place, key in enumerate(required):
         for row in _rows(pc.is_null(_array(table, key))):
             found.add(
@@ -450,7 +450,6 @@ def _null_problems(table: pa.Table, required: tuple[str, ...]) -> list[TableProb
                 place,
                 TableProblem("schema_violation", row, (key,), f"'{key}' is null"),
             )
-    return found.problems()
 
 
 def _malformed(values: pa.Array, *, reserved: bool = True) -> pa.Array:
@@ -465,30 +464,140 @@ def _malformed(values: pa.Array, *, reserved: bool = True) -> pa.Array:
     return _held(mask)
 
 
-def _id_problems(found: _Found, ids: pa.Array) -> None:
-    """Each ID valid, and given once in the table.
+def _int_range(length: int) -> pa.Array:
+    return pa.array(range(length), pa.int64())
 
-    A MatchClaim is addressed by its ID alone, and so is a parse.
+
+class _BatchedCheck:
+    """The check of a table read in batches: the batches are fed in the
+    order of the rows, and :meth:`problems` lists what the check of the
+    whole table lists.
+
+    The table's own problems, its columns, are found from its schema; where
+    there are any, no batch is read. Then, as the check of the whole table
+    finds them in turn: a string that is no UTF-8, the nulls
+    (:meth:`_null_problems`) and the rules of the rows (:meth:`_check`),
+    each batch read by a stage only where the stages before found nothing.
+    What a rule needs of the rows before is carried, never a batch: the IDs
+    of the rows, kept with their rows and compared by :meth:`problems`
+    (``duplicate_id``), and what a check adds to them.
+
+    Args:
+        schema: The table's schema, the columns every batch holds.
+
     """
-    malformed = _malformed(ids)
-    rows = _rows(malformed)
-    for row, value in zip(rows, _at(ids, rows), strict=True):
-        found.add(
-            row,
-            0,
-            TableProblem("invalid_id", row, ("id",), _id_problem(value, "the ID")),
+
+    _SCHEMA: ClassVar[pa.Schema]
+    """The columns of the table's type."""
+
+    def __init__(self, schema: pa.Schema) -> None:
+        self.schema_problems = _schema_problems(schema.empty_table(), self._SCHEMA)
+        """The problems of the schema; where there are any, no batch is read."""
+        self._rows = 0
+        self._unreadable: dict[str, pa.ChunkedArray] = {}
+        self._nulls = _Found()
+        self._found = _Found()
+        self._ids: list[tuple[pa.Array, pa.Array]] = []
+
+    def feed(self, batch: pa.Table | pa.RecordBatch) -> None:
+        """Check the next rows of the table, in the columns of its schema."""
+        table = batch
+        if isinstance(batch, pa.RecordBatch):
+            table = pa.Table.from_batches([batch])
+        offset, self._rows = self._rows, self._rows + len(table)
+        if self.schema_problems:
+            return
+        for name in self._SCHEMA.names:
+            column = table.column(name)
+            if name not in self._unreadable and not all(
+                _utf8(chunk) for chunk in column.chunks
+            ):
+                self._unreadable[name] = column
+        if self._unreadable:
+            return
+        self._nulls.offset = offset
+        self._null_problems(table)
+        if self._nulls:
+            return
+        self._found.offset = offset
+        self._check(table, offset)
+
+    def problems(self) -> list[TableProblem]:
+        """Every problem of the rows fed, as the check of the whole table
+        lists them.
+
+        Raises:
+            UnicodeDecodeError: Where a string the rows state is no UTF-8:
+                the first in the order of the columns, then of the rows.
+        """
+        if self.schema_problems:
+            return self.schema_problems
+        for name in self._SCHEMA.names:
+            if name in self._unreadable:
+                self._unreadable[name].to_pylist()
+        if self._nulls:
+            return self._nulls.problems()
+        self._found.offset = 0
+        self._duplicates()
+        return self._found.problems()
+
+    def _null_problems(self, table: pa.Table) -> None:
+        """Add the nulls of a batch's rows to ``_nulls``."""
+        raise NotImplementedError
+
+    def _check(self, table: pa.Table, offset: int) -> None:
+        """Add the problems of a batch's rows, starting at row ``offset``,
+        to ``_found``, and keep what the rules of later rows compare."""
+        raise NotImplementedError
+
+    def _check_ids(
+        self, ids: pa.Array, start: pa.Scalar, among: pa.Array | None = None
+    ) -> pa.Array:
+        """Each ID of a batch valid (``invalid_id``, at the place 0 of its
+        row); the valid IDs of the rows ``among`` flags (of every row where
+        not given) kept with their rows, the batch starting at ``start``.
+        Returns where an ID is valid."""
+        malformed = _malformed(ids)
+        rows = _rows(malformed)
+        for row, value in zip(rows, _at(ids, rows), strict=True):
+            self._found.add(
+                row,
+                0,
+                TableProblem("invalid_id", row, ("id",), _id_problem(value, "the ID")),
+            )
+        sound = _not(malformed)
+        kept = _indices(sound if among is None else _all(sound, among))
+        self._ids.append((pc.add(kept, start), ids.take(kept)))
+        return sound
+
+    def _duplicates(self) -> None:
+        """An ID kept again, at its later row."""
+        rows, ids = self._joined(self._ids, 2)
+        later = self._again(ids)
+        for row, value in zip(_at(rows, later), _at(ids, later), strict=True):
+            self._found.add(
+                row,
+                0,
+                TableProblem(
+                    "duplicate_id", row, ("id",), f"the ID '{value}' is given twice"
+                ),
+            )
+
+    @staticmethod
+    def _joined(parts: list[tuple[pa.Array, ...]], width: int) -> tuple[pa.Array, ...]:
+        """The arrays kept of every batch, one array per member, the rows first."""
+        if not parts:
+            return (_int_range(0), *(pa.array([], pa.string()),) * (width - 1))
+        return tuple(
+            pa.concat_arrays([part[member] for part in parts])
+            for member in range(width)
         )
-    first = _first_rows(ids, ids)
-    again = _held(pc.not_equal(first, pa.array(range(len(ids)), pa.int64())))
-    rows = _rows(_all(again, _not(malformed), pc.is_valid(ids)))
-    for row, value in zip(rows, _at(ids, rows), strict=True):
-        found.add(
-            row,
-            0,
-            TableProblem(
-                "duplicate_id", row, ("id",), f"the ID '{value}' is given twice"
-            ),
-        )
+
+    @staticmethod
+    def _again(keys: pa.Array) -> list[int]:
+        """The positions whose key a position before holds."""
+        first = _first_rows(keys, keys)
+        return _rows(pc.not_equal(first, _int_range(len(keys))))
 
 
 class _Manifest:
@@ -700,9 +809,15 @@ _CELLS = tuple(
 """The coordinate cells of a MatchClaim, in the order a row is read."""
 
 
-def _claim_problems(found: _Found, table: pa.Table, manifest: _Manifest | None) -> None:
+def _claim_problems(
+    found: _Found,
+    table: pa.Table,
+    manifest: _Manifest | None,
+    seen: dict[Any, tuple[Any, Any]],
+) -> None:
     """The rules of a MatchClaim's timelines, events, anchors, cells and
-    certainty, at the places 1 to 12 of a row."""
+    certainty, at the places 1 to 12 of a row; ``seen`` as
+    :func:`_mismatched`'s."""
     sides = {
         "a": _array(table, "timeline_a_id"),
         "b": _array(table, "timeline_b_id"),
@@ -737,7 +852,7 @@ def _claim_problems(found: _Found, table: pa.Table, manifest: _Manifest | None) 
                 ),
             )
     _anchor_problems(found, table)
-    _cell_problems(found, table, sides, manifest)
+    _cell_problems(found, table, sides, manifest, seen)
     certainty = _array(table, "certainty")
     inside = _all(
         _held(pc.greater_equal(certainty, _ZERO)),
@@ -853,9 +968,11 @@ def _cell_problems(
     table: pa.Table,
     sides: Mapping[str, pa.Array],
     manifest: _Manifest | None,
+    seen: dict[Any, tuple[Any, Any]],
 ) -> None:
     """The coordinate cells of the anchors a row has, at places 8 to 11: a
-    cell that is no coordinate, else one off its timeline's axis."""
+    cell that is no coordinate, else one off its timeline's axis; ``seen``
+    as :func:`_mismatched`'s."""
     axes = []
     for place, (name, member) in enumerate(_CELLS):
         anchor = _array(table, name)
@@ -891,7 +1008,7 @@ def _cell_problems(
                 }
             )
         )
-    for cell in _mismatched(pa.concat_tables(axes), manifest):
+    for cell in _mismatched(pa.concat_tables(axes), manifest, seen):
         row, place = divmod(cell["order"], len(_CELLS))
         found.add(
             row,
@@ -989,19 +1106,43 @@ def match_claim_problems(
     An actor holds one belief in a row; against a manifest, actors are
     compared as the IRIs they stand for under its ``@context``, so a compact
     and an absolute IRI of one actor are one actor, else as written."""
-    problems = _schema_problems(table, MATCH_CLAIM_SCHEMA)
-    if problems:
-        return problems
-    _readable(table, MATCH_CLAIM_SCHEMA.names)
-    problems = _null_problems(table, MATCH_CLAIM_REQUIRED)
-    if problems:
-        return problems
-    found = _Found()
-    _id_problems(found, _array(table, "id"))
-    context = None if manifest is None else manifest.get("@context")
-    _claim_problems(found, table, None if manifest is None else _Manifest(manifest))
-    _row_provenance_problems(found, _array(table, "provenance"), context)
-    return found.problems()
+    check = _MatchClaimCheck(table.schema, manifest)
+    check.feed(table)
+    return check.problems()
+
+
+class _MatchClaimCheck(_BatchedCheck):
+    """The check of :func:`match_claim_problems` over a MatchClaim table
+    read in batches (:class:`_BatchedCheck`). Carried besides the IDs:
+    without a manifest, the axis of each timeline's first coordinate cell.
+    The provenance cells are checked once per distinct cell of a batch.
+
+    Args:
+        schema: The table's schema, the columns every batch holds.
+        manifest: As :func:`match_claim_problems`'s.
+
+    """
+
+    _SCHEMA = MATCH_CLAIM_SCHEMA
+
+    def __init__(
+        self, schema: pa.Schema, manifest: Mapping[str, Any] | None = None
+    ) -> None:
+        super().__init__(schema)
+        self._value = manifest
+        self._manifest: _Manifest | None = None
+        self._axes: dict[Any, tuple[Any, Any]] = {}
+
+    def _null_problems(self, table: pa.Table) -> None:
+        _add_nulls(self._nulls, table, MATCH_CLAIM_REQUIRED)
+
+    def _check(self, table: pa.Table, offset: int) -> None:
+        if self._value is not None and self._manifest is None:
+            self._manifest = _Manifest(self._value)
+        context = None if self._value is None else self._value.get("@context")
+        self._check_ids(_array(table, "id"), _int(offset))
+        _claim_problems(self._found, table, self._manifest, self._axes)
+        _row_provenance_problems(self._found, _array(table, "provenance"), context)
 
 
 _PROJECTION = pa.scalar("Projection")
@@ -1150,10 +1291,6 @@ def _registry_null_problems(found: _Found, table: pa.Table) -> None:
                 )
 
 
-def _int_range(length: int) -> pa.Array:
-    return pa.array(range(length), pa.int64())
-
-
 def registry_problems(
     table: pa.Table,
     manifest: Mapping[str, Any] | None = None,
@@ -1201,16 +1338,12 @@ def registry_problems(
     return check.problems()
 
 
-class _RegistryCheck:
+class _RegistryCheck(_BatchedCheck):
     """The check of :func:`registry_problems` over a registry read in
-    batches: the batches are fed in the order of the rows, and
-    :meth:`problems` lists what the check of the whole table lists.
-
-    A batch's rows are checked as they come; what a rule needs of the rows
-    before is carried: the axis of each timeline's first event row, and,
-    for the rules of IDs given twice, the IDs of the rows they compare (an
-    element's with its ``location``) and the keys of the locators, with
-    their rows, which :meth:`problems` compares. No batch is held.
+    batches (:class:`_BatchedCheck`). Carried besides the IDs: the axis of
+    each timeline's first event row, an element's ID with its
+    ``location``, and the key of each locator, with their rows, which
+    :meth:`problems` compares. No batch is held.
 
     Args:
         schema: The registry's schema, the columns every batch holds.
@@ -1219,6 +1352,8 @@ class _RegistryCheck:
 
     """
 
+    _SCHEMA = REGISTRY_SCHEMA
+
     def __init__(
         self,
         schema: pa.Schema,
@@ -1226,8 +1361,7 @@ class _RegistryCheck:
         *,
         projected_timelines: Collection[str] | None = None,
     ) -> None:
-        self.schema_problems = _schema_problems(schema.empty_table(), REGISTRY_SCHEMA)
-        """The problems of the schema; where there are any, no batch is read."""
+        super().__init__(schema)
         self._manifest = None if manifest is None else _Manifest(manifest)
         if projected_timelines is not None:
             self._projected = pa.array(list(projected_timelines), pa.string())
@@ -1235,56 +1369,13 @@ class _RegistryCheck:
         else:
             self._projected = None if self._manifest is None else self._manifest.ids
             self._message = _NO_TIMELINE
-        self._rows = 0
-        self._unreadable: dict[str, pa.ChunkedArray] = {}
-        self._nulls = _Found()
-        self._found = _Found()
         self._axes: dict[Any, tuple[Any, Any]] = {}
-        self._ids: list[tuple[pa.Array, pa.Array]] = []
         self._elements: list[tuple[pa.Array, pa.Array, pa.Array]] = []
         self._locators: list[tuple[pa.Array, pa.Array]] = []
         self._parses: dict[str, int] = {}
 
-    def feed(self, batch: pa.Table | pa.RecordBatch) -> None:
-        """Check the next rows of the registry, in the columns of its schema."""
-        table = batch
-        if isinstance(batch, pa.RecordBatch):
-            table = pa.Table.from_batches([batch])
-        offset, self._rows = self._rows, self._rows + len(table)
-        if self.schema_problems:
-            return
-        for name in REGISTRY_SCHEMA.names:
-            column = table.column(name)
-            if name not in self._unreadable and not all(
-                _utf8(chunk) for chunk in column.chunks
-            ):
-                self._unreadable[name] = column
-        if self._unreadable:
-            return
-        self._nulls.offset = offset
+    def _null_problems(self, table: pa.Table) -> None:
         _registry_null_problems(self._nulls, table)
-        if self._nulls:
-            return
-        self._found.offset = offset
-        self._check(table, offset)
-
-    def problems(self) -> list[TableProblem]:
-        """Every problem of the rows fed, as :func:`registry_problems` lists them.
-
-        Raises:
-            UnicodeDecodeError: Where a string the rows state is no UTF-8:
-                the first in the order of the columns, then of the rows.
-        """
-        if self.schema_problems:
-            return self.schema_problems
-        for name in REGISTRY_SCHEMA.names:
-            if name in self._unreadable:
-                self._unreadable[name].to_pylist()
-        if self._nulls:
-            return self._nulls.problems()
-        self._found.offset = 0
-        self._duplicates()
-        return self._found.problems()
 
     def _check(self, table: pa.Table, offset: int) -> None:
         """The rules of a batch's rows; what the rules of IDs and locators
@@ -1294,19 +1385,9 @@ class _RegistryCheck:
         kinds = _array(table, "kind")
         non_event = is_non_event(kinds)
         event = _not(non_event)
-        malformed = _malformed(ids)
-        rows = _rows(malformed)
-        for row, value in zip(rows, _at(ids, rows), strict=True):
-            found.add(
-                row,
-                0,
-                TableProblem("invalid_id", row, ("id",), _id_problem(value, "the ID")),
-            )
         element = _held(pc.is_in(kinds, value_set=_ELEMENT_KINDS))
-        sound = _not(malformed)
         start = _int(offset)
-        rows = _indices(_all(sound, _not(element)))
-        self._ids.append((pc.add(rows, start), ids.take(rows)))
+        sound = self._check_ids(ids, start, _not(element))
         rows = _indices(_all(sound, element))
         self._elements.append(
             (pc.add(rows, start), ids.take(rows), _array(table, "location").take(rows))
@@ -1348,16 +1429,7 @@ class _RegistryCheck:
         """An ID given again: an event, MatchClaim or Parse ID among all of
         these rows, an element's at its ``location``; a locator given again
         in its parse. Each at its later row."""
-        rows, ids = self._joined(self._ids, 2)
-        later = self._again(ids)
-        for row, value in zip(_at(rows, later), _at(ids, later), strict=True):
-            self._found.add(
-                row,
-                0,
-                TableProblem(
-                    "duplicate_id", row, ("id",), f"the ID '{value}' is given twice"
-                ),
-            )
+        super()._duplicates()
         rows, ids, locations = self._joined(self._elements, 3)
         later = self._again(pc.binary_join_element_wise(locations, ids, _KEY_SEPARATOR))
         for row, value, location in zip(
@@ -1389,22 +1461,6 @@ class _RegistryCheck:
                     f"twice in the parse '{parses[int(number)]}'",
                 ),
             )
-
-    @staticmethod
-    def _joined(parts: list[tuple[pa.Array, ...]], width: int) -> tuple[pa.Array, ...]:
-        """The arrays kept of every batch, one array per member, the rows first."""
-        if not parts:
-            return (_int_range(0), *(pa.array([], pa.string()),) * (width - 1))
-        return tuple(
-            pa.concat_arrays([part[member] for part in parts])
-            for member in range(width)
-        )
-
-    @staticmethod
-    def _again(keys: pa.Array) -> list[int]:
-        """The positions whose key a position before holds."""
-        first = _first_rows(keys, keys)
-        return _rows(pc.not_equal(first, _int_range(len(keys))))
 
 
 def _locator_of_key(key: str) -> list[dict[str, str | None] | None]:
@@ -1623,42 +1679,49 @@ def parse_problems(table: pa.Table) -> list[TableProblem]:
     spelling (``parameters`` in RFC 8785 JSON, ``date`` in UTC with ``Z``)
     and the algorithm and digest of an integrity are read as given and not
     checked."""
-    problems = _schema_problems(table, PARSE_SCHEMA)
-    if problems:
-        return problems
-    _readable(table, PARSE_SCHEMA.names)
-    problems = _null_problems(table, PARSE_REQUIRED)
-    if problems:
-        return problems
-    found = _Found()
-    _id_problems(found, _array(table, "id"))
-    integrity = _array(table, "source_integrity")
-    rows = _rows(_all(pc.is_valid(_array(table, "source")), pc.is_null(integrity)))
-    for row in rows:
-        found.add(
-            row,
-            1,
-            TableProblem(
-                "schema_violation",
-                row,
-                ("source_integrity",),
-                "'source_integrity' is null where 'source' is given",
-            ),
-        )
-    stated = pc.is_valid(integrity)
-    for key in ("algorithm", "digest"):
-        for row in _rows(_all(stated, pc.is_null(_member(integrity, key)))):
+    check = _ParseCheck(table.schema)
+    check.feed(table)
+    return check.problems()
+
+
+class _ParseCheck(_BatchedCheck):
+    """The check of :func:`parse_problems` over a Parse table read in
+    batches (:class:`_BatchedCheck`); nothing is carried but the IDs."""
+
+    _SCHEMA = PARSE_SCHEMA
+
+    def _null_problems(self, table: pa.Table) -> None:
+        _add_nulls(self._nulls, table, PARSE_REQUIRED)
+
+    def _check(self, table: pa.Table, offset: int) -> None:
+        found = self._found
+        self._check_ids(_array(table, "id"), _int(offset))
+        integrity = _array(table, "source_integrity")
+        rows = _rows(_all(pc.is_valid(_array(table, "source")), pc.is_null(integrity)))
+        for row in rows:
             found.add(
                 row,
                 1,
                 TableProblem(
                     "schema_violation",
                     row,
-                    ("source_integrity", key),
-                    f"'source_integrity' has no {key}",
+                    ("source_integrity",),
+                    "'source_integrity' is null where 'source' is given",
                 ),
             )
-    return found.problems()
+        stated = pc.is_valid(integrity)
+        for key in ("algorithm", "digest"):
+            for row in _rows(_all(stated, pc.is_null(_member(integrity, key)))):
+                found.add(
+                    row,
+                    1,
+                    TableProblem(
+                        "schema_violation",
+                        row,
+                        ("source_integrity", key),
+                        f"'source_integrity' has no {key}",
+                    ),
+                )
 
 
 def _differs(old: pa.Array, new: pa.Array) -> pa.Array:
