@@ -70,8 +70,8 @@ from .checks import (
     _firsts,
     _held,
     _int,
-    _member,
     _MatchClaimCheck,
+    _member,
     _ParseCheck,
     _RegistryCheck,
     _schema_problems,
@@ -461,9 +461,10 @@ def read_table(
     lacks read as null. ``timelines`` (bare IDs) keeps the rows of those
     timelines: a registry row whose ``timeline_id`` is listed (in the
     reader), a MatchClaim any of whose nodes' timelines is (after reading
-    each file), so that a check sees a MatchClaim reaching outside them. ``ids`` (bare IDs) keeps, in the
-    reader, the rows whose ``id`` is listed: a registry's rows of an ID, a
-    pre-parsed table's content of some events; given both, a row is kept
+    each file), so that a check sees a MatchClaim reaching outside them.
+    ``ids`` (bare IDs) keeps, in the reader, the rows whose ``id`` is
+    listed: a registry's rows of an ID, a pre-parsed table's content of some
+    events; given both, a row is kept
     where both keep it. ``columns`` reads only those columns, of those the
     files hold, in their order; the filters may name others. The order of
     the rows is the files' order, then each file's; readers never rely on
