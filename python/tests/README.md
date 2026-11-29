@@ -3092,6 +3092,32 @@ extraction's are without fontTools. What proves them:
   nulls of the null type nulls, a column of strings is refused
   (`TypeError`). `locator_text` writes `row=3, key=n12`, a null locator
   `-`, a null step `-`.
+- **The registry is checked batch by batch, with the same problems.** A
+  registry may hold millions of rows, so its check reads them in batches
+  and carries from batch to batch only what a rule compares across rows:
+  the axis of each timeline's first event row, the IDs (an element's with
+  its location) and the locators' keys. The proof seeds each such rule's
+  fault across the parts of a registry folder, so that the two rows of
+  each fault lie in different files and different batches, and reads the
+  folder as the package check reads it, in batches of at most 4 rows:
+  three parts of 6 rows each, written in row groups of 4, are read as
+  exactly six batches of 4, 2, 4, 2, 4 and 2 rows, so no batch holds more
+  than 4 rows. The rows: the non-event `Timeline` row `dpt_1` at
+  `a.tts.yaml` at rows 4 and 10 and at `b.tts.yaml` at row 16; every
+  other row an event row of the parse `parse_1` on `dpt_1` in `samples`
+  (`int`), its ID `onset_<row>` and its locator `row=<row>`, but for the
+  faults. The faults: the ID `onset_1` at rows 1 and 13 (`duplicate_id` at 13, "the
+  ID 'onset_1' is given twice"); `dpt_1`'s first event row at row 0 in
+  `samples` (`int`), its row 6, the first of its batch, in `seconds`
+  (`float`) (`axis_mismatch` at 6, column `unit`, "the timeline 'dpt_1' has coordinates in samples (int)
+  and in seconds (float)"); the locator `row=2` at rows 2 and 15
+  (`duplicate_locator` at 15, "the locator 'row=2' is given twice in the
+  parse 'parse_1'"); the element `dpt_1` twice at `a.tts.yaml`
+  (`duplicate_id` at 10, "the ID 'dpt_1' is given twice at
+  'a.tts.yaml'"); its row at `b.tts.yaml` and the event rows' ID equal to
+  no element's are no fault. Exactly these four problems come out, in the
+  order of their rows, and they equal what the check of the whole table,
+  read at once, gives.
 - **The sentinels are reserved strings, read by `is_synchronous`.** An
   event ID column holds an event's ID or one of the two strings
   `timetoshare.tables` exports, `NOMATCH_SENTINEL` and `CHUNK_SENTINEL`

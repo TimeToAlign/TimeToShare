@@ -46,6 +46,7 @@ from timetoshare.tables import (  # noqa: E402
     package_fixture_path,
     package_problems,
     read_table,
+    registry_problems,
     resolve,
     table_files,
 )
@@ -1539,6 +1540,83 @@ def test_a_large_package_checks_each_row_once(
         ("MatchClaim", "Handel", 2, {"clt_2", "dpt_2"}),
     ]
     assert projected == [["clt_1", "dpt_1", "clt_2", "clt_3", "dpt_2"]]
+
+
+def _registry_row(row: int) -> dict[str, Any]:
+    """Row ``row`` of the registry folder the batch test reads."""
+    if row in (4, 10, 16):
+        location = "b.tts.yaml" if row == 16 else "a.tts.yaml"
+        return {
+            **dict.fromkeys(REGISTRY_SCHEMA.names),
+            "id": "dpt_1",
+            "kind": "Timeline",
+            "location": location,
+            "timeline_id": "dpt_1",
+        }
+    seconds = row == 6
+    return {
+        **dict.fromkeys(REGISTRY_SCHEMA.names),
+        "id": f"onset_{1 if row == 13 else row}",
+        "kind": "Onset",
+        "timeline_id": "dpt_1",
+        "unit": "seconds" if seconds else "samples",
+        "number_type": "float" if seconds else "int",
+        "start": (
+            {"numerator": None, "denominator": None, "value": float(row)}
+            if seconds
+            else {"numerator": row, "denominator": None, "value": None}
+        ),
+        "parse_id": "parse_1",
+        "locator": [{"name": "row", "value": str(2 if row == 15 else row)}],
+    }
+
+
+def test_the_registry_is_checked_batch_by_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "registry"
+    folder.mkdir()
+    for part in range(3):
+        rows = [_registry_row(row) for row in range(6 * part, 6 * part + 6)]
+        pq.write_table(
+            pa.Table.from_pylist(rows, schema=REGISTRY_SCHEMA),
+            folder / f"part_{part}.parquet",
+            row_group_size=4,
+        )
+    files = table_files(folder)
+    schema = package_module._table_schema(
+        files, [pq.read_schema(file) for file in files], "Registry"
+    )
+    monkeypatch.setattr(package_module, "_BATCH_ROWS", 4)
+    check = package_module._RegistryCheck(schema)
+    lengths = []
+    for batch in package_module._batches(files, schema):
+        lengths.append(len(batch))
+        check.feed(batch)
+    assert lengths == [4, 2, 4, 2, 4, 2]
+    expected = [
+        (
+            "axis_mismatch",
+            6,
+            ("unit",),
+            "the timeline 'dpt_1' has coordinates "
+            "in samples (int) and in seconds (float)",
+        ),
+        ("duplicate_id", 10, ("id",), "the ID 'dpt_1' is given twice at 'a.tts.yaml'"),
+        ("duplicate_id", 13, ("id",), "the ID 'onset_1' is given twice"),
+        (
+            "duplicate_locator",
+            15,
+            ("locator",),
+            "the locator 'row=2' is given twice in the parse 'parse_1'",
+        ),
+    ]
+    found = check.problems()
+    assert [
+        (problem.code, problem.row, problem.column, problem.message)
+        for problem in found
+    ] == expected
+    assert found == registry_problems(read_table(folder, type="Registry"))
 
 
 def test_the_fixture_files_are_the_scripts() -> None:
