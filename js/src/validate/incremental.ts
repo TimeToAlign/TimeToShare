@@ -31,7 +31,8 @@
  * that definition once per object: JSON Schema applies a definition to a
  * value without reading anything around it, and the document holds no
  * `unevaluatedProperties`, `unevaluatedItems` or dynamic reference that
- * would read past one.
+ * would read past one, and nothing but `required` and `description` beside
+ * a reference to an element; `SchemaMemory` refuses a document that does.
  *
  * Every part proved is remembered by identity: a value given must never be
  * changed afterwards.
@@ -48,8 +49,10 @@ import { ownContainmentProblems } from "./containment.js";
 import {
   elementIdsBeyondTimelines,
   entries,
+  jsonPointer,
   numberTypeOf,
   ownTreeIds,
+  type PathSegment,
   text,
 } from "./diagnostics.js";
 import {
@@ -128,18 +131,90 @@ function withElementKeyword(node: unknown, branch: boolean): unknown {
   return copy;
 }
 
+/** The keywords that make a schema read past the value it is applied to. */
+const READING_PAST: readonly string[] = [
+  "unevaluatedProperties",
+  "unevaluatedItems",
+  "$dynamicRef",
+  "$recursiveRef",
+];
+
+/** The keywords allowed beside a reference to one of `ELEMENTS`. */
+const BESIDE_ELEMENT: ReadonlySet<string> = new Set(["$ref", "required", "description"]);
+
+/** The keywords whose value maps names to schemas. */
+const NAMED_SCHEMAS: ReadonlySet<string> = new Set([
+  "properties",
+  "patternProperties",
+  "$defs",
+  "dependentSchemas",
+]);
+
+/** The keywords whose value is data, never a schema. */
+const DATA: ReadonlySet<string> = new Set(["const", "enum", "default", "examples"]);
+
+/**
+ * Throw where `node`, a schema at `path`, could make an element checked once
+ * per object wrong: a keyword reading past the value it is applied to
+ * (`READING_PAST`), or a keyword beside a reference to an element other than
+ * `required` and `description`. The element keyword checks an element by its
+ * definition alone, which is what the whole document does only where nothing
+ * evaluates the element from around it.
+ */
+function assertElementsStandAlone(node: unknown, path: PathSegment[]): void {
+  if (Array.isArray(node)) {
+    for (const [index, item] of node.entries()) assertElementsStandAlone(item, [...path, index]);
+    return;
+  }
+  if (typeof node !== "object" || node === null) return;
+  const keys = Object.keys(node);
+  const banned = keys.find((key) => READING_PAST.includes(key));
+  if (banned !== undefined) {
+    throw new Error(
+      `the schema holds ${banned} at ${jsonPointer([...path, banned])}, which reads past the value it is applied to`,
+    );
+  }
+  const reference: unknown = (node as { readonly $ref?: unknown }).$ref;
+  if (
+    typeof reference === "string" &&
+    reference.startsWith(DEFINITIONS) &&
+    ELEMENTS.has(reference.slice(DEFINITIONS.length))
+  ) {
+    const beside = keys.find((key) => !BESIDE_ELEMENT.has(key));
+    if (beside !== undefined) {
+      throw new Error(
+        `the schema holds ${beside} beside the reference to ${reference.slice(DEFINITIONS.length)} at ${jsonPointer([...path, beside])}`,
+      );
+    }
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (DATA.has(key)) continue;
+    if (NAMED_SCHEMAS.has(key) && typeof value === "object" && value !== null) {
+      for (const [name, member] of Object.entries(value)) {
+        assertElementsStandAlone(member, [...path, key, name]);
+      }
+    } else assertElementsStandAlone(value, [...path, key]);
+  }
+}
+
 /**
  * The schema check, each element of `ELEMENTS` checked once per object.
  * Only validity is read, so Ajv stops at the first error.
  */
-class SchemaMemory {
+export class SchemaMemory {
   readonly #valid = new Map<string, WeakSet<object>>();
   readonly #checks = new Map<string, ValidateFunction>();
   readonly #ajv: Ajv2020;
   readonly #id: string;
   readonly #manifest: ValidateFunction;
 
-  constructor() {
+  /**
+   * The check of `document`, a schema document; throws where the document
+   * could make an element checked once per object wrong
+   * (`assertElementsStandAlone`).
+   */
+  constructor(document: Readonly<Record<string, unknown>>) {
+    assertElementsStandAlone(document, []);
     this.#ajv = new Ajv2020({ ...OPTIONS, allErrors: false });
     this.#ajv.addKeyword({
       keyword: ELEMENT_KEYWORD,
@@ -147,8 +222,8 @@ class SchemaMemory {
       errors: false,
       validate: (definition: string, data: unknown) => this.#holds(definition, data),
     });
-    this.#id = String(schema.$id);
-    this.#ajv.addSchema(withElementKeyword(schema, false) as AnySchema);
+    this.#id = String(document.$id);
+    this.#ajv.addSchema(withElementKeyword(document, false) as AnySchema);
     this.#manifest = this.#compiled(this.#id);
   }
 
@@ -257,7 +332,7 @@ export class Proof {
   /** A proof of manifests of `version`, the schema version the validator reads. */
   constructor(version: string) {
     this.#version = version;
-    this.#schema = new SchemaMemory();
+    this.#schema = new SchemaMemory(schema);
   }
 
   /**
