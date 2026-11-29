@@ -1467,7 +1467,7 @@ def tree_step(old_root: Path, new_root: Path) -> StepReport:
     undetermined.
 
     A registry, the table of the type ``Registry`` that a ``package.yaml``
-    lists or a manifest's resource names (one Parquet file), is
+    lists or a manifest's resource names (a file or a folder of parts), is
     compared once by its event rows, a Projection's among them: a row
     removed is major (an event a parse of an update no longer finds is
     removed from the registry), one added minor, a cell changed minor

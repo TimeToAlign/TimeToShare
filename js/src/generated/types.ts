@@ -400,7 +400,7 @@ export type Resource = Descriptor & {
    */
   id: Id;
   /**
-   * What the file's rows are: `Registry` for the package's registry, one Parquet file, `MatchClaim` for a MatchClaim table, or the type of what another file holds. The registry is experimental: it may change in any version.
+   * What the file's rows are: `Registry` for the package's registry, one Parquet file or a folder of its parts, `MatchClaim` for a MatchClaim table, or the type of what another file holds. The registry is experimental: it may change in any version.
    */
   type: string;
   /**

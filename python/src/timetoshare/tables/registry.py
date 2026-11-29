@@ -1,16 +1,17 @@
 """The registry of a package: its non-event rows, resolving an ID, writing it.
 
 A package's registry is the table of the type ``Registry`` its
-``package.yaml`` lists: one Parquet file, one row per resolvable ID. An
+``package.yaml`` lists: one Parquet file, or a folder whose Parquet files
+are its parts, read as one table, one row per resolvable ID. An
 **event row** gives an event's position on the axis of the root of its
 timeline's family, its parse and its locator; a **non-event row** names
 an element of a manifest, a MatchClaim or a Parse by its ``kind`` and
 its ``location``. The non-event rows are the rows whose ``kind`` is one of
-:data:`~timetoshare.tables.NON_EVENT_KINDS`, a filter on the one file. They
+:data:`~timetoshare.tables.NON_EVENT_KINDS`, a filter on the rows. They
 are derived: :func:`non_event_rows` builds them from the manifests, the
 MatchClaim tables and the Parse table, :func:`write_non_event_rows`
-rewrites them inside the registry file, and :func:`stale_non_event_rows`
-lists where the file disagrees with them, as the package check does.
+rewrites them inside a registry file, and :func:`stale_non_event_rows`
+lists where the registry disagrees with them, as the package check does.
 :func:`write_registry` writes a registry file in the order of the format.
 :func:`resolve` finds every row of an ID, through a package or through one
 of its manifests.
@@ -49,11 +50,15 @@ from .package import (
     TYPE_METADATA_KEY,
     VERSION_METADATA_KEY,
     PackageProblem,
+    _origins,
+    _read,
     _resolved_locations,
     _strings,
+    _table_type,
     non_event_rows_of,
     read_table,
     stale_problems,
+    table_files,
     table_non_event_rows,
 )
 
@@ -91,12 +96,6 @@ class Resolution:
     location: str | None
     manifest: str | None
     row: dict[str, Any] | None
-
-
-def _not_a_file(url: str) -> ValueError:
-    return ValueError(
-        f"the registry '{url}' names a folder; a registry is one Parquet file"
-    )
 
 
 def _bare(id: str) -> str:
@@ -144,14 +143,12 @@ class _Package:
 
         Raises:
             ValueError: If ``package.yaml`` lists no table or two tables of
-                the type ``Registry``, or the one names a folder.
+                the type ``Registry``.
         """
         urls = self.urls("tables", "Registry")
         if len(urls) != 1:
             many = "no table" if not urls else f"{len(urls)} tables"
             raise ValueError(f"{PACKAGE_FILE} lists {many} of the type Registry")
-        if urls[0].endswith("/"):
-            raise _not_a_file(urls[0])
         return urls[0]
 
     def sources(self) -> _Sources:
@@ -190,7 +187,8 @@ class _Package:
         return _Sources(rows, frozenset(unread))
 
     def registry_file(self) -> tuple[Path, str]:
-        """The registry file: its path, and its path from the package root."""
+        """The registry, a file or a folder of parts: its path, and its path
+        from the package root (a folder's ending in ``/``)."""
         url = self.registry()
         path = package_path(url)
         if path is None:
@@ -236,11 +234,37 @@ def non_event_rows(package_root: str | os.PathLike[str]) -> pa.Table:
 # Writing the registry.
 
 
-def _held_rows(file: Path) -> pa.Table | None:
-    """The rows of a registry file as written; ``None`` for no file."""
-    if not file.is_file():
+@dataclass(frozen=True)
+class _Held:
+    """A registry's rows as written, with each row's file (its path from the
+    package root) and its row in that file."""
+
+    table: pa.Table
+    files: pa.Array
+    rows: pa.Array
+
+
+def _held_rows(path: Path, at: str) -> _Held | None:
+    """The rows of a registry as written, a file or the parts of a folder
+    (``at``, its path from the package root, ending in ``/``) read as one
+    table, as :func:`~timetoshare.tables.read_table` reads it; ``None`` where
+    nothing lies at ``path``.
+
+    Raises:
+        TableError: If the files cannot be read as one registry
+            (``table_type``, ``column_type_mismatch``).
+    """
+    folder = at.endswith("/")
+    if not (path.is_dir() if folder else path.is_file()):
         return None
-    return read_table(file, type="Registry")
+    files = table_files(path)
+    schemas = [pq.read_schema(file) for file in files]
+    read = _read(files, schemas, _table_type(files, schemas, "Registry"))
+    names = pa.array(
+        [f"{at}{file.name}" if folder else at for file in files], pa.string()
+    )
+    indices, rows = _origins(0, read.lengths)
+    return _Held(read.table, names.take(indices), rows)
 
 
 def _start_values(starts: pa.Array) -> pa.Array:
@@ -467,7 +491,8 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
     that is no non-event row, each with its values unchanged, so that no
     event row is lost. It is written whole by :func:`write_registry`, in the
     order of the format; a missing file is written with the non-event rows
-    alone.
+    alone. A registry that is a folder of parts is not rewritten: which part
+    would hold the non-event rows is the writer's choice.
 
     Returns:
         The path of the registry file.
@@ -475,16 +500,21 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
     Raises:
         FileNotFoundError: If ``package_root`` holds no ``package.yaml``.
         ValueError: If ``package.yaml`` lists no table, or two tables, of the
-            type ``Registry``, or the registry names a folder or lies outside
-            the package.
+            type ``Registry``, or the registry is a folder of parts or lies
+            outside the package.
     """
     package = _Package.at(package_root)
-    file, _ = package.registry_file()
+    file, at = package.registry_file()
+    if at.endswith("/"):
+        raise ValueError(
+            f"the registry '{at}' is a folder of parts; the non-event rows are "
+            "rewritten only in a registry that is one file"
+        )
     sources = package.sources()
     parts = [_as_registry(sources.rows)]
-    held = _held_rows(file)
-    if held is not None:
-        held = held.replace_schema_metadata(None)
+    found = _held_rows(file, at)
+    if found is not None:
+        held = found.table.replace_schema_metadata(None)
         non_event = is_non_event(_strings(held, "kind"))
         non_events = held.filter(non_event)
         parts.append(non_events.filter(_at_unread(non_events, sources.unread)))
@@ -496,36 +526,44 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
 def stale_non_event_rows(
     package_root: str | os.PathLike[str],
 ) -> list[PackageProblem]:
-    """Where the registry file's non-event rows disagree with the package's
+    """Where the registry's non-event rows disagree with the package's
     sources.
 
-    The non-event rows of the file are compared with :func:`non_event_rows`
+    The non-event rows of the registry, a file or every part of a folder,
+    are compared with :func:`non_event_rows`
     by :func:`~timetoshare.tables.package.stale_problems`, the comparison the
     package check makes, so that this list is the package check's
-    ``stale_non_event_row`` problems, each in the registry file (its path
-    from the package root) at its row there: rows matched by ``id`` and
+    ``stale_non_event_row`` problems, each in the registry's file holding
+    the row (its path from the package root) at its row there, a missing
+    row at the registry's own path: rows matched by ``id`` and
     ``location`` resolved against the package root, ``kind`` and
     ``timeline_id`` compared, rows at a manifest or table that could not be
-    read not compared. A missing file lacks every row; a file whose columns
-    are not the registry's has none compared, its table check's to report.
+    read not compared. A missing registry lacks every row; a registry whose
+    columns are not the registry's has none compared, its table check's to
+    report.
 
     Raises:
         FileNotFoundError: If ``package_root`` holds no ``package.yaml``.
         ValueError: If ``package.yaml`` lists no table, or two tables, of the
-            type ``Registry``, or the registry names a folder or lies outside
-            the package.
+            type ``Registry``, or the registry lies outside the package, or
+            its parts cannot be read as one table (``TableError``).
     """
     package = _Package.at(package_root)
     file, at = package.registry_file()
     sources = package.sources()
-    held = _held_rows(file)
-    if held is None or _schema_problems(held.schema.empty_table(), REGISTRY_SCHEMA):
-        held = REGISTRY_SCHEMA.empty_table()
+    found = _held_rows(file, at)
+    empty = REGISTRY_SCHEMA.empty_table()
+    if found is None or _schema_problems(
+        found.table.schema.empty_table(), REGISTRY_SCHEMA
+    ):
+        found = _Held(empty, pa.array([], pa.string()), pa.array([], pa.int64()))
+    held = found.table
     rows = pc.indices_nonzero(is_non_event(_strings(held, "kind")))
     non_events = pa.table(
         {
             **{name: _strings(held, name).take(rows) for name in _NON_EVENT_ROW.names},
-            "row": rows.cast(pa.int64()),
+            "row": found.rows.take(rows),
+            "file": found.files.take(rows),
         }
     )
     return stale_problems(non_events, sources.rows, at, sources.unread)
@@ -609,9 +647,6 @@ def _through_manifest(file: Path, id: str) -> list[Resolution]:
             and (path := package_path(resource["url"], at)) is not None
         ]
 
-    for resource in resources:
-        if resource.get("type") == "Registry" and str(resource["url"]).endswith("/"):
-            raise _not_a_file(resource["url"])
     registries = paths("Registry")
     with_id = _rows_with(root, registries, id)
     resolved = _resolved_locations(_strings(with_id, "location"))
@@ -681,8 +716,7 @@ def resolve(path: str | os.PathLike[str], id: str) -> list[Resolution]:
     Raises:
         FileNotFoundError: If ``path`` is neither a package root nor a file.
         ValueError: If a package root's ``package.yaml`` lists no table, or
-            two tables, of the type ``Registry``, or a registry the package or
-            the manifest names is a folder.
+            two tables, of the type ``Registry``.
     """
     bare = _bare(id)
     path = Path(path)

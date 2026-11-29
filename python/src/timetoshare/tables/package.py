@@ -100,7 +100,6 @@ PackageCode = Literal[
     "missing_file",
     "missing_registry",
     "duplicate_registry",
-    "registry_not_a_file",
     "duplicate_table",
     "table_type",
     "column_type_mismatch",
@@ -483,11 +482,10 @@ def package_problems(path: str | os.PathLike[str]) -> list[PackageProblem]:
     a folder), and any number of external ones, whose URL is an absolute
     URI, which the check does not follow; a second local one is
     ``duplicate_table``, at its ``type``. A relative URL leading outside
-    the package is neither, and names no table (``missing_file``). A
-    Registry entry whose URL names a folder (ends in
-    ``/``) is no registry: the registry is one Parquet file
-    (``registry_not_a_file``, at the entry's ``url``; nothing at the URL is
-    read). Then, manifest by manifest as listed, a file that
+    the package is neither, and names no table (``missing_file``). The
+    registry, like every table, is a file or a folder of parts (its URL
+    ending in ``/``), whose parts are read as one table: every rule below
+    holds over all of them together. Then, manifest by manifest as listed, a file that
     is missing (``missing_file``) or that is no valid manifest (its
     validation's code and path; another version ``version_mismatch``).
     Then, table by table and file by file, a file or folder that is missing
@@ -505,8 +503,6 @@ def package_problems(path: str | os.PathLike[str]) -> list[PackageProblem]:
     the rows keep together, each over every row in the order of the
     entries, their files and their rows:
 
-    - ``registry_not_a_file``: a manifest's ``Registry`` resource whose URL
-      names a folder, at its ``url``;
     - ``unknown_table``: a manifest's table resource whose URL names no
       table entry of the resource's type, or leads outside the package
       (:func:`is_table_resource`); any other resource, a recording, an
@@ -674,17 +670,12 @@ def _manifests(
     return found, unread
 
 
-_NOT_A_FILE = "the registry '{url}' names a folder; a registry is one Parquet file"
-"""The message of ``registry_not_a_file``."""
-
-
 def _entries(
     root: Path, value: Mapping[str, Any], version: str, problems: _Problems
 ) -> list[_Entry]:
     """The table entries whose files could be read as one table; a file an
     earlier entry of its type reaches already is left to that entry, a
-    Registry entry naming a folder (``registry_not_a_file``) and a table of
-    events without an ``id`` column of strings (``foreign_table``) are
+    table of events without an ``id`` column of strings (``foreign_table``) are
     reported and not read, an external entry of another type than
     ``Registry`` is not followed."""
     found = []
@@ -692,15 +683,6 @@ def _entries(
     for index, entry in enumerate(value["tables"]):
         url = package_path(entry["url"], "")
         folder = entry["url"].endswith("/")
-        if folder and entry["type"] == "Registry":
-            problems.add(
-                "registry_not_a_file",
-                PACKAGE_FILE,
-                None,
-                ("tables", index, "url"),
-                _NOT_A_FILE.format(url=entry["url"]),
-            )
-            continue
         if entry["type"] != "Registry" and _is_external(entry["url"]):
             continue
         target = None if url is None else root / url
@@ -945,10 +927,13 @@ def stale_problems(
     """Where the non-event rows held disagree with the non-event rows expected
     (``stale_non_event_row``), one problem per row.
 
-    ``held`` is the non-event part's non-event rows in its order, with their
-    ``row`` in the part (int64) beside the columns of
-    :func:`non_event_rows_of`; ``expected`` the non-event rows the sources give;
-    ``file`` the non-event part's path from the package root; ``unread`` the
+    ``held`` is the registry's non-event rows in its order, with their
+    ``row`` in their file (int64) and, for a registry of several parts, the
+    ``file`` holding each (its path from the package root) beside the columns
+    of :func:`non_event_rows_of`; ``expected`` the non-event rows the sources
+    give; ``file`` the registry's path from the package root, a file's or a
+    folder's, where a held row lies without a ``file`` and where a missing
+    row is reported; ``unread`` the
     paths from the root of the manifests and tables that could not be read,
     whose rows are not compared. Rows are matched by ``id`` and by
     ``location`` resolved against the package root, so that
@@ -1012,7 +997,7 @@ def stale_problems(
             problems.append(
                 PackageProblem(
                     "stale_non_event_row",
-                    file,
+                    row.get("file") or file,
                     row["row"],
                     ("id",),
                     f"the registry holds the non-event row of the ID '{row['id']}' "
@@ -1024,7 +1009,7 @@ def stale_problems(
         problems.append(
             PackageProblem(
                 "stale_non_event_row",
-                file,
+                row.get("file") or file,
                 row["row"],
                 (column,),
                 f"the non-event row of the ID '{row['id']}' at '{row['location']}' "
@@ -1149,9 +1134,8 @@ class _Check:
         self.owner_of = first["manifest"].combine_chunks()
 
     def _resources(self) -> None:
-        """Each table resource's table entry; ``registry_not_a_file`` for a
-        Registry resource naming a folder; ``unknown_table``; the listings. A
-        resource naming no table is passed over."""
+        """Each table resource's table entry; ``unknown_table``; the
+        listings. A resource naming no table is passed over."""
         by_url = {(entry.url, entry.kind): entry for entry in self.entries}
         self.resolved: dict[tuple[int, int], _Entry] = {}
         listing_entry: list[int] = []
@@ -1160,15 +1144,6 @@ class _Check:
         for number, manifest in enumerate(self.manifests):
             for index, resource in enumerate(entries_of(manifest.bare, "resources")):
                 if not is_table_resource(resource):
-                    continue
-                if resource["type"] == "Registry" and resource["url"].endswith("/"):
-                    self.problems.add(
-                        "registry_not_a_file",
-                        manifest.file,
-                        None,
-                        ("resources", index, "url"),
-                        _NOT_A_FILE.format(url=resource["url"]),
-                    )
                     continue
                 url = package_path(resource["url"], manifest.file)
                 named = None if url is None else (url, resource["type"])
@@ -1594,7 +1569,9 @@ class _Check:
         if entry is None:
             return
         non_events = registry.filter(is_non_event(registry["kind"]))
-        held = non_events.select([*_NON_EVENT_ROW.names, "row"])
+        held = non_events.select([*_NON_EVENT_ROW.names, "row"]).append_column(
+            "file", pa.array(self.names, pa.string()).take(non_events["file"])
+        )
         expected = self._expected_non_event_rows(claims, parses)
         self.problems.found.extend(
             stale_problems(held, expected, entry.url, self.unread)

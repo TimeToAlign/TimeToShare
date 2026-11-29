@@ -421,6 +421,7 @@ def test_each_resolution_states_a_row_of_the_registry() -> None:
         "shared",
         "external_location",
         "re_parsable_event",
+        "registry_in_parts",
         "timeline_in_two_manifests",
     ]
     for directory, resolutions in cases:
@@ -651,6 +652,7 @@ def test_every_acceptance_is_stated() -> None:
         "external_table_entry",
         "re_parsable_event",
         "recording_resource",
+        "registry_in_parts",
         "timeline_in_two_manifests",
     ]
 
@@ -676,6 +678,26 @@ def test_an_external_table_entry_changes_no_read() -> None:
     expected = _read(directory / "expected.yaml")["read"]
     assert expected == _read(SHARED / "expected.yaml")["read"]
     for manifest, by_resource in expected.items():
+        for resource in with_bare_ids(_read(directory / manifest))["resources"]:
+            folder = (directory / manifest).parent / resource["url"]
+            table = read_table(folder, timelines=resource["timelines"])
+            assert sorted(table.column("id").to_pylist()) == by_resource[resource["id"]]
+
+
+def test_a_registry_in_parts_reads_as_the_shared_one() -> None:
+    directory = package_fixture_path("acceptances", "registry_in_parts")
+    assert [file.name for file in table_files(directory / "registry")] == [
+        "part_a.parquet",
+        "part_b.parquet",
+    ]
+    assert not (directory / "registry.parquet").exists()
+    whole = read_table(SHARED / "registry.parquet")
+    parts = read_table(directory / "registry")
+    assert parts.to_pylist() == whole.to_pylist()
+    expected = _read(directory / "expected.yaml")
+    assert expected["read"] == _read(SHARED / "expected.yaml")["read"]
+    assert expected["resolutions"] == _read(SHARED / "expected.yaml")["resolutions"]
+    for manifest, by_resource in expected["read"].items():
         for resource in with_bare_ids(_read(directory / manifest))["resources"]:
             folder = (directory / manifest).parent / resource["url"]
             table = read_table(folder, timelines=resource["timelines"])
@@ -739,7 +761,7 @@ def test_every_rejection_is_stated() -> None:
         "projection_of_its_own_timeline",
         "projection_of_no_timeline",
         "projection_of_on_another_kind",
-        "registry_folder",
+        "registry_id_in_two_parts",
         "registry_id_twice",
         "registry_listed_twice",
         "registry_missing",
@@ -812,10 +834,8 @@ EXPECTED = {
     "unregistered_id": [("unregistered_id", "tables/Note/part_b.parquet", 3, ["id"])],
     "locator_twice": [("duplicate_locator", "registry.parquet", 29, ["locator"])],
     "registry_id_twice": [("duplicate_id", "registry.parquet", 33, ["id"])],
-    "registry_folder": [
-        ("registry_not_a_file", "package.yaml", None, ["tables", 0, "url"]),
-        ("registry_not_a_file", "bach.tts.yaml", None, ["resources", 1, "url"]),
-        ("registry_not_a_file", "handel.tts.yaml", None, ["resources", 1, "url"]),
+    "registry_id_in_two_parts": [
+        ("duplicate_id", "registry/part_b.parquet", 7, ["id"])
     ],
     "foreign_table": [("foreign_table", "tables/features.parquet", None, [])],
     "non_event_row_with_a_position": [
@@ -910,14 +930,10 @@ def test_the_package_check_words_its_new_rules() -> None:
     assert first("projection_of_on_another_kind") == (
         "'projection_of' is set on a row of the kind 'Note'"
     )
-    assert [
-        problem["message"]
-        for problem in _problems(package_fixture_path("rejections", "registry_folder"))
-    ] == [
-        "the registry 'registry/' names a folder; a registry is one Parquet file",
-        "the registry 'registry/' names a folder; a registry is one Parquet file",
-        "the registry 'registry/' names a folder; a registry is one Parquet file",
-    ]
+    assert first("registry_id_in_two_parts") == (
+        "the ID 'projection_5' is given twice, first in 'registry/part_a.parquet' "
+        "at row 17"
+    )
     assert first("registry_id_twice") == (
         "the ID 'claim_1' is given twice, first in 'registry.parquet' at row 9"
     )

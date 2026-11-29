@@ -338,7 +338,7 @@ export const schema = {
         "type": {
           "type": "string",
           "minLength": 1,
-          "description": "What the file's rows are: `Registry` for the package's registry, one Parquet file, `MatchClaim` for a MatchClaim table, or the type of what another file holds. The registry is experimental: it may change in any version."
+          "description": "What the file's rows are: `Registry` for the package's registry, one Parquet file or a folder of its parts, `MatchClaim` for a MatchClaim table, or the type of what another file holds. The registry is experimental: it may change in any version."
         },
         "timelines": {
           "type": "array",
@@ -3488,7 +3488,7 @@ export const packageSchema = {
     },
     "tables": {
       "type": "array",
-      "description": "The tables of the package, each a file or a folder of files, with the type of its rows; the registry among them, one file.",
+      "description": "The tables of the package, each a file or a folder of files, with the type of its rows; the registry among them.",
       "items": {
         "$ref": "#/$defs/Table"
       }
@@ -3512,7 +3512,7 @@ export const packageSchema = {
         "type": {
           "type": "string",
           "minLength": 1,
-          "description": "What the rows are: `Registry` for the package's registry, exactly one entry naming one Parquet file, `Parse` for its Parse table, at most one entry, `MatchClaim` for MatchClaims, or the type of the events a pre-parsed table holds, as the registry's event rows name it (a kind whose events hold nothing but their ID, `Projection` among them, has no pre-parsed table)."
+          "description": "What the rows are: `Registry` for the package's registry, exactly one entry naming one Parquet file or a folder of its parts, `Parse` for its Parse table, at most one entry, `MatchClaim` for MatchClaims, or the type of the events a pre-parsed table holds, as the registry's event rows name it (a kind whose events hold nothing but their ID, `Projection` among them, has no pre-parsed table)."
         }
       },
       "required": [

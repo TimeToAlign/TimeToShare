@@ -521,36 +521,78 @@ def test_a_package_without_a_registry_is_refused(tmp_path: Path) -> None:
 
 
 def folder_package(root: Path) -> Path:
-    """The test package with its Registry entry and resources naming a folder."""
+    """The written test package with its registry moved into a folder
+    ``registry/`` of two parts, the non-event rows in ``part_a.parquet`` and
+    the event rows in ``part_b.parquet``, named so by ``package.yaml`` and
+    both manifests' Registry resources."""
     package(root)
+    write_non_event_rows(root)
+    rows = pq.read_table(root / REGISTRY_FILE).to_pylist()
+    (root / REGISTRY_FILE).unlink()
+    parquet(root / "registry/part_a.parquet", NON_EVENTS, REGISTRY, "Registry")
+    parquet(root / "registry/part_b.parquet", EVENTS, REGISTRY, "Registry")
+    assert rows == [*NON_EVENTS, *EVENTS]
     value = yaml.safe_load((root / "package.yaml").read_text(encoding="utf-8"))
     value["tables"][0]["url"] = "registry/"
     (root / "package.yaml").write_text(dumps(value), encoding="utf-8")
-    changed = bach()
-    changed["resources"][0]["url"] = "registry/"
-    manifest(root, BACH, changed)
+    for url, made in ((BACH, bach), (HANDEL, handel)):
+        changed = made()
+        changed["resources"][0]["url"] = "registry/"
+        manifest(root, url, changed)
     return root
 
 
-FOLDER = "the registry 'registry/' names a folder; a registry is one Parquet file"
+PARTS = (
+    "the registry 'registry/' is a folder of parts; the non-event rows are "
+    "rewritten only in a registry that is one file"
+)
 
 
-def test_a_registry_folder_is_refused(
+def test_a_registry_in_parts_is_read_as_one_table(
     tmp_path: Path, capsys: pytest.CaptureFixture
 ) -> None:
+    whole = package(tmp_path / "file")
+    write_non_event_rows(whole)
+    root = folder_package(tmp_path / "parts")
+    assert stale_non_event_rows(root) == []
+    for id in ("note_1", "shared", "claim_1", "ext_2", "ghost"):
+        assert resolve(root, id) == resolve(whole, id), id
+    for id in ("score", "note_1", "proj_1", "claim_1", "ext_1", "ext_2"):
+        assert resolve(root / BACH, id) == resolve(whole / BACH, id), id
+    assert run(capsys, "--check", str(root)) == (0, [], "")
+    with pytest.raises(ValueError) as raised:
+        write_non_event_rows(root)
+    assert str(raised.value) == PARTS
+    assert run(capsys, str(root)) == (1, [], f"timetoshare: {PARTS}\n")
+
+
+def test_each_stale_row_of_a_registry_in_parts_lies_in_its_part(
+    tmp_path: Path,
+) -> None:
     root = folder_package(tmp_path)
-    for call in (write_non_event_rows, stale_non_event_rows):
-        with pytest.raises(ValueError) as raised:
-            call(root)
-        assert str(raised.value) == FOLDER
-    with pytest.raises(ValueError) as raised:
-        resolve(root, "note_1")
-    assert str(raised.value) == FOLDER
-    with pytest.raises(ValueError) as raised:
-        resolve(root / BACH, "score")
-    assert str(raised.value) == FOLDER
-    assert run(capsys, str(root)) == (1, [], f"timetoshare: {FOLDER}\n")
-    assert run(capsys, "--check", str(root)) == (1, [], f"timetoshare: {FOLDER}\n")
+    gone = row("gone", "Region", BACH, "score")
+    parquet(root / "registry/part_a.parquet", NON_EVENTS[1:], REGISTRY, "Registry")
+    parquet(root / "registry/part_b.parquet", [*EVENTS, gone], REGISTRY, "Registry")
+    expected = [
+        PackageProblem(
+            "stale_non_event_row",
+            "registry/part_b.parquet",
+            3,
+            ("id",),
+            "the registry holds the non-event row of the ID 'gone' at "
+            "'bach.tts.yaml', which no manifest or table holds there",
+        ),
+        PackageProblem(
+            "stale_non_event_row",
+            "registry/",
+            None,
+            ("id",),
+            f"the registry lacks the non-event row of the ID '{NON_EVENTS[0]['id']}' "
+            f"at '{NON_EVENTS[0]['location']}'",
+        ),
+    ]
+    assert stale_non_event_rows(root) == expected
+    assert _the_checks_stale(root) == expected
 
 
 # The order of a registry file ---------------------------------------------------
@@ -760,7 +802,7 @@ def test_a_registry_of_event_rows_alone_lacks_every_row(tmp_path: Path) -> None:
 
 def _package_fixtures() -> list[Path]:
     """Every package fixture whose package.yaml lists exactly one registry,
-    a file."""
+    a file or a folder of parts."""
     base = package_fixture_path()
     roots = [base / "shared"] + [
         case
@@ -772,11 +814,7 @@ def _package_fixtures() -> list[Path]:
         tables = yaml.safe_load((root / "package.yaml").read_text())["tables"]
         return [entry["url"] for entry in tables if entry["type"] == "Registry"]
 
-    return [
-        root
-        for root in roots
-        if len(found := registries(root)) == 1 and not found[0].endswith("/")
-    ]
+    return [root for root in roots if len(registries(root)) == 1]
 
 
 def _the_checks_stale(root: Path) -> list[PackageProblem]:

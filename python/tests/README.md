@@ -3383,7 +3383,15 @@ What proves them (`test_packages.py`, needs pyarrow):
   A path that is neither a file nor a folder raises `FileNotFoundError`.
 - **`package_problems`.** The shared package has none, and neither has
   each package under `fixtures/packages/0.2.0/acceptances/`, whose
-  `expected.yaml` lists no problem: `recording_resource`, the shared
+  `expected.yaml` lists no problem: `registry_in_parts`, the shared
+  package whose registry is the folder `registry/` of two parts, its
+  non-event rows in `part_a.parquet` and its event rows in
+  `part_b.parquet`, named so by `package.yaml` and both manifests: read as
+  one table it holds exactly the shared registry's rows in its order,
+  every resource reads the rows the shared package's `expected.yaml`
+  lists, and its `expected.yaml` lists the shared package's reads and
+  resolutions, which `resolve` gives through the folder (above);
+  `recording_resource`, the shared
   package whose Bach manifest names a recording in the folder `bach/`
   (`Audio`, `bach/recording.flac`, `audio/flac`, for `dpt_1`), a resource naming no
   table, which `package.yaml` does not list and the check passes over
@@ -3440,7 +3448,7 @@ What proves them (`test_packages.py`, needs pyarrow):
 | `unregistered_id` | `unregistered_id` | `tables/Note/part_b.parquet`, 3, `[id]` |
 | `locator_twice` | `duplicate_locator` | `registry.parquet`, 29, `[locator]` |
 | `registry_id_twice` | `duplicate_id` | `registry.parquet`, 33, `[id]` (an onset holds `claim_1`, a MatchClaim's ID at row 9) |
-| `registry_folder` | `registry_not_a_file` | `package.yaml`, null, `[tables, 0, url]`; `bach.tts.yaml` and `handel.tts.yaml`, null, `[resources, 1, url]` |
+| `registry_id_in_two_parts` | `duplicate_id` | `registry/part_b.parquet`, 7, `[id]` (the registry as `registry_in_parts`, and `projection_5` also appended to `part_a.parquet`, at its row 17: an ID is held once among the rows of every part) |
 | `non_event_row_with_a_position` | `schema_violation` | `registry.parquet`, 0, `[unit]`, `[number_type]`, `[start]` |
 | `stale_non_event_row` | `stale_non_event_row` | `registry.parquet`, 0, `[kind]` (differing); 4, `[id]` (extra); null, `[id]` (missing) |
 | `foreign_table` | `foreign_table` | `tables/features.parquet`, null, `[]` |
@@ -3481,9 +3489,8 @@ What proves them (`test_packages.py`, needs pyarrow):
   `a Projection stands for an event of another timeline than 'dpt_1'`,
   `no manifest of the package has the timeline 'clt_9'`, `'projection_of'
   is set on a row of the kind 'Note'`, `the ID 'claim_1' is given twice,
-  first in 'registry.parquet' at row 9`, the three of `registry_not_a_file`: `the
-  registry 'registry/' names a folder; a registry is one Parquet file`
-  three times (`package.yaml` and both manifests write the URL alike), and the three of
+  first in 'registry.parquet' at row 9`, `the ID 'projection_5' is given
+  twice, first in 'registry/part_a.parquet' at row 17`, and the three of
   `stale_non_event_row`: `the non-event row of the ID 'clt_1' at
   'bach.tts.yaml' has the kind 'VirtualTimeline', not 'Timeline'`,
   `the registry holds the non-event row of the ID 'region_9' at
@@ -4101,7 +4108,7 @@ however it is written: the same repository with the manifest as
 `base.tts.json`, or in YAML with `resources` in flow style and the URL
 double-quoted with an escape (`"take\x5f1.flac"`), materialises the same
 two files and gives the same finding; for every manifest and
-`package.yaml` of `fixtures/` (221 documents naming 406 files, both
+`package.yaml` of `fixtures/` (224 documents naming 414 files, both
 counts exact, so a fixture added or dropped is seen), the files found
 named are exactly those the `url`s of its resources or tables name as
 `loads` reads it. Hostile YAML is read so that it names every file
@@ -4447,12 +4454,25 @@ rows. Event rows keep every value as written: a start written `2/4` stays
 an event row of a kind the format does not know is kept: no rewrite drops
 or alters a row it does not own. A package whose `package.yaml` lists no
 Registry table is refused with `package.yaml lists no table of the type
-Registry`; one whose Registry entry names a folder (`registry/`) with `the
-registry 'registry/' names a folder; a registry is one Parquet file`, by
-`write_non_event_rows`, `stale_non_event_rows` and `resolve` through the
-package alike, and `resolve` through a manifest whose Registry resource
-names a folder with the same message; the
-command prints it after `timetoshare: ` and exits 1.
+Registry`, and the command prints it after `timetoshare: ` and exits 1.
+
+**A registry in parts.** The written test package with its registry moved
+into the folder `registry/`, the non-event rows in `part_a.parquet` and the
+event rows in `part_b.parquet`, named so by `package.yaml` and both
+manifests' Registry resources, is read as one table: it is not stale,
+`resolve` gives exactly the answers of the one-file package, through the
+package (`note_1`, `shared`, `claim_1`, `ext_2`, `ghost`) and through
+Bach's manifest (`score`, `note_1`, `proj_1`, `claim_1`, `ext_1`,
+`ext_2`), and `--check` prints nothing and exits 0. Its parts cut with
+the first non-event row left out and a stale non-event row `gone`
+appended to the event part give two problems, the extra row in its own
+part (`registry/part_b.parquet`, row 3) and the missing one at the folder
+(`registry/`, row null), and the package check gives the same two. Which
+part would hold rewritten non-event rows is a writer's choice, so
+`write_non_event_rows` refuses a registry in parts with `the registry
+'registry/' is a folder of parts; the non-event rows are rewritten only in
+a registry that is one file`, and the command prints it after
+`timetoshare: ` and exits 1.
 
 **The order of a registry file.** `write_registry` writes every row it is
 given, the non-event rows first, by `location`, then `id`, then the event
@@ -4505,7 +4525,7 @@ null by the format.
 **One comparison of the non-event rows.** `stale_non_event_rows` and the
 package check compare the non-event rows alike, by one function: over the shared package and
 every acceptance and rejection under `fixtures/packages/0.2.0/` whose
-`package.yaml` lists exactly one registry, a file, over a copy of `shared/` whose
+`package.yaml` lists exactly one registry, a file or a folder of parts, over a copy of `shared/` whose
 Handel manifest is made invalid (a unit spelled `quarter`), and over a
 copy whose `package.yaml` writes every URL with a leading `./`,
 `stale_non_event_rows(root)` equals the `stale_non_event_row` problems of

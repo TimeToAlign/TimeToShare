@@ -86,6 +86,10 @@ MATCH_CLAIMS = "tables/MatchClaim/"
 PART_A_FILE = f"{NOTES}part_a.parquet"
 PART_B_FILE = f"{NOTES}part_b.parquet"
 CLAIM_FILE = f"{MATCH_CLAIMS}part_a.parquet"
+REGISTRY_PARTS = "registry/"
+"""The registry as a folder of parts, in the cases that write it so."""
+NON_EVENT_PART = f"{REGISTRY_PARTS}part_a.parquet"
+EVENT_PART = f"{REGISTRY_PARTS}part_b.parquet"
 BACH_FILE = "bach.tts.yaml"
 HANDEL_FILE = "handel.tts.yaml"
 SOURCE = "bach/alignment.csv"
@@ -735,6 +739,21 @@ EXTERNAL_TABLE = "https://example.org/tables/notes.parquet"
 """An absolute URI naming a table of notes outside the package."""
 
 
+def _registry_in_parts(package: Package) -> None:
+    """The registry written as a folder of two parts, its non-event rows in
+    the first and its event rows in the second, named so by ``package.yaml``
+    and both manifests."""
+    rows, schema = package.tables.pop(REGISTRY)
+    metadata = package.metadata.pop(REGISTRY)
+    package.tables[NON_EVENT_PART] = (rows[: len(NON_EVENTS)], schema)
+    package.tables[EVENT_PART] = (rows[len(NON_EVENTS) :], schema)
+    package.metadata[NON_EVENT_PART] = dict(metadata)
+    package.metadata[EVENT_PART] = dict(metadata)
+    package.package["tables"][0]["url"] = REGISTRY_PARTS
+    for manifest in package.manifests.values():
+        manifest["resources"][1]["url"] = REGISTRY_PARTS
+
+
 def _external_table_entry(package: Package) -> None:
     package.package["tables"].append(
         {"type": "Note", "url": EXTERNAL_TABLE, "media_type": PARQUET}
@@ -778,6 +797,15 @@ ACCEPTANCES: dict[
         "follow, and a type has one local table and any number of external "
         "ones; each resource reads the rows it reads in the shared package.",
         None,
+        READ,
+    ),
+    "registry_in_parts": (
+        _registry_in_parts,
+        "The registry is a folder registry/ of two parts, the non-event rows "
+        "in part_a and the event rows in part_b, read as one table: every "
+        "resource reads the rows it reads in the shared package, and every ID "
+        "resolves as there.",
+        RESOLUTIONS,
         READ,
     ),
     "recording_resource": (
@@ -1054,12 +1082,9 @@ def _stale_non_event_row(package: Package) -> None:
     ]
 
 
-def _registry_folder(package: Package) -> None:
-    package.tables[f"registry/{REGISTRY}"] = package.tables.pop(REGISTRY)
-    package.metadata[f"registry/{REGISTRY}"] = package.metadata.pop(REGISTRY)
-    package.package["tables"][0]["url"] = "registry/"
-    for manifest in package.manifests.values():
-        manifest["resources"][1]["url"] = "registry/"
+def _registry_id_in_two_parts(package: Package) -> None:
+    _registry_in_parts(package)
+    package.tables[NON_EVENT_PART][0].append(copy.deepcopy(HANDEL_EVENTS[0]))
 
 
 FEATURES = "tables/features.parquet"
@@ -1469,34 +1494,19 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
             ),
         ],
     ),
-    "registry_folder": (
-        _registry_folder,
-        "package.yaml and both manifests name a folder registry/ as the registry, "
-        "the file registry.parquet inside it; a registry is one Parquet file.",
+    "registry_id_in_two_parts": (
+        _registry_id_in_two_parts,
+        "The registry is a folder of two parts, and both hold the event row of "
+        "Handel's projection_5; an event ID is held once among the rows of "
+        "every part.",
         [
             problem(
-                "registry_not_a_file",
-                "package.yaml",
-                None,
-                ["tables", 0, "url"],
-                "the registry 'registry/' names a folder; a registry is one Parquet "
-                "file",
-            ),
-            problem(
-                "registry_not_a_file",
-                BACH_FILE,
-                None,
-                ["resources", 1, "url"],
-                "the registry 'registry/' names a folder; a registry is one "
-                "Parquet file",
-            ),
-            problem(
-                "registry_not_a_file",
-                HANDEL_FILE,
-                None,
-                ["resources", 1, "url"],
-                "the registry 'registry/' names a folder; a registry is one "
-                "Parquet file",
+                "duplicate_id",
+                EVENT_PART,
+                7,
+                ["id"],
+                "the ID 'projection_5' is given twice, first in "
+                "'registry/part_a.parquet' at row 17",
             ),
         ],
     ),

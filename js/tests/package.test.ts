@@ -69,6 +69,7 @@ describe("validatePackage", () => {
       "external_table_entry",
       "re_parsable_event",
       "recording_resource",
+      "registry_in_parts",
       "timeline_in_two_manifests",
     ]);
   });
@@ -90,7 +91,7 @@ describe("validatePackage", () => {
       "projection_of_its_own_timeline",
       "projection_of_no_timeline",
       "projection_of_on_another_kind",
-      "registry_folder",
+      "registry_id_in_two_parts",
       "registry_id_twice",
       "registry_listed_twice",
       "registry_missing",

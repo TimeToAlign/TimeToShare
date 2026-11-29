@@ -1,0 +1,8 @@
+problems:
+  -
+    code: duplicate_id
+    file: registry/part_b.parquet
+    message: "the ID 'projection_5' is given twice, first in 'registry/part_a.parquet' at row 17"
+    path: [id]
+    row: 7
+reason: "The registry is a folder of two parts, and both hold the event row of Handel's projection_5; an event ID is held once among the rows of every part."
