@@ -23,8 +23,10 @@ folder of ``package.yaml`` (a manifest alone: its folder).
 
 from __future__ import annotations
 
+import base64
 import dataclasses
 import os
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
@@ -99,9 +101,11 @@ class Resolution:
         manifest: The manifest the resolution belongs to, its path from the
             package root: the manifest resolved through, or, through the
             package, an element's own manifest; ``None`` otherwise.
-        row: The registry row as a dictionary of its columns; ``None`` for
-            an element of a manifest without a registry or one the registry
-            lacks.
+        row: The registry row as a dictionary of its columns, each cell as
+            pyarrow reads it, but a cell of a type JSON has no form for (a
+            further column's), which takes its JSON form as in ``content``;
+            ``None`` for an element of a manifest without a registry or one
+            the registry lacks.
         content: Everything the package holds about the ID, as a JSON
             value (:func:`resolve` builds it): ``registry``, the registry
             row in JSON forms (``None`` where ``row`` is), and for a
@@ -119,7 +123,16 @@ class Resolution:
             elsewhere; a coordinate cell is the coordinate dict ``{unit,
             number_type, value}``, its value the number in that form. A
             ``locator`` is thus an array of its steps, each ``{name,
-            value}``.
+            value}``. A further column of a type JSON has no form for takes
+            one fixed form: a time stamp its ISO 8601 text, date and time
+            joined by ``T``, the fractional digits of its unit and its zone
+            as the column states it (``Z`` for ``UTC``, else the offset at
+            that instant, ``+01:00``; none without a zone), a date
+            ``YYYY-MM-DD``, a time ``HH:MM:SS`` with its unit's fractional
+            digits, a duration its integer count of the unit its column's
+            type states, a decimal its exact decimal text, binary data its
+            base64 text, a map an array of ``[key, value]`` pairs, a
+            dictionary-encoded cell its value.
             Resolutions are equal by their other four attributes, which the
             content follows from.
     """
@@ -310,11 +323,8 @@ def _held_rows(path: Path, at: str) -> _Held | None:
     folder = at.endswith("/")
     if not (path.is_dir() if folder else path.is_file()):
         return None
+    _fetched(path, at)
     files = table_files(path)
-    for file in files:
-        if _is_lfs_pointer(file):
-            name = f"{at}{file.name}" if folder else at
-            raise ValueError(_LFS_POINTER_MESSAGE.format(name=name))
     schemas = [pq.read_schema(file) for file in files]
     read = _read(files, schemas, _table_type(files, schemas, "Registry"))
     names = pa.array(
@@ -745,49 +755,148 @@ def _number_json(cell: Mapping[str, Any], number_type: str | None) -> Any:
     return cell["value"] if kind == "float" else None
 
 
-def _json_cell(value: Any, kind: pa.DataType, number_type: str | None, at: str) -> Any:
-    """A cell of the Arrow type ``kind`` as a JSON value (``Resolution.content``).
+_OFFSET = re.compile(r"([+-]\d\d)(\d\d)$")
+"""A UTC offset as Arrow writes it, ``+0100``, at the end of a time stamp."""
+
+
+def _is_binary(kind: pa.DataType) -> bool:
+    """Whether a type holds bytes: binary, large, fixed-size or a view."""
+    return (
+        pa.types.is_binary(kind)
+        or pa.types.is_large_binary(kind)
+        or pa.types.is_fixed_size_binary(kind)
+        or pa.types.is_binary_view(kind)
+    )
+
+
+def _json_type(kind: pa.DataType) -> pa.DataType:
+    """The type a column is cast to before its cells are read in JSON forms
+    (:func:`_json_cell`): a time stamp, a date, a time and a decimal as
+    Arrow's text of them, a duration as its integer count, a dictionary as
+    its values, every member and item likewise; every other type as it is."""
+    if pa.types.is_dictionary(kind):
+        return _json_type(kind.value_type)
+    if (
+        pa.types.is_timestamp(kind)
+        or pa.types.is_date(kind)
+        or pa.types.is_time(kind)
+        or pa.types.is_decimal(kind)
+    ):
+        return pa.string()
+    if pa.types.is_duration(kind):
+        return pa.int64()
+    if pa.types.is_struct(kind):
+        return pa.struct([member.with_type(_json_type(member.type)) for member in kind])
+    if pa.types.is_map(kind):
+        return pa.map_(
+            kind.key_field.with_type(_json_type(kind.key_type)),
+            kind.item_field.with_type(_json_type(kind.item_type)),
+            kind.keys_sorted,
+        )
+    if pa.types.is_large_list(kind):
+        return pa.large_list(kind.value_field.with_type(_json_type(kind.value_type)))
+    if pa.types.is_fixed_size_list(kind):
+        item = kind.value_field.with_type(_json_type(kind.value_type))
+        return pa.list_(item, kind.list_size)
+    if pa.types.is_list(kind):
+        return pa.list_(kind.value_field.with_type(_json_type(kind.value_type)))
+    return kind
+
+
+def _json_cell(
+    value: Any,
+    kind: pa.DataType,
+    number_type: str | None,
+    at: str,
+    *,
+    numbers: bool = True,
+) -> Any:
+    """A cell of the Arrow type ``kind`` as a JSON value (``Resolution.content``),
+    ``value`` read from the column cast to :func:`_json_type`.
+
+    A time stamp is its ISO 8601 text, the date and time joined by ``T``,
+    as many fractional digits as its unit holds (none for seconds, 3, 6
+    or 9), and the time zone as the column states it: ``Z`` for the zone
+    ``UTC``, for any other the UTC offset of the column's zone at that
+    instant (``+01:00``), none for a time stamp without a zone; a date is ``YYYY-MM-DD``
+    and a time ``HH:MM:SS`` with the same fractional digits; a duration is
+    its integer count of the unit the column's type states; a decimal its
+    exact decimal text, as Arrow writes it; binary data its base64 text
+    (RFC 4648, padded); a map an array of ``[key, value]`` pairs in its
+    order; a dictionary-encoded cell its value. Where
+    ``numbers``, a number and a coordinate take their JSON forms; else
+    they stay the objects of their members.
 
     Raises:
         ValueError: If the cell holds a value of a type JSON has no form
-            for, such as bytes or a timestamp (``at`` names its column).
+            for here, such as a union (``at`` names its column).
     """
     if value is None:
         return None
-    if _same_struct(kind, COORDINATE_TYPE):
+    if pa.types.is_dictionary(kind):
+        return _json_cell(value, kind.value_type, number_type, at, numbers=numbers)
+    if pa.types.is_timestamp(kind):
+        text = value.replace(" ", "T", 1)
+        return text if kind.tz is None else _OFFSET.sub(r"\1:\2", text)
+    if _is_binary(kind):
+        return base64.b64encode(value).decode("ascii")
+    if numbers and _same_struct(kind, COORDINATE_TYPE):
         return {
             "unit": value["unit"],
             "number_type": value["number_type"],
             "value": _number_json(value, value["number_type"]),
         }
-    if _same_struct(kind, NUMBER_TYPE):
+    if numbers and _same_struct(kind, NUMBER_TYPE):
         return _number_json(value, number_type)
     if pa.types.is_struct(kind):
         return {
-            member.name: _json_cell(value[member.name], member.type, None, at)
+            member.name: _json_cell(
+                value[member.name], member.type, None, at, numbers=numbers
+            )
             for member in kind
         }
+    if pa.types.is_map(kind):
+        return [
+            [
+                _json_cell(key, kind.key_type, None, at, numbers=numbers),
+                _json_cell(item, kind.item_type, None, at, numbers=numbers),
+            ]
+            for key, item in value
+        ]
     if (
         pa.types.is_list(kind)
         or pa.types.is_large_list(kind)
         or pa.types.is_fixed_size_list(kind)
     ):
-        return [_json_cell(item, kind.value_type, None, at) for item in value]
+        return [
+            _json_cell(item, kind.value_type, None, at, numbers=numbers)
+            for item in value
+        ]
     if isinstance(value, (str, bool, int, float)):
         return value
     raise ValueError(f"the column '{at}' holds a value of the type {kind}, not JSON")
 
 
-def _json_rows(table: pa.Table, *, registry: bool) -> list[dict[str, Any]]:
+def _json_rows(
+    table: pa.Table, *, registry: bool, numbers: bool = True
+) -> list[dict[str, Any]]:
     """Each row of a table in JSON forms, every column; in a registry a
-    number takes the row's ``number_type``."""
+    number takes the row's ``number_type``. Where not ``numbers``, numbers
+    and coordinates stay the objects of their members (``Resolution.row``)."""
+    cast = table.cast(
+        pa.schema([field.with_type(_json_type(field.type)) for field in table.schema])
+    )
     rows = []
-    for row in table.to_pylist():
+    for row in cast.to_pylist():
         number_type = row.get("number_type") if registry else None
         rows.append(
             {
                 column.name: _json_cell(
-                    row[column.name], column.type, number_type, column.name
+                    row[column.name],
+                    column.type,
+                    number_type,
+                    column.name,
+                    numbers=numbers,
                 )
                 for column in table.schema
             }
@@ -795,15 +904,35 @@ def _json_rows(table: pa.Table, *, registry: bool) -> list[dict[str, Any]]:
     return rows
 
 
+def _fetched(path: Path, at: str) -> None:
+    """Refuse a table, a file or a folder (``at``, its path from the package
+    root), one of whose files is a Git LFS pointer, its content not fetched.
+
+    Raises:
+        ValueError: With the package check's ``lfs_pointer`` message.
+        FileNotFoundError: If ``path`` is neither a file nor a folder.
+    """
+    folder = at if at.endswith("/") else f"{at}/"
+    for file in table_files(path):
+        if _is_lfs_pointer(file):
+            name = f"{folder}{file.name}" if path.is_dir() else at
+            raise ValueError(_LFS_POINTER_MESSAGE.format(name=name))
+
+
 def _table_row(root: Path, location: str | None, kind: str, id: str) -> Any:
     """The row of the ID in JSON forms of the table at ``location`` of the
     type ``kind``, read with the filter of the ID pushed into the reader;
     ``None`` where the location leads to no table in the package or the
     table holds no row of the ID (of two rows, which the package check
-    reports, the first)."""
+    reports, the first).
+
+    Raises:
+        ValueError: If a file of the table is a Git LFS pointer.
+    """
     path = None if location is None else package_path(location)
     if path is None or not (root / path).exists():
         return None
+    _fetched(root / path, path)
     rows = _json_rows(read_table(root / path, type=kind, ids=[id]), registry=False)
     return rows[0] if rows else None
 
@@ -870,11 +999,15 @@ def _package_root_of(manifest: Path) -> tuple[Path, str]:
 
 def _rows_with(root: Path, paths: Iterable[str], id: str) -> pa.Table:
     """The rows of the ID in each registry, a path from the root, read once
-    each, the filter pushed into the reader."""
-    found = [
-        read_table(root / path, type="Registry", ids=[id])
-        for path in dict.fromkeys(paths)
-    ]
+    each, the filter pushed into the reader.
+
+    Raises:
+        ValueError: If a file of a registry is a Git LFS pointer.
+    """
+    found = []
+    for path in dict.fromkeys(paths):
+        _fetched(root / path, path)
+        found.append(read_table(root / path, type="Registry", ids=[id]))
     if not found:
         return REGISTRY_SCHEMA.empty_table()
     return pa.concat_tables(found, promote_options="default")
@@ -902,7 +1035,9 @@ def _through_package(root: Path, id: str) -> list[Resolution]:
     rows = _rows_with(root, [] if path is None else [path], id)
     found = []
     for row, cells in zip(
-        rows.to_pylist(), _json_rows(rows, registry=True), strict=True
+        _json_rows(rows, registry=True, numbers=False),
+        _json_rows(rows, registry=True),
+        strict=True,
     ):
         own = row["location"] if row["kind"] in ELEMENT_KINDS else None
         found.append(_resolution(root, row, cells, own))
@@ -940,7 +1075,7 @@ def _through_manifest(file: Path, id: str) -> list[Resolution]:
                 pc.and_(pc.equal(resolved, at), pc.equal(kinds, element["kind"])), False
             )
         )
-        row = held.to_pylist()[0] if len(held) else None
+        row = _json_rows(held, registry=True, numbers=False)[0] if len(held) else None
         cells = _json_rows(held, registry=True)[0] if len(held) else None
         content = _content(root, element["kind"], location, id, cells, written)
         found.append(Resolution(element["kind"], location, location, row, content))
@@ -971,7 +1106,9 @@ def _through_manifest(file: Path, id: str) -> list[Resolution]:
     for mask in (events, claims, parse):
         rows = with_id.filter(pc.fill_null(mask, False))
         for row, cells in zip(
-            rows.to_pylist(), _json_rows(rows, registry=True), strict=True
+            _json_rows(rows, registry=True, numbers=False),
+            _json_rows(rows, registry=True),
+            strict=True,
         ):
             found.append(_resolution(root, row, cells, location))
     return found
@@ -1008,9 +1145,12 @@ def resolve(path: str | os.PathLike[str], id: str) -> list[Resolution]:
     Raises:
         FileNotFoundError: If ``path`` is neither a package root nor a file.
         ValueError: If a package root's ``package.yaml`` lists no table, or
-            two tables, of the type ``Registry``; if a table holding the ID's
-            content cannot be read (:class:`~timetoshare.tables.TableError`)
-            or holds a cell JSON has no form for.
+            two tables, of the type ``Registry``; if a file of a registry or
+            of a table holding the ID's content is a Git LFS pointer, its
+            content not fetched (the package check's ``lfs_pointer``
+            message); if such a table cannot be read
+            (:class:`~timetoshare.tables.TableError`) or holds a cell of a
+            type with no JSON form here, such as a union.
     """
     bare = _bare(id)
     path = Path(path)

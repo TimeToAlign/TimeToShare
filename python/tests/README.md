@@ -4657,7 +4657,34 @@ source integrity a struct), a timeline as its manifest writes it (`dpt_1`,
 IDs written `#`, and `clt_1` of the table fixture, its child and the
 child's fraction offset inside it), through the package root and through a
 manifest alike (the element found through its manifest carries the same
-content). A table row is read with the ID filter pushed into the reader:
+content). Every content is compared with the JSON type of each value as
+well as the value (a float `4.0` is no int `4`, `true` no `1`), so that
+a number in the wrong form fails: an int start, the Projection
+`projection_4` on samples, gives the JSON integers `88200` and `44100`,
+and a fraction stored unreduced, `note_1`'s start rewritten `2/4` in a
+copy of `shared/`, stays `[2, 4]`, in `row` the struct of `2` and `4`.
+A further column of a type JSON has no form for takes one fixed form,
+proved over a copy of `shared/` whose first Note part gains one column
+of each such type (the copy passes the package check with no problem):
+a time stamp in UTC `2026-11-27T21:30:00.000000Z` (microseconds), the
+same instant in `Europe/Berlin` `2026-11-27T22:30:00.000+01:00` (written
+in seconds, read back in milliseconds, as Parquet stores them), one
+without a zone `2026-11-27T21:30:00.250`, a date `2026-11-27`, a time
+`21:30:00.000005`, a duration of 1.5 s in milliseconds `1500`, a decimal
+`1.50` (scale 2) `"1.50"`, the bytes `00 ff 4d 49 44 49` `"AP9NSURJ"`, a
+map `[["b", 2], ["a", 1]]` in its order, a dictionary-encoded `soprano`
+`"soprano"` and a list of dates `["2026-11-27"]`; a time stamp the
+registry gains as a further column takes the same form in `row` and in
+`content`, and `timetoshare resolve` prints it, exit 0. A registry still
+holding the column `vanished_in`, which the format no longer declares,
+passes the package check with no problem, its column unchecked, and
+`resolve` returns its cell, in `row` and in `content`'s `registry`. A
+file that is a Git LFS pointer where resolving reads a table is refused
+with `ValueError` and the package check's `lfs_pointer` message: the
+registry of `rejections/registry_lfs_pointer`, through the root and
+through Bach's manifest, and the MatchClaim part of a copy of `shared/`
+for `claim_1`; the command prints the message after `timetoshare: ` and
+exits 2. A table row is read with the ID filter pushed into the reader:
 with the module's `read_table` wrapped, every read of a table names `ids`
 of the one ID. `timetoshare resolve PATH ID` prints the JSON array of
 `to_dict()` of every resolution, the text `dumps(…, "json")` gives of the

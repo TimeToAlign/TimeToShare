@@ -2458,8 +2458,18 @@ for `int`, a JSON number for `float`, a pair `[numerator, denominator]`
 as written for `fraction`, a registry row's `start` and `duration` taking
 the row's `number_type`; a coordinate cell is `{unit, number_type,
 value}`, any other struct an object of its members and a list an array,
-so that a `locator` is an array of its steps, each `{name, value}`.
-Resolutions compare equal by their other four attributes.
+so that a `locator` is an array of its steps, each `{name, value}`. A
+further column of a type JSON has no form for takes one fixed form, in
+`content` and in `row` alike: a time stamp its ISO 8601 text, the date
+and time joined by `T`, with the fractional digits of its unit and its
+zone as the column states it (`2026-11-27T21:30:00.000000Z` for the zone
+`UTC`, the offset at that instant for any other,
+`2026-11-27T22:30:00.000+01:00` in `Europe/Berlin`, none without a zone),
+a date `2026-11-27`, a time `21:30:00.000005`, a duration its integer
+count of the unit the table's schema states for the column, a decimal
+its exact decimal text (`"1.50"`), binary data its base64 text, a map an
+array of `[key, value]` pairs in its order, and a dictionary-encoded
+cell its value. Resolutions compare equal by their other four attributes.
 `Resolution.to_dict()` gives the five attributes as a JSON value, and
 `to_json()` that value as pretty JSON text.
 
