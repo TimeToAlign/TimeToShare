@@ -3738,8 +3738,9 @@ What proves them (`test_packages.py`, needs pyarrow):
   table, and an entry leaving the package is neither local nor external,
   so it is no `duplicate_table` either), a null timeline (`schema_violation` at the row
   and column, `'timeline_id' is null` for an event row of
-  `parse_1.parquet`, `'timeline_a_id' is null` and `'timeline_b_id'
-  is null` for a MatchClaim whose two timelines are null, each reported
+  `parse_1.parquet`, `'nodes[0].timeline_id' is null` and
+  `'nodes[1].timeline_id' is null` for a MatchClaim whose two nodes'
+  timelines are null, each reported
   once although the registry's and the MatchClaim's table check word the
   same problem), a manifest of another version (`version_mismatch`, the
   manifest, `[timetoshare]`, `the manifest declares the version '0.1.0',
@@ -3916,8 +3917,8 @@ with the same message. What proves it (`test_table_checks.py`):
   against a manifest whose context declares `orcid`), checked against its
   manifest or, in about a third, without one, and changed once by its kind
   and up to twice by any row kind. The kinds: a
-  null put in any column or any member of a cell (a coordinate's member, an
-  anchor's coordinate, a provenance member, a belief, a projected event's
+  null put in any column or any member of a cell (a coordinate's member, a
+  node or a node's member, a provenance member, a belief, a projected event's
   member); any member set to a value of a pool written for its key (a
   registry row's `kind` an event type, a non-event kind, empty or null, its
   `location`, `parse_id`, `locator` and `projection_of`
@@ -3927,8 +3928,10 @@ with the same message. What proves it (`test_table_checks.py`):
   other kinds and the Projection's own timeline; IDs
   empty, holding a control character or a sentinel's string (in an `id`
   as well as in an event ID or a projected event's), certainties outside [0, 1] or not a
-  number, anchors added or taken away, a flag flipped); an ID given again (a second row with another row's ID); a
-  timeline ID replaced by an unknown one, by the other side's, or a cell's
+  number, a node or a list of nodes from a small pool (none, one, a node
+  given twice, three nodes, two NOMATCH nodes on one timeline), a node's
+  start or end added or taken away, a flag flipped); an ID given again (a second row with another row's ID); a
+  timeline ID replaced by an unknown one, by another node's, or a cell's
   unit or number type replaced by another one, one that is no unit or
   number type, or one the unit does not admit, so that the first cell read
   on a timeline decides its axis in another row; a number's members filled
@@ -3948,7 +3951,7 @@ with the same message. What proves it (`test_table_checks.py`):
   and a successor made by the row kinds above plus a row removed, a fraction
   respelled in other terms (`(1, 2)` as `(2, 4)`, the same coordinate), a
   float moved to the next double, an integer moved by one, a
-  provenance changed, and a coordinate stated on one side alone (one
+  provenance changed, and a coordinate stated in one table alone (one
   table's cell null, the other's holding its number without a unit or a
   number type, or without both), the successor in chunks in about half:
   compared wherever both tables pass the checks, the rule's domain (at
@@ -3961,21 +3964,22 @@ with the same message. What proves it (`test_table_checks.py`):
   Tables whose declared columns have another physical type on one side
   (`large_string` for `string`) are schema violations, outside the domain
   as well; neither the suite nor the column checks compare them. The
-  smallest one-sided pair is also a case of its own: `claim_1`'s
-  `start_anchor.coordinate_a` written `(1, 2, null)` without unit and
-  number type in the old table and null in the new one is exactly one
-  `succession_changed` at row 0, column `start_anchor`.
+  smallest such pair is also a case of its own: `claim_1`'s first node's
+  `start` written `(1, 2, null)` without unit and number type in the old
+  table and null in the new one is exactly one `succession_changed` at
+  row 0, column `nodes`.
 - **Text that is no UTF-8.** A string cell whose bytes are no UTF-8 cannot
   be read in Python, and the reference raises `UnicodeDecodeError` reading
   the table's declared columns, column by column in the type's order and
   row by row; so do the column checks, for the first such cell in the same
-  order, with the same message: an invalid `id`, an invalid
-  `start_anchor.coordinate_a.unit` and an invalid provenance actor in a
-  MatchClaim table, an invalid `projection_of.event_id` of a Projection's
+  order, with the same message: an invalid `id`, an invalid `unit` of a
+  node's `start` and an invalid provenance actor in a MatchClaim table, an
+  invalid `id` in row 3 before an invalid node timeline in row 0 (the
+  `id` column is read first), an invalid `projection_of.event_id` of a Projection's
   registry row, an invalid `location` of a registry's non-event row, in the old and in
   the new table of a succession. The same bytes
-  in a null slot of a string column, or in a member of a null struct, are
-  never read and are no problem, by both.
+  in a null slot of a string column (the nodes' `event_name`), or in a
+  member of a null struct, are never read and are no problem, by both.
 - **Every flagged cell has its message.** Each rule exists twice, as a
   column mask and as the helper wording a flagged cell; a cell the mask
   flags and the helper finds sound would give a problem without a message,
@@ -3983,9 +3987,9 @@ with the same message. What proves it (`test_table_checks.py`):
   0`) instead, which a test proves by replacing the ID's message helper
   with one that finds every ID sound.
 - **A larger table.** The 2,000-row MatchClaim table of `large_tables.py`
-  (synchronous, interval, NOMATCH and conceptual rows over two timelines,
-  and synchronous rows with `CHUNK_SENTINEL` on one side, instants and
-  intervals, and on both sides),
+  (synchronous, interval, NOMATCH and conceptual rows, each of two nodes on
+  two timelines, and synchronous rows with `CHUNK_SENTINEL` on one node,
+  instants and intervals, and on both nodes),
   without and with a provenance in every row (84 distinct cells), has no
   problem by either implementation, and the same table changed thirty
   times by the row kinds, cut into chunks, has the same problems by both,
@@ -4311,7 +4315,7 @@ MatchClaim table (`fixtures/tables/0.2.0/match_claims.parquet`) beside a
 manifest naming it: dropping the row `claim_18` gives `removed_row`, major,
 ID `claim_18`; the reverse gives `added_row`, minor; a belief of
 `claim_6` changed (its provenance otherwise unchanged) gives `belief`,
-patch; its `event_a_name` changed gives `edited_row`, minor. Without
+patch; its first node's `event_name` changed gives `edited_row`, minor. Without
 pyarrow (its import made to fail) and for a resource of another type whose
 bytes differ, the change is `changed_table`, undetermined, and the step
 does not rise.

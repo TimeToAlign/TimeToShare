@@ -69,8 +69,17 @@ def _sample(numerator: int) -> dict[str, Any]:
     }
 
 
-def _anchor(k: int) -> dict[str, Any]:
-    return {"coordinate_a": _quarter(k), "coordinate_b": _sample(k)}
+def _node(
+    timeline: str, event: str, start: dict | None, end: dict | None
+) -> dict[str, Any]:
+    return {
+        "timeline_id": timeline,
+        "event_id": event,
+        "event_name": None,
+        "start": start,
+        "end": end,
+        "parse_id": None,
+    }
 
 
 def _provenance(k: int) -> dict[str, Any]:
@@ -95,45 +104,52 @@ def _provenance(k: int) -> dict[str, Any]:
 
 
 def many_claims(rows: int = 250_000, provenance: bool = False) -> pa.Table:
-    """A valid MatchClaim table of ``rows`` rows over ``clt_1`` and ``dpt_1``.
+    """A valid MatchClaim table of ``rows`` rows, each of two nodes, one on
+    ``clt_1`` and one on ``dpt_1``.
 
     Row ``k`` (from 0) claims ``note_<k+1>`` and ``projection_<k+1>``: every
     50th row (``k % 50 == 49``) is a NOMATCH, every 100th (``k % 100 == 98``)
-    a conceptual MatchClaim, every other row synchronous with its start
-    anchor at the quarter ``k/2`` and the sample ``22050 k``, and every tenth
-    (``k % 10 == 0``) an interval ending one step later. Among the
+    a conceptual MatchClaim, every other row synchronous with its nodes'
+    starts at the quarter ``k/2`` and the sample ``22050 k``, and every tenth
+    (``k % 10 == 0``) an interval whose nodes end one step later. Among the
     synchronous rows, every 50th (``k % 50 == 20``, an interval) is CHUNK on
-    its sample side, every 100th (``k % 100 == 37``) CHUNK on its quarter
-    side and every 100th (``k % 100 == 73``) CHUNK on both sides. With
-    ``provenance``, every row holds one of 84 provenance entries.
+    its node on ``dpt_1``, every 100th (``k % 100 == 37``) CHUNK on its node
+    on ``clt_1`` and every 100th (``k % 100 == 73``) CHUNK on both nodes.
+    With ``provenance``, every row holds one of 84 provenance entries.
     """
     data: dict[str, list[Any]] = {name: [] for name in MATCH_CLAIM_SCHEMA.names}
     for k in range(rows):
         nomatch = k % 50 == 49
         conceptual = k % 100 == 98
         synchronous = not (nomatch or conceptual)
-        data["timeline_a_id"].append("clt_1")
-        data["timeline_b_id"].append("dpt_1")
-        data["start_anchor"].append(_anchor(k) if synchronous else None)
-        data["end_anchor"].append(
-            _anchor(k + 1) if synchronous and k % 10 == 0 else None
-        )
-        data["is_synchronous"].append(synchronous)
-        data["provenance"].append(_provenance(k) if provenance else None)
-        data["certainty"].append(1.0)
+        interval = synchronous and k % 10 == 0
         chunk_a = k % 100 in (37, 73)
         chunk_b = k % 50 == 20 or k % 100 == 73
-        data["event_a_id"].append(CHUNK_SENTINEL if chunk_a else f"note_{k + 1}")
-        data["event_a_name"].append(None)
-        data["event_b_id"].append(
+        event_b = (
             NOMATCH_SENTINEL
             if nomatch
-            else CHUNK_SENTINEL
-            if chunk_b
-            else f"projection_{k + 1}"
+            else CHUNK_SENTINEL if chunk_b else f"projection_{k + 1}"
         )
-        data["event_b_name"].append(None)
         data["id"].append(f"claim_{k + 1}")
+        data["is_synchronous"].append(synchronous)
+        data["nodes"].append(
+            [
+                _node(
+                    "clt_1",
+                    CHUNK_SENTINEL if chunk_a else f"note_{k + 1}",
+                    _quarter(k) if synchronous else None,
+                    _quarter(k + 1) if interval else None,
+                ),
+                _node(
+                    "dpt_1",
+                    event_b,
+                    _sample(k) if synchronous else None,
+                    _sample(k + 1) if interval else None,
+                ),
+            ]
+        )
+        data["certainty"].append(1.0)
+        data["provenance"].append(_provenance(k) if provenance else None)
     return pa.table(
         [pa.array(data[field.name], type=field.type) for field in MATCH_CLAIM_SCHEMA],
         schema=MATCH_CLAIM_SCHEMA,

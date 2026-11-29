@@ -41,9 +41,9 @@ from .test_tables import (  # noqa: E402
     PROVENANCE_CASES,
     REGISTRY,
     REGISTRY_CASES,
-    anchor,
     changed,
     claims_table,
+    node,
     number,
     q,
     registry_table,
@@ -75,7 +75,7 @@ FORMER_MESSAGES = {
     "a sentinel side has no name",
 }
 """The messages of the reading that took a null event ID for NOMATCH, and
-of the rule that refused a name on a CHUNK side: no table yields them any
+of the rule that refused a name on a CHUNK event: no table yields them any
 more."""
 
 
@@ -241,7 +241,26 @@ _POOLS: dict[str, list[Any]] = {
     "value": [0.0, -0.0, 0.5, -2.5, 1e300, math.nan, math.inf, -math.inf, None],
     "certainty": [0.0, 1.0, 0.5, 1.5, -0.0, -0.1, math.nan, None],
     "is_synchronous": [True, False, None],
-    "anchor": [None, anchor(q(1, 2), smp(22050)), anchor(q(3), sec(0.5))],
+    "node": [
+        None,
+        node("clt_1", "note_1", q(1, 2)),
+        node("dpt_1", NOMATCH_SENTINEL),
+        node("dpt_1", CHUNK_SENTINEL, smp(3)),
+        node("dpt_1", "projection_1", smp(0), parse_id="parse_1"),
+        node("clt_2", "note_9", sec(0.5), q(1)),
+    ],
+    "nodes": [
+        None,
+        [],
+        [node("clt_1", "note_1")],
+        [node("clt_1", "note_1"), node("clt_1", "note_1")],
+        [
+            node("clt_1", "note_1", q(0)),
+            node("dpt_1", "projection_1", smp(0)),
+            node("cpt_1", "note_7", sec(0.0)),
+        ],
+        [node("dpt_1", NOMATCH_SENTINEL), node("dpt_1", NOMATCH_SENTINEL)],
+    ],
     "coordinate": [None, q(1), q(2, 4), smp(3), sec(0.5), q(-1, 2)],
     "provenance": [None, *_PROVENANCE_POOL],
     "kind": ["Projection", "MidiNote", "Timeline", "MatchClaim", "", None],
@@ -302,18 +321,9 @@ _POOLS: dict[str, list[Any]] = {
 
 _KEY_POOLS = {
     "id": "id",
-    "event_a_id": "event",
-    "event_b_id": "event",
     "event_id": "event",
-    "event_a_name": "name",
-    "event_b_name": "name",
-    "timeline_a_id": "timeline",
-    "timeline_b_id": "timeline",
+    "event_name": "name",
     "timeline_id": "timeline",
-    "start_anchor": "anchor",
-    "end_anchor": "anchor",
-    "coordinate_a": "coordinate",
-    "coordinate_b": "coordinate",
     "start": "number",
     "duration": "number",
     "service": "iri",
@@ -328,7 +338,11 @@ def _pool(path: tuple) -> list[Any]:
     if "locator" in path[:-1]:
         return _POOLS["step" if isinstance(path[-1], int) else "step_member"]
     if isinstance(path[-1], int):
+        if key == "nodes":
+            return _POOLS["node"]
         return _POOLS["belief_entry" if key == "beliefs" else "actor"]
+    if "nodes" in path[:-1] and key in ("start", "end"):
+        return _POOLS["coordinate"]
     return _POOLS[_KEY_POOLS.get(key, key if key in _POOLS else "string")]
 
 
@@ -360,6 +374,11 @@ def _cell_paths(rows: list[dict], *keys: str) -> list[tuple]:
     ]
 
 
+def _coordinate_paths(rows: list[dict]) -> list[tuple]:
+    """The paths of the coordinate cells of MatchClaim nodes, null ones included."""
+    return [path for path in _cell_paths(rows, "start", "end") if "nodes" in path]
+
+
 # The kinds of change, each a function of a stream and the rows
 
 
@@ -387,7 +406,7 @@ def _duplicate(rng: random.Random, rows: list[dict]) -> None:
 
 
 def _timeline(rng: random.Random, rows: list[dict]) -> None:
-    paths = _cell_paths(rows, "timeline_a_id", "timeline_b_id", "timeline_id")
+    paths = _cell_paths(rows, "timeline_id")
     if paths:
         _put(rows, rng.choice(paths), rng.choice(_POOLS["timeline"][:-1]))
 
@@ -395,9 +414,7 @@ def _timeline(rng: random.Random, rows: list[dict]) -> None:
 def _axis(rng: random.Random, rows: list[dict]) -> None:
     """A cell or a row stating another axis, kept well-formed for it in half
     the cases, so the first cell read on a timeline moves."""
-    paths = _cell_paths(rows, "coordinate_a", "coordinate_b") or _cell_paths(
-        rows, "unit"
-    )
+    paths = _coordinate_paths(rows) or _cell_paths(rows, "unit")
     if not paths:
         return
     path = rng.choice(paths)
@@ -599,13 +616,11 @@ def _respelled(rng: random.Random, rows: list[dict]) -> None:
     """A fraction written in other terms, the same coordinate."""
     paths = [
         path
-        for path in _cell_paths(rows, "coordinate_a", "coordinate_b")
-        if (cell := rows[path[0]][path[1]][path[2]]) is not None
-        and cell["number_type"] == "fraction"
+        for path in _coordinate_paths(rows)
+        if (cell := _get(rows, path)) is not None and cell["number_type"] == "fraction"
     ]
     if paths:
-        index, *rest = rng.choice(paths)
-        cell = rows[index][rest[0]][rest[1]]
+        cell = _get(rows, rng.choice(paths))
         factor = rng.choice([2, 3, -1])
         if factor > 0:
             cell.update(
@@ -656,13 +671,15 @@ _SUCCESSIONS = {
 }
 
 
-def _one_sided(rng: random.Random, old_rows: list[dict], new_rows: list[dict]) -> None:
-    """A coordinate stated on one side alone: in one table the cell is null,
+def _in_one_table(
+    rng: random.Random, old_rows: list[dict], new_rows: list[dict]
+) -> None:
+    """A coordinate stated in one table alone: in one table the cell is null,
     in the other it keeps its number but loses its unit, its number type or
     both."""
     paths = [
         path
-        for path in _cell_paths(old_rows, "coordinate_a", "coordinate_b")
+        for path in _coordinate_paths(old_rows)
         if _get(old_rows, path) is not None
     ]
     if not paths:
@@ -678,7 +695,7 @@ def _one_sided(rng: random.Random, old_rows: list[dict], new_rows: list[dict]) -
 
 def test_the_succession_rule_on_pairs() -> None:
     outcomes = Counter()
-    for kind in (*_SUCCESSIONS, "one_sided"):
+    for kind in (*_SUCCESSIONS, "in_one_table"):
         for n in range(70):
             rng = random.Random(f"20261122-succession-{kind}-{n}")
             base, _ = rng.choice(_CLAIM_BASES)
@@ -686,8 +703,8 @@ def test_the_succession_rule_on_pairs() -> None:
             if rng.random() < 0.3:
                 _rows(rng, old_rows)
             new_rows = copy.deepcopy(old_rows)
-            if kind == "one_sided":
-                _one_sided(rng, old_rows, new_rows)
+            if kind == "in_one_table":
+                _in_one_table(rng, old_rows, new_rows)
                 steps = rng.choices(list(_SUCCESSIONS.values()), k=rng.randint(0, 1))
             else:
                 steps = [
@@ -714,26 +731,26 @@ def test_the_succession_rule_on_pairs() -> None:
             outcomes[(kind, "compared")] += 1
     assert outcomes[("checked", True)] > 0 and outcomes[("checked", False)] > 0
     assert sum(count for key, count in outcomes.items() if key[0] == "checked") >= 250
-    assert outcomes[("one_sided", "compared")] > 0
+    assert outcomes[("in_one_table", "compared")] > 0
 
 
-def test_a_coordinate_stated_on_one_side() -> None:
+def test_a_coordinate_stated_in_one_table() -> None:
     old_rows, new_rows = copy.deepcopy(CLAIMS), copy.deepcopy(CLAIMS)
-    old_rows[0]["start_anchor"]["coordinate_a"] = {
+    old_rows[0]["nodes"][0]["start"] = {
         "numerator": 1,
         "denominator": 2,
         "value": None,
         "unit": None,
         "number_type": None,
     }
-    new_rows[0]["start_anchor"]["coordinate_a"] = None
+    new_rows[0]["nodes"][0]["start"] = None
     old, new = claims_table(old_rows), claims_table(new_rows)
     expected = [
         (
             "succession_changed",
             0,
-            ("start_anchor",),
-            "the MatchClaim 'claim_1' changed its 'start_anchor'",
+            ("nodes",),
+            "the MatchClaim 'claim_1' changed its 'nodes'",
         )
     ]
     for check in (reference.succession_problems, succession_problems):
@@ -776,7 +793,7 @@ def _claims_with(change: Callable[[list[dict]], None]) -> Any:
 _UNDECODABLE_CLAIMS = {
     "id": (lambda rows: rows[1].update(id=_HOLE), 0),
     "unit": (
-        lambda rows: rows[0]["start_anchor"]["coordinate_a"].update(unit=_HOLE),
+        lambda rows: rows[0]["nodes"][0]["start"].update(unit=_HOLE),
         0,
     ),
     "actor": (
@@ -785,10 +802,10 @@ _UNDECODABLE_CLAIMS = {
     ),
     "first-column-first": (
         lambda rows: (
-            rows[0].update(id=_HOLE),
-            rows[3].update(timeline_a_id="clt_" + _HOLE),
+            rows[3].update(id=_HOLE),
+            rows[0]["nodes"][0].update(timeline_id="clt_" + _HOLE),
         ),
-        4,
+        0,
     ),
 }
 
@@ -828,17 +845,34 @@ def test_a_registry_location_that_is_no_utf8(manifest: Any) -> None:
 
 
 def test_bytes_that_are_never_read() -> None:
-    """Bytes that are no UTF-8 in a null slot of a string column and in a
-    member of a null struct are no problem."""
+    """Bytes that are no UTF-8 in a null slot of a string column, the nodes'
+    names, and in a member of a null struct are no problem."""
     table = claims_table(CLAIMS)
-    offsets = pa.array([0, 0, 3, 3, 3], pa.int32()).buffers()[1]
-    validity = pa.array([True, False, True, True]).buffers()[1]
+    lists = table.column("nodes").combine_chunks()
+    assert lists.offset == 0 and lists.offsets[0].as_py() == 0
+    nodes = lists.values
+    count = len(nodes)
+    nulls = [
+        index == 1 or node["event_id"] == NOMATCH_SENTINEL
+        for index, node in enumerate(nodes.to_pylist())
+    ]
+    offsets = pa.array([0, 0, *[3] * (count - 1)], pa.int32()).buffers()[1]
+    validity = pa.array([not null for null in nulls]).buffers()[1]
     names = pa.Array.from_buffers(
-        pa.string(), 4, [validity, offsets, pa.py_buffer(b"\xff\xfe\xfd")]
+        pa.string(), count, [validity, offsets, pa.py_buffer(b"\xff\xfe\xfd")]
     )
-    assert names.to_pylist() == ["", None, "", ""]
+    assert names.to_pylist() == [None if null else "" for null in nulls]
+    nodes = pa.StructArray.from_arrays(
+        [
+            names if field.name == "event_name" else nodes.field(field.name)
+            for field in nodes.type
+        ],
+        fields=list(nodes.type),
+    )
     table = table.set_column(
-        table.column_names.index("event_a_name"), "event_a_name", names
+        table.column_names.index("nodes"),
+        table.schema.field("nodes"),
+        pa.ListArray.from_arrays(lists.offsets, nodes, type=lists.type),
     )
     for manifest in (None, MANIFEST):
         assert assert_same_claim_problems(table, manifest) == []
