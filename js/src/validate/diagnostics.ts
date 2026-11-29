@@ -125,7 +125,8 @@ export function stringId(element: unknown): string | null {
 
 type FoundId = [string, PathSegment[]];
 
-function* elementIds(timeline: unknown, path: readonly PathSegment[]): Generator<FoundId> {
+/** The IDs a timeline holds itself: its own, then its conversion maps', regions' and flow-control elements'. */
+function* ownElementIds(timeline: unknown, path: readonly PathSegment[]): Generator<FoundId> {
   const id = stringId(timeline);
   if (id !== null) yield [id, [...path, "id"]];
   for (const member of ["conversion_maps", "regions", "flow_control"]) {
@@ -134,6 +135,10 @@ function* elementIds(timeline: unknown, path: readonly PathSegment[]): Generator
       if (entryId !== null) yield [entryId, [...path, member, index, "id"]];
     }
   }
+}
+
+function* elementIds(timeline: unknown, path: readonly PathSegment[]): Generator<FoundId> {
+  yield* ownElementIds(timeline, path);
   for (const [index, child] of entries(timeline, "children").entries()) {
     yield* elementIds(child, [...path, "children", index]);
   }
@@ -156,13 +161,27 @@ function* heldIds(map: unknown, path: readonly PathSegment[]): Generator<FoundId
   }
 }
 
-function* nestedMapIds(timeline: unknown, path: readonly PathSegment[]): Generator<FoundId> {
+/** The IDs of the maps a timeline's own conversion maps hold. */
+function* ownNestedMapIds(timeline: unknown, path: readonly PathSegment[]): Generator<FoundId> {
   for (const [index, entry] of entries(timeline, "conversion_maps").entries()) {
     yield* heldIds(entry, [...path, "conversion_maps", index]);
   }
+}
+
+function* nestedMapIds(timeline: unknown, path: readonly PathSegment[]): Generator<FoundId> {
+  yield* ownNestedMapIds(timeline, path);
   for (const [index, child] of entries(timeline, "children").entries()) {
     yield* nestedMapIds(child, [...path, "children", index]);
   }
+}
+
+/**
+ * The IDs one timeline holds, its children's left out: those `treeIds`
+ * gives of it, in that order.
+ */
+export function* ownTreeIds(timeline: unknown): Generator<string> {
+  for (const [id] of ownElementIds(timeline, [])) yield id;
+  for (const [id] of ownNestedMapIds(timeline, [])) yield id;
 }
 
 /**
@@ -194,6 +213,17 @@ export function* manifestIds(manifest: unknown): Generator<ManifestId> {
   for (const [index, root] of entries(manifest, "timelines").entries()) {
     for (const [id, path] of treeIds(root, ["timelines", index])) yield [id, path, index];
   }
+  yield* elementIdsBeyondTimelines(manifest);
+}
+
+/**
+ * The IDs of a manifest that no root's tree holds, as `manifestIds` gives
+ * them after the trees: the groups', the MeasureMaps', the named
+ * timestamps', the elisions', the named MatchStamps' with their alignment
+ * anchors', the resources', the FlowMaps', the virtual timelines', the
+ * manifest's own.
+ */
+export function* elementIdsBeyondTimelines(manifest: unknown): Generator<ManifestId> {
   const keyed: [PathSegment[], JsonObject[]][] = [
     [["groups"], entries(manifest, "groups")],
     [["measure_maps"], entries(manifest, "measure_maps")],

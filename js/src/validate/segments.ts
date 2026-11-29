@@ -12,6 +12,17 @@ export function* timelineSegmentProblems(
   timeline: JsonObject,
   path: readonly PathSegment[],
 ): Generator<SchemaValidationError> {
+  yield* segmentLineProblems(timeline, path);
+  for (const [index, child] of entries(timeline, "children").entries()) {
+    yield* timelineSegmentProblems(child, [...path, "children", index]);
+  }
+}
+
+/** Yield the segment-line violations of one timeline, its children's left out. */
+export function* segmentLineProblems(
+  timeline: JsonObject,
+  path: readonly PathSegment[],
+): Generator<SchemaValidationError> {
   const children = entries(timeline, "children");
   if (timeline.is_segment_line === true) {
     const order = offsetOrder(children);
@@ -40,8 +51,5 @@ export function* timelineSegmentProblems(
         `the segments of segment line ${id} do not end at its length`,
       );
     }
-  }
-  for (const [index, child] of children.entries()) {
-    yield* timelineSegmentProblems(child, [...path, "children", index]);
   }
 }

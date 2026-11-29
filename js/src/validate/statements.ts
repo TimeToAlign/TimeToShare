@@ -34,6 +34,7 @@ import {
   BLANK,
   calendarDateProblem,
   declaredPrefix,
+  type ElementEntry,
   elementProvenance,
   FORMAT_CONTEXT,
   isAbsoluteReference,
@@ -65,7 +66,8 @@ const OWN_TERMS: Readonly<Record<ElementKind, readonly string[]>> = {
   group: ["id"],
 };
 
-type ElementKind = "manifest" | "timeline" | "region" | "group";
+/** The kinds of element whose keys the statement rules read. */
+export type ElementKind = "manifest" | "timeline" | "region" | "group";
 
 const ELEMENT_WORDS: Readonly<Record<ElementKind, string>> = {
   manifest: "the manifest",
@@ -98,7 +100,7 @@ export function isFragment(id: string): boolean {
 }
 
 /** Whether an element carries statements or provenance. */
-function carries(element: JsonObject): boolean {
+export function carries(element: JsonObject): boolean {
   return CARRIERS.some((key) => Object.hasOwn(element, key));
 }
 
@@ -123,11 +125,19 @@ export function* contextProblems(manifest: JsonObject): Generator<SchemaValidati
 }
 
 /** Whether `key` is reserved on an element of `kind` under the given prefixes. */
-function reserved(key: string, kind: ElementKind, prefixes: ReadonlySet<string>): boolean {
+export function reserved(key: string, kind: ElementKind, prefixes: ReadonlySet<string>): boolean {
   if (key.startsWith("@")) return !(kind === "manifest" && key === "@context");
   if (key.includes(":")) return true;
   if (TERMS.includes(key) && !OWN_TERMS[kind].includes(key)) return true;
   return prefixes.has(key);
+}
+
+/** The members of a manifest's `@context` that are no format term: the prefixes a key may not be. */
+export function contextPrefixes(manifest: JsonObject): Set<string> {
+  const context = manifest["@context"];
+  return new Set(
+    isJsonObject(context) ? Object.keys(context).filter((key) => !TERMS.includes(key)) : [],
+  );
 }
 
 /**
@@ -135,10 +145,7 @@ function reserved(key: string, kind: ElementKind, prefixes: ReadonlySet<string>)
  * each element's keys in code-point order.
  */
 export function* reservedKeyProblems(manifest: JsonObject): Generator<SchemaValidationError> {
-  const context = manifest["@context"];
-  const prefixes = new Set(
-    isJsonObject(context) ? Object.keys(context).filter((key) => !TERMS.includes(key)) : [],
-  );
+  const prefixes = contextPrefixes(manifest);
   const elements: { element: JsonObject; path: readonly PathSegment[]; kind: ElementKind }[] = [
     ...subjects(manifest),
   ];
@@ -249,9 +256,26 @@ function* entryProblems(
  * beliefs.
  */
 export function* subjectProblems(manifest: JsonObject): Generator<SchemaValidationError> {
-  const context = manifest["@context"];
   const ids = new Set([...manifestIds(manifest)].map(([id]) => id));
-  for (const { element, path } of subjects(manifest)) {
+  yield* describedProblems(manifest["@context"], ids, subjects(manifest), () =>
+    elementProvenance(manifest),
+  );
+}
+
+/**
+ * The problems `subjectProblems` yields, of the subjects `elements`, in
+ * their order (those carrying no statement and no provenance passed over),
+ * then of the provenance entries `provenance` gives, of flow-control
+ * elements and FlowMaps, under the manifest's `@context` `context`, every `#` reference
+ * naming one of `ids`.
+ */
+export function* describedProblems(
+  context: unknown,
+  ids: ReadonlySet<string>,
+  elements: Iterable<{ readonly element: JsonObject; readonly path: readonly PathSegment[] }>,
+  provenance: () => Iterable<ElementEntry>,
+): Generator<SchemaValidationError> {
+  for (const { element, path } of elements) {
     if (!carries(element)) continue;
     const id = element.id;
     if (typeof id === "string" && !isFragment(id)) {
@@ -263,10 +287,10 @@ export function* subjectProblems(manifest: JsonObject): Generator<SchemaValidati
     }
     yield* visitProblems(context, ids, visitSubject(element, path, false));
   }
-  for (const { entry, path } of elementProvenance(manifest)) {
+  for (const { entry, path } of provenance()) {
     yield* visitProblems(context, ids, visitEntry(entry, path));
   }
-  for (const { entry, path } of elementProvenance(manifest)) {
+  for (const { entry, path } of provenance()) {
     yield* beliefProblems(context, entry, path);
   }
 }
@@ -328,7 +352,7 @@ export function* statementRuleProblems(manifest: JsonObject): Generator<SchemaVa
  * the prefix `tts` always stands for the format's namespace in a selector,
  * of every layer, so it needs no declaration.
  */
-function* selectorClassProblems(manifest: JsonObject): Generator<SchemaValidationError> {
+export function* selectorClassProblems(manifest: JsonObject): Generator<SchemaValidationError> {
   const context = manifest["@context"];
   for (const [index, rule] of entries(manifest.graphical, "rules").entries()) {
     const select = isJsonObject(rule) ? rule.select : undefined;

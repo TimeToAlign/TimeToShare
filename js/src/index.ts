@@ -86,6 +86,7 @@ export {
   type Json,
   JsonFloat,
   type JsonNumber,
+  keysOf,
   type Lossless,
 } from "./json/value.js";
 export {
@@ -165,6 +166,7 @@ export {
 export { completeStyles } from "./styles.js";
 export {
   childEnds,
+  createValidator,
   identityProblems,
   jsonPointer,
   type ManifestWarning,
@@ -180,6 +182,7 @@ export {
   UnsupportedVersionError,
   unknownKeys,
   type ValidationCode,
+  type Validator,
   validate,
   validatePackage,
   type WarningCode,

@@ -132,6 +132,14 @@ function earlier(element: unknown): boolean {
 }
 
 function* earlierForm(timeline: unknown, path: Path): Generator<SchemaValidationError> {
+  yield* ownEarlierForm(timeline, path);
+  for (const [index, child] of listed(timeline, "children").entries()) {
+    yield* earlierForm(child, [...path, "children", index]);
+  }
+}
+
+/** Yield a timeline's own flow-control elements written in the earlier form, its children's left out. */
+export function* ownEarlierForm(timeline: unknown, path: Path): Generator<SchemaValidationError> {
   for (const [index, element] of listed(timeline, "flow_control").entries()) {
     if (!earlier(element)) continue;
     const at = [...path, "flow_control", index];
@@ -145,9 +153,6 @@ function* earlierForm(timeline: unknown, path: Path): Generator<SchemaValidation
       at,
       `${named} is written in the earlier form of flow control (type, target): convert the manifest with ${CONVERTER}`,
     );
-  }
-  for (const [index, child] of listed(timeline, "children").entries()) {
-    yield* earlierForm(child, [...path, "children", index]);
   }
 }
 

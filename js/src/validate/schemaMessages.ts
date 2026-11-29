@@ -111,6 +111,19 @@ export const pythonSearch = Object.assign(
   { code: "pythonSearch" },
 );
 
+/**
+ * The options every Ajv instance of the validator is made with: `pythonSearch`
+ * as its pattern engine, every error collected, the schema's discriminators
+ * read.
+ */
+export const OPTIONS = {
+  strict: false,
+  allErrors: true,
+  allowUnionTypes: true,
+  discriminator: true,
+  code: { regExp: pythonSearch },
+} as const;
+
 /** Convert an Ajv instance path to segments, typing array indices as numbers. */
 export function toPath(instancePath: string, value: unknown): PathSegment[] {
   if (instancePath === "") return [];

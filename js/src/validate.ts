@@ -34,8 +34,9 @@ import {
 } from "./validate/diagnostics.js";
 import { earlierFormProblems, flowWarnings } from "./validate/flow.js";
 import { identityProblems as semanticProblems } from "./validate/identity.js";
+import { Proof } from "./validate/incremental.js";
 import { finiteNumberProblems, representationProblems } from "./validate/representation.js";
-import { pythonSearch, schemaRefusal, toPath } from "./validate/schemaMessages.js";
+import { OPTIONS, schemaRefusal, toPath } from "./validate/schemaMessages.js";
 import { type ManifestWarning, statementRuleProblems, warningsOf } from "./validate/statements.js";
 import {
   folderProblems,
@@ -77,14 +78,6 @@ export interface UnknownKey {
   readonly path: readonly PathSegment[];
   readonly key: string;
 }
-
-const OPTIONS = {
-  strict: false,
-  allErrors: true,
-  allowUnionTypes: true,
-  discriminator: true,
-  code: { regExp: pythonSearch },
-} as const;
 
 type Node = Readonly<Record<string, unknown>>;
 
@@ -366,6 +359,43 @@ function bareManifest(value: JsonObject): JsonObject {
  */
 export function validate(value: unknown): asserts value is LosslessManifest {
   run(value);
+}
+
+/**
+ * A validator remembering what it checked, for a host that checks one
+ * manifest after another, each sharing most of its parts, object for object,
+ * with those before it (an editor checking each edit's result).
+ */
+export interface Validator {
+  /**
+   * Check `value` as `validate` does, with the same result: nothing for a
+   * manifest `validate` accepts, else the very error `validate` throws. A
+   * part of `value` the validator read before, in a manifest it accepted, is
+   * not read again.
+   */
+  validate(value: unknown): asserts value is LosslessManifest;
+  /**
+   * `withFileIds` of `value`, each part converted before given back as it
+   * was converted then, so that the manifests a host converts share their
+   * file forms where they share their parts.
+   */
+  withFileIds<T>(value: T): T;
+}
+
+/**
+ * A new validator (`Validator`). It remembers every part of the manifests
+ * it accepted and of the values it converted, by identity: a value given
+ * to it, and every value it gives, must never be changed afterwards. What
+ * it remembers of a value goes when the value does.
+ */
+export function createValidator(): Validator {
+  const proof = new Proof(SCHEMA_VERSION);
+  return {
+    validate(value: unknown): asserts value is LosslessManifest {
+      if (!proof.proves(value)) validate(value);
+    },
+    withFileIds: <T>(value: T): T => proof.ids.withFileIds(value),
+  };
 }
 
 /** Return the sorted unknown keys of a valid manifest. */

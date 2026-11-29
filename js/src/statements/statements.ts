@@ -455,7 +455,11 @@ export interface ElementEntry {
   readonly path: PathSegment[];
 }
 
-function* heldEntries(holder: unknown, path: readonly PathSegment[]): Generator<ElementEntry> {
+/** The provenance entries of an element holding them about itself (a flow-control element, a FlowMap). */
+export function* heldEntries(
+  holder: unknown,
+  path: readonly PathSegment[],
+): Generator<ElementEntry> {
   if (!isJsonObject(holder)) return;
   for (const [index, entry] of listed(holder, "provenance").entries()) {
     if (isJsonObject(entry)) yield { entry, path: [...path, "provenance", index] };

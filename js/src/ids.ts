@@ -210,16 +210,48 @@ export function definitionsOf(definition: string, value: JsonObject): readonly s
   return [typeof kind === "string" ? kind : "", "MapBase"];
 }
 
+/**
+ * The definition whose conversion reads more than the value itself: a
+ * `Graphical` object's `order` gains or loses its `#`s where a key names a
+ * group of the manifest holding it.
+ */
+const GROUP_READING = "Graphical";
+
+/** Conversions remembered by definition: each value converted, with what it was converted to. */
+type Remembered = Map<string, WeakMap<object, unknown>>;
+
+function rememberedAs(remembered: Remembered, definition: string): WeakMap<object, unknown> {
+  let known = remembered.get(definition);
+  if (known === undefined) {
+    known = new WeakMap();
+    remembered.set(definition, known);
+  }
+  return known;
+}
+
+/**
+ * The conversions of one memory both ways: `toFile` what each value held as
+ * a definition was converted to in the file form, `toBare` in the bare form.
+ * A conversion is recorded both ways, since converting the result back gives
+ * a value equal to the one converted.
+ */
+interface Memory {
+  readonly toFile: Remembered;
+  readonly toBare: Remembered;
+}
+
 /** One conversion of a whole manifest, to the file form or to the bare form. */
 class Converter {
   readonly #toFile: boolean;
   readonly #strict: boolean;
   readonly #groups: ReadonlySet<string>;
+  readonly #memory: Memory | undefined;
 
-  constructor(manifest: JsonObject, toFile: boolean, strict = true) {
+  constructor(manifest: JsonObject, toFile: boolean, strict = true, memory?: Memory) {
     this.#toFile = toFile;
     this.#strict = strict;
     this.#groups = this.#ids(manifest, "groups");
+    this.#memory = strict ? memory : undefined;
   }
 
   /** The bare IDs of a top-level list, read leniently: a check comes later. */
@@ -263,6 +295,23 @@ class Converter {
 
   held(value: unknown, definition: string, path: Path): unknown {
     if (!isJsonObject(value)) return clone(value);
+    const memory = this.#memory;
+    if (memory === undefined || definition === GROUP_READING) {
+      return this.#converted(value, definition, path);
+    }
+    const [forward, backward] = this.#toFile
+      ? [memory.toFile, memory.toBare]
+      : [memory.toBare, memory.toFile];
+    const known = rememberedAs(forward, definition);
+    const found = known.get(value);
+    if (found !== undefined) return found;
+    const converted = this.#converted(value, definition, path);
+    known.set(value, converted);
+    if (isJsonObject(converted)) rememberedAs(backward, definition).set(converted, value);
+    return converted;
+  }
+
+  #converted(value: JsonObject, definition: string, path: Path): unknown {
     const shapes = new Map<string, IdShape>();
     const holds = new Map<string, readonly [Holding, string]>();
     for (const name of definitionsOf(definition, value)) {
@@ -316,6 +365,35 @@ export function withFileIds<T>(manifest: T): T {
 export function withBareIds<T>(manifest: T): T {
   if (!isJsonObject(manifest)) return clone(manifest);
   return new Converter(manifest, false).held(manifest, "Manifest", []) as T;
+}
+
+/**
+ * `withFileIds` and `withBareIds` that remember what they converted: a
+ * value converted before, or one either direction gave, is given back as it
+ * was converted then, without being read again; a manifest's `graphical`
+ * object, whose `order` reads the manifest's groups, is converted each time.
+ * A value given to either, and every value either gives, must never be
+ * changed afterwards. For a host converting the manifests it edits, each
+ * sharing most of its parts with the one before it.
+ */
+export class IdConversions {
+  readonly #memory: Memory = { toFile: new Map(), toBare: new Map() };
+
+  /** The manifest with every ID in the file form, as `withFileIds` gives it. */
+  withFileIds<T>(manifest: T): T {
+    if (!isJsonObject(manifest)) return clone(manifest);
+    return new Converter(manifest, true, true, this.#memory).held(manifest, "Manifest", []) as T;
+  }
+
+  /**
+   * The manifest with every ID bare, as `withBareIds` gives it.
+   *
+   * @throws {FileIdError} as `withBareIds` does.
+   */
+  withBareIds<T>(manifest: T): T {
+    if (!isJsonObject(manifest)) return clone(manifest);
+    return new Converter(manifest, false, true, this.#memory).held(manifest, "Manifest", []) as T;
+  }
 }
 
 /**

@@ -59,11 +59,14 @@ function groupedTimelines(manifest: JsonObject): Set<string> {
  * A timestamp names a timeline of the manifest, at any depth, or a virtual
  * timeline, and its coordinate lies between 0 and that timeline's length,
  * or at or after 0 where the length is not known. A groupstamp (`groupstamp: true`), a match
- * timestamp included, lies in a group (`groupedTimelines`).
+ * timestamp included, lies in a group (`groupedTimelines`). `timelines` is
+ * `axesById` of the manifest.
  */
-export function* timestampProblems(manifest: JsonObject): Generator<SchemaValidationError> {
-  const timelines = axesById(manifest);
-  const grouped = groupedTimelines(manifest);
+export function* timestampProblems(
+  manifest: JsonObject,
+  timelines: ReadonlyMap<string, JsonObject> = axesById(manifest),
+): Generator<SchemaValidationError> {
+  let grouped: ReadonlySet<string> | undefined;
   for (const [index, timestamp] of timestampsOf(manifest).entries()) {
     const path = ["graphical", "timestamps", index];
     const id = text(timestamp, "timeline");
@@ -92,7 +95,9 @@ export function* timestampProblems(manifest: JsonObject): Generator<SchemaValida
         `${where} is beyond the length ${spell(length)} of its timeline '${id}'`,
       );
     }
-    if (timestamp.groupstamp === true && !grouped.has(id)) {
+    if (timestamp.groupstamp !== true) continue;
+    grouped ??= groupedTimelines(manifest);
+    if (!grouped.has(id)) {
       yield new SchemaValidationError(
         "groupstamp",
         [...path, "groupstamp"],
@@ -108,10 +113,13 @@ export function* timestampProblems(manifest: JsonObject): Generator<SchemaValida
  * An elision names a timeline of the manifest, at any depth, or a virtual
  * timeline, and its `start` lies before its `end`, both between 0 and that
  * timeline's length, or at or after 0 where the length is not known.
- * Elisions may overlap; no overlap is a problem.
+ * Elisions may overlap; no overlap is a problem. `timelines` is `axesById`
+ * of the manifest.
  */
-export function* elisionProblems(manifest: JsonObject): Generator<SchemaValidationError> {
-  const timelines = axesById(manifest);
+export function* elisionProblems(
+  manifest: JsonObject,
+  timelines: ReadonlyMap<string, JsonObject> = axesById(manifest),
+): Generator<SchemaValidationError> {
   for (const [index, elision] of elisionsOf(manifest).entries()) {
     const path = ["graphical", "elisions", index];
     const id = text(elision, "timeline");
@@ -286,9 +294,12 @@ export function* folderProblems(
  * Resource by resource, each ID of its `timelines` names a timeline of the
  * manifest, at any depth, or a virtual timeline, and no earlier resource of
  * its type lists it; then a folder has no `size` and no `integrity`.
+ * `timelines` is `axesById` of the manifest.
  */
-export function* resourceProblems(manifest: JsonObject): Generator<SchemaValidationError> {
-  const timelines = axesById(manifest);
+export function* resourceProblems(
+  manifest: JsonObject,
+  timelines: ReadonlyMap<string, JsonObject> = axesById(manifest),
+): Generator<SchemaValidationError> {
   const first = new Map<string, Map<string, string>>();
   for (const [index, resource] of entries(manifest, "resources").entries()) {
     const path = ["resources", index];

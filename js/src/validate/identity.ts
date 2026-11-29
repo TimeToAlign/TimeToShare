@@ -74,7 +74,7 @@ function* rootProblems(
 }
 
 /** Parent ids for every timeline; the first occurrence of a repeated id wins. */
-function parentsOf(roots: readonly JsonObject[]): Map<string, string | null> {
+export function parentsOf(roots: readonly JsonObject[]): Map<string, string | null> {
   const parents = new Map<string, string | null>();
   const visit = (timeline: JsonObject, parent: string | null): void => {
     const id = text(timeline, "id");
@@ -163,7 +163,6 @@ function* memberProblems(
  */
 export function* identityProblems(manifest: JsonObject): Generator<SchemaValidationError> {
   const roots = entries(manifest, "timelines");
-  const groups = entries(manifest, "groups");
   const measureMaps = entries(manifest, "measure_maps");
   const measureMapIds = new Set(measureMaps.map((measureMap) => text(measureMap, "id")));
   for (const [index, root] of roots.entries()) {
@@ -192,7 +191,24 @@ export function* identityProblems(manifest: JsonObject): Generator<SchemaValidat
     else yield duplicateProblem(id, path, earlier);
   }
 
-  const parents = parentsOf(roots);
+  yield* membershipProblems(manifest, parentsOf(roots));
+  yield* timestampProblems(manifest);
+  yield* elisionProblems(manifest);
+  yield* matchstampProblems(manifest);
+  yield* resourceProblems(manifest);
+  yield* flowMapProblems(manifest);
+  yield* flowRuleProblems(manifest);
+}
+
+/**
+ * The problems of the group members, then of the graphical orders, as
+ * `identityProblems` yields them, `parents` being `parentsOf` the roots.
+ */
+export function* membershipProblems(
+  manifest: JsonObject,
+  parents: ReadonlyMap<string, string | null>,
+): Generator<SchemaValidationError> {
+  const groups = entries(manifest, "groups");
   const virtual = new Set(entries(manifest, "virtual_timelines").map((entry) => text(entry, "id")));
   for (const [index, group] of groups.entries()) {
     yield* memberProblems(group, ["groups", index, "members"], parents, virtual);
@@ -203,10 +219,4 @@ export function* identityProblems(manifest: JsonObject): Generator<SchemaValidat
     if (!firstGroup.has(id)) firstGroup.set(id, index);
   }
   yield* orderProblems(manifest, parents, virtual, firstGroup);
-  yield* timestampProblems(manifest);
-  yield* elisionProblems(manifest);
-  yield* matchstampProblems(manifest);
-  yield* resourceProblems(manifest);
-  yield* flowMapProblems(manifest);
-  yield* flowRuleProblems(manifest);
 }

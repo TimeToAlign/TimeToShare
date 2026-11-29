@@ -107,45 +107,69 @@ export function* timelineContainmentProblems(
   timeline: JsonObject,
   path: readonly PathSegment[],
 ): Generator<SchemaValidationError> {
-  const length = lengthOf(timeline);
   const ends = childEnds(timeline);
   for (const [index, child] of entries(timeline, "children").entries()) {
     const at = [...path, "children", index];
-    const offset = exact(child.offset);
-    const id = text(child, "id");
-    const parent = `its parent '${text(timeline, "id")}'`;
-    if (child.unit !== timeline.unit) {
-      yield new SchemaValidationError(
-        "child_unit",
-        [...at, "unit"],
-        `child '${id}' has unit '${text(child, "unit")}', ${parent} has '${text(timeline, "unit")}'`,
-      );
-    }
-    const childType = numberTypeOf(child as Axis);
-    const parentType = numberTypeOf(timeline as Axis);
-    if (childType !== parentType) {
-      yield new SchemaValidationError(
-        "child_number_type",
-        [...at, child.number_type === undefined ? "unit" : "number_type"],
-        `child '${id}' has the number type '${childType}', ${parent} has '${parentType}'`,
-      );
-    }
-    const end = ends[index] ?? null;
-    if (length !== null && exceeds(offset, exact(length))) {
-      yield new SchemaValidationError(
-        "child_offset",
-        [...at, "offset"],
-        `offset ${spell(child.offset)} of '${id}' is beyond the length ${spell(length)} of ${parent}`,
-      );
-    } else if (length !== null && end !== null && exceeds(end, exact(length))) {
-      const pair = [end.numerator, end.denominator];
-      const spelled = rewritten(pair, numberTypeOf(timeline as Axis)) ?? spell(pair);
-      yield new SchemaValidationError(
-        "child_end",
-        [...at, "length"],
-        `child '${id}' ends at ${spelled}, beyond the length ${spell(length)} of ${parent}`,
-      );
-    }
+    yield* childProblems(timeline, child, ends[index] ?? null, at);
     yield* timelineContainmentProblems(child, at);
+  }
+}
+
+/**
+ * The containment problems of a timeline's own children, theirs left out:
+ * child by child, those `timelineContainmentProblems` yields of it before
+ * its subtree's.
+ */
+export function* ownContainmentProblems(
+  timeline: JsonObject,
+  path: readonly PathSegment[],
+): Generator<SchemaValidationError> {
+  const ends = childEnds(timeline);
+  for (const [index, child] of entries(timeline, "children").entries()) {
+    yield* childProblems(timeline, child, ends[index] ?? null, [...path, "children", index]);
+  }
+}
+
+/** The problems of one child at `at` of `timeline`, which ends at `end` on its parent's axis. */
+function* childProblems(
+  timeline: JsonObject,
+  child: JsonObject,
+  end: Rational | null,
+  at: readonly PathSegment[],
+): Generator<SchemaValidationError> {
+  const length = lengthOf(timeline);
+  const offset = exact(child.offset);
+  const id = text(child, "id");
+  const parent = `its parent '${text(timeline, "id")}'`;
+  if (child.unit !== timeline.unit) {
+    yield new SchemaValidationError(
+      "child_unit",
+      [...at, "unit"],
+      `child '${id}' has unit '${text(child, "unit")}', ${parent} has '${text(timeline, "unit")}'`,
+    );
+  }
+  const childType = numberTypeOf(child as Axis);
+  const parentType = numberTypeOf(timeline as Axis);
+  if (childType !== parentType) {
+    yield new SchemaValidationError(
+      "child_number_type",
+      [...at, child.number_type === undefined ? "unit" : "number_type"],
+      `child '${id}' has the number type '${childType}', ${parent} has '${parentType}'`,
+    );
+  }
+  if (length !== null && exceeds(offset, exact(length))) {
+    yield new SchemaValidationError(
+      "child_offset",
+      [...at, "offset"],
+      `offset ${spell(child.offset)} of '${id}' is beyond the length ${spell(length)} of ${parent}`,
+    );
+  } else if (length !== null && end !== null && exceeds(end, exact(length))) {
+    const pair = [end.numerator, end.denominator];
+    const spelled = rewritten(pair, numberTypeOf(timeline as Axis)) ?? spell(pair);
+    yield new SchemaValidationError(
+      "child_end",
+      [...at, "length"],
+      `child '${id}' ends at ${spelled}, beyond the length ${spell(length)} of ${parent}`,
+    );
   }
 }

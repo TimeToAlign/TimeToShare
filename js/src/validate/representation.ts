@@ -72,13 +72,43 @@ function* representationProblem(
   );
 }
 
+/** The number type of a timeline's own axis. */
+function ownType(timeline: JsonObject): NumberType {
+  return numberTypeOf(timeline as { unit: TimeUnit; number_type?: NumberType });
+}
+
+/** The representation problem of a timeline's `offset`, read as `numberType`. */
+export function offsetRepresentation(
+  timeline: JsonObject,
+  path: readonly PathSegment[],
+  numberType: NumberType,
+): Generator<SchemaValidationError> {
+  return representationProblem("offset", timeline, path, numberType);
+}
+
 function* timelineRepresentation(
   timeline: JsonObject,
   path: readonly PathSegment[],
   offsetType: NumberType | null,
 ): Generator<SchemaValidationError> {
-  const own = numberTypeOf(timeline as { unit: TimeUnit; number_type?: NumberType });
-  yield* representationProblem("offset", timeline, path, offsetType ?? own);
+  const own = ownType(timeline);
+  yield* offsetRepresentation(timeline, path, offsetType ?? own);
+  yield* ownRepresentation(timeline, path);
+  for (const [index, child] of entries(timeline, "children").entries()) {
+    yield* timelineRepresentation(child, [...path, "children", index], own);
+  }
+}
+
+/**
+ * The representation problems of the values a timeline holds on its own
+ * axis but its offset, its children's left out: its length, then its
+ * regions' bounds, then its flow control's coordinates and distances.
+ */
+export function* ownRepresentation(
+  timeline: JsonObject,
+  path: readonly PathSegment[],
+): Generator<SchemaValidationError> {
+  const own = ownType(timeline);
   yield* representationProblem("length", timeline, path, own);
   for (const [index, region] of entries(timeline, "regions").entries()) {
     for (const key of ["start", "end"]) {
@@ -101,9 +131,6 @@ function* timelineRepresentation(
       }
     }
   }
-  for (const [index, child] of entries(timeline, "children").entries()) {
-    yield* timelineRepresentation(child, [...path, "children", index], own);
-  }
 }
 
 /**
@@ -119,8 +146,20 @@ export function* representationProblems(manifest: JsonObject): Generator<SchemaV
   for (const [index, root] of entries(manifest, "timelines").entries()) {
     yield* timelineRepresentation(root, ["timelines", index], null);
   }
-  const timelines = timelinesById(manifest);
-  const axes = axesById(manifest);
+  yield* representationBeyondTimelines(manifest, timelinesById(manifest), axesById(manifest));
+}
+
+/**
+ * The representation problems `representationProblems` yields after the
+ * timelines', of the named timestamps, the elisions, the FlowMaps' gaps and
+ * the virtual timelines' lengths, the timelines read from `timelines` and
+ * `axes` (`timelinesById` and `axesById` of the manifest).
+ */
+export function* representationBeyondTimelines(
+  manifest: JsonObject,
+  timelines: ReadonlyMap<string, JsonObject>,
+  axes: ReadonlyMap<string, JsonObject>,
+): Generator<SchemaValidationError> {
   for (const [index, timestamp] of timestampsOf(manifest).entries()) {
     const timeline = axes.get(text(timestamp, "timeline"));
     if (timeline === undefined) continue;

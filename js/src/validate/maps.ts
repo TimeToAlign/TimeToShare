@@ -133,10 +133,18 @@ export function* timelineMapProblems(
   timeline: JsonObject,
   path: readonly PathSegment[],
 ): Generator<SchemaValidationError> {
-  for (const [map, at, reader] of timelineHeld(timeline, path)) {
-    yield* mapProblems(map, at, reader);
-  }
+  yield* ownMapProblems(timeline, path);
   for (const [index, child] of entries(timeline, "children").entries()) {
     yield* timelineMapProblems(child, [...path, "children", index]);
+  }
+}
+
+/** The map rules a timeline's own conversion maps break, its children's left out. */
+export function* ownMapProblems(
+  timeline: JsonObject,
+  path: readonly PathSegment[],
+): Generator<SchemaValidationError> {
+  for (const [map, at, reader] of timelineHeld(timeline, path)) {
+    yield* mapProblems(map, at, reader);
   }
 }

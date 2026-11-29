@@ -409,6 +409,44 @@ messages; the cases of several problems (`fixtures/precedence/0.2.0/`)
 pin the order, each built from its fixture by the members it sets, with
 the code, path and message both packages report.
 
+## A validator that remembers
+
+`validator.test.ts` proves that a validator `createValidator` makes gives
+what `validate` gives, for every value, wherever the values it checks
+share parts with those it checked before: nothing for a value `validate`
+accepts, else an error of the same class, `code`, `path` and message.
+Each value is checked by `validate` alone first, the oracle, and the two
+outcomes compared as one text (accepted, or the error's name, code, path,
+detail and message).
+
+- **Every fixture** and its minimal twin, read by `loads`: one validator
+  accepts each, and each again (the same object), as `validate` does.
+- **Every shared rejection case**, read through the suite's reader, checked
+  by a validator that has accepted every fixture: the outcome of
+  `validate`, `version_unknown` included.
+- **Every case of several problems**, its members set on its fixture by
+  copying the path to each member (every other part the fixture's own
+  object), checked by a validator that has accepted the fixture: the
+  outcome of `validate`; the fixture is then accepted again.
+- **Edits of every fixture**, each made by copying the path to the element
+  it changes, every other part shared with the fixture the validator has
+  accepted: for every timeline at any depth, and every region,
+  flow-control element and conversion map of one, each member removed in
+  turn, and each member given the value the same member has on the next
+  element of the same kind in document order (an ID becoming another's, an
+  offset or unit another's), where it differs. Each edit's outcome is
+  `validate`'s, and after the edits the fixture is accepted again.
+- **Parts read once.** A validator that accepted a manifest accepts it
+  again after a member deep inside it is changed in place, where
+  `validate` refuses it: it does not read again what it read, which is why
+  a value it was given must never change. A fresh validator refuses the
+  changed value as `validate` does.
+- **`withFileIds`.** For every fixture's value with bare IDs, the
+  validator's `withFileIds` gives the text (`compactJson`) `withFileIds`
+  gives; given the value again it gives the same object; given a copy of
+  the value's top level with one root replaced, every other root's file
+  form is the object it gave before, and the replaced root's is new.
+
 ## Unknown keys
 
 `unknown-keys.test.ts`: every shared warning case validates, holds exactly
