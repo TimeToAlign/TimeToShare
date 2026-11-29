@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { CompleteManifest, LosslessManifest } from "../src/index.js";
 import {
   type Completer,
   canonicalOrder,
@@ -289,6 +290,18 @@ describe("a completer that remembers", () => {
       for (const root of kept) expect((made.timelines as unknown[]).includes(root)).toBe(true);
     }
     expect(completer.completeOrdered(fixture)).toBe(before);
+  });
+
+  it("is typed as completeManifest for a manifest, and keeps any other value's type", () => {
+    const completer = createCompleter();
+    const manifest = loads(fixtureText("bare.minimal")) as LosslessManifest;
+    expectTypeOf(completer.completeOrdered(manifest)).toEqualTypeOf<CompleteManifest>();
+    expectTypeOf(completer.completeOrdered({ timelines: [] as JsonObject[] })).toEqualTypeOf<{
+      timelines: JsonObject[];
+    }>();
+    expect(compactJson(completer.completeOrdered(manifest))).toBe(
+      compactJson(canonicalOrder(complete(manifest))),
+    );
   });
 
   it("does not read again what it read", () => {

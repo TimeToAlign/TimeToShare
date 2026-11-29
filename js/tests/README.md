@@ -558,6 +558,10 @@ which keeps the order of keys and of items and the kind of every number
     first.
   Taking the metric-map respelling, its timelines' lookup, its completion
   or its memo out of the completer each fails at least four of these cases.
+- **Typed as `completeManifest`.** A `LosslessManifest` given to
+  `completeOrdered` gives a `CompleteManifest`, as `completeManifest`
+  does, and any other value keeps its own type (checked by the compiler,
+  `expectTypeOf`).
 - **Parts read once.** A completer that read a manifest gives the same
   value again after a member deep inside it is changed in place, where the
   oracle gives another: it does not read again what it read, which is why

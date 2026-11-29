@@ -40,6 +40,7 @@ import {
   visitMap,
   visitMetricMap,
 } from "../defaults.js";
+import type { CompleteManifest, LosslessManifest } from "../generated/types.js";
 import {
   clone,
   isJsonObject,
@@ -89,6 +90,8 @@ export interface Completer {
    *
    * @throws {TypeError} where `canonicalOrder` throws.
    */
+  completeOrdered(value: LosslessManifest): CompleteManifest;
+  /** Any other value as `canonicalOrder(complete(value))` gives it, read alike. */
   completeOrdered<T>(value: T): T;
 }
 
@@ -100,16 +103,17 @@ export interface Completer {
  */
 export function createCompleter(): Completer {
   const reading = new Reading();
-  return {
-    completeOrdered<T>(value: T): T {
-      try {
-        return reading.manifest(value) as T;
-      } catch (error) {
-        if (!(error instanceof TypeError)) throw error;
-        return canonicalOrder(complete(value));
-      }
-    },
-  };
+  function completeOrdered(value: LosslessManifest): CompleteManifest;
+  function completeOrdered<T>(value: T): T;
+  function completeOrdered(value: unknown): unknown {
+    try {
+      return reading.manifest(value);
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      return canonicalOrder(complete(value));
+    }
+  }
+  return { completeOrdered };
 }
 
 /** The axis a part was read on, `undefined` where it reads none or names no one timeline. */
