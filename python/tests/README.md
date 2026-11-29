@@ -4562,8 +4562,11 @@ lists it, `timeline_id` the holding timeline of a region or flow-control
 element and the `timeline` of a named timestamp or elision, null for every
 other kind; no name, which the manifest holds), one per MatchClaim
 (`location` the MatchClaim entry's URL) and one per Parse (the
-Parse entry's URL), every other column null, sorted by `location`
-then `id` by code point. A manifest that does not validate gives no rows.
+Parse entry's URL), every other column null, in the order the sources
+give them and never sorted: the manifests as `package.yaml` lists them,
+each manifest's elements in the order of its IDs, then the MatchClaim and
+the Parse tables, each table's rows in its order. A manifest that does not
+validate gives no rows.
 
 **The elements of a metric map.** The fixture `bundle_metric_maps.minimal.yaml`
 holds five metric maps with eight readings, fifteen oscillators and five tempo
@@ -4627,8 +4630,9 @@ order, and a part whose rows do not change is not written. Three proofs:
   `region_1` added to Bach's score `clt_1` and Handel's MatchClaim
   resource `resource_1` removed make two rows stale; `write_non_event_rows`
   returns the folder, `part_a.parquet` then holds exactly the literal
-  seventeen non-event rows of the test (the region's between `dpt_1` and
-  `resource_1` at `bach.tts.yaml`, Handel's `resource_1` gone), with the
+  seventeen non-event rows of the test, in the order the sources give
+  them (the region's right after its timeline `clt_1`, Handel's
+  `resource_1` gone), with the
   file metadata `timetoshare:type` `Registry` and `timetoshare:version`
   `0.2.0`, and `part_b.parquet`, holding the event rows alone, keeps its
   bytes. The copy is then not stale, and the command over it prints

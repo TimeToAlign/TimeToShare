@@ -395,35 +395,38 @@ def row(id: str, kind: str, location: str, timeline=None) -> dict:
 
 
 NON_EVENTS = [
-    row("anchor_1", "AlignmentAnchor", BACH),
-    row("bach", "Manifest", BACH),
-    row("bars", "MeasureMap", BACH),
-    row("claims", "Resource", BACH),
-    row("elision_1", "Elision", BACH, "score"),
+    row("score", "Timeline", BACH),
+    row("tempo_chain", "ConversionMap", BACH),
+    row("region_1", "Region", BACH, "score"),
     row("fine", "FlowControlElement", BACH, "score"),
     row("movement", "Timeline", BACH),
-    row("ms_1", "MatchStamp", BACH),
-    row("pair", "Group", BACH),
-    row("reading", "FlowMap", BACH),
-    row("region_1", "Region", BACH, "score"),
-    row("registry", "Resource", BACH),
-    row("score", "Timeline", BACH),
-    row("score_read", "VirtualTimeline", BACH),
-    row("shared", "Timeline", BACH),
     row("tempo", "ConversionMap", BACH),
-    row("tempo_chain", "ConversionMap", BACH),
+    row("shared", "Timeline", BACH),
+    row("pair", "Group", BACH),
+    row("bars", "MeasureMap", BACH),
     row("ts_1", "Timestamp", BACH, "score"),
     row("ts_m1", "Timestamp", BACH, "score"),
     row("ts_m2", "Timestamp", BACH, "shared"),
+    row("elision_1", "Elision", BACH, "score"),
+    row("ms_1", "MatchStamp", BACH),
+    row("anchor_1", "AlignmentAnchor", BACH),
+    row("claims", "Resource", BACH),
+    row("registry", "Resource", BACH),
+    row("reading", "FlowMap", BACH),
+    row("score_read", "VirtualTimeline", BACH),
+    row("bach", "Manifest", BACH),
     row("aria", "Timeline", HANDEL),
-    row("handel_registry", "Resource", HANDEL),
     row("shared", "Timeline", HANDEL),
-    row("ext_1", "Parse", "parses.parquet"),
-    row("ext_2", "Parse", "parses.parquet"),
+    row("handel_registry", "Resource", HANDEL),
     row("claim_1", "MatchClaim", "tables/MatchClaim/"),
     row("claim_2", "MatchClaim", "tables/MatchClaim/"),
+    row("ext_1", "Parse", "parses.parquet"),
+    row("ext_2", "Parse", "parses.parquet"),
 ]
-"""The non-event rows of the test package, by hand."""
+"""The non-event rows of the test package, by hand, in the order its
+sources give them: the manifests as ``package.yaml`` lists them, each
+manifest's elements in the order of its IDs, then the MatchClaim and Parse
+tables, each table's rows in its order."""
 
 
 def row_of(rows: list[dict], id: str, location: str = BACH) -> dict:
@@ -733,8 +736,8 @@ def _bytes(root: Path) -> dict[str, bytes]:
 
 FIXTURE_NON_EVENTS = [
     row("clt_1", "Timeline", "bach.tts.yaml"),
-    row("dpt_1", "Timeline", "bach.tts.yaml"),
     row("region_1", "Region", "bach.tts.yaml", "clt_1"),
+    row("dpt_1", "Timeline", "bach.tts.yaml"),
     row("resource_1", "Resource", "bach.tts.yaml"),
     row("resource_2", "Resource", "bach.tts.yaml"),
     row("clt_2", "Timeline", "handel.tts.yaml"),
@@ -751,7 +754,8 @@ FIXTURE_NON_EVENTS = [
     row("parse_3", "Parse", "tables/parses.parquet"),
 ]
 """The non-event rows of ``registry_in_parts`` with a region added to
-Bach's ``clt_1`` and Handel's MatchClaim resource removed, by hand."""
+Bach's ``clt_1`` and Handel's MatchClaim resource removed, by hand, in
+the order the package's sources give them."""
 
 
 def test_non_event_rows_are_rewritten_in_the_part_holding_them(
@@ -1200,7 +1204,7 @@ def test_each_stale_row_is_one_problem(tmp_path: Path) -> None:
         PackageProblem(
             "stale_non_event_row",
             PART,
-            8,
+            7,
             ("id",),
             "the registry holds the non-event row of the ID 'pair' at "
             "'bach.tts.yaml', which no manifest or table holds there",
@@ -1208,7 +1212,7 @@ def test_each_stale_row_is_one_problem(tmp_path: Path) -> None:
         PackageProblem(
             "stale_non_event_row",
             PART,
-            17,
+            9,
             ("timeline_id",),
             "the non-event row of the ID 'ts_1' at 'bach.tts.yaml' has the "
             "timeline_id 'score', not 'shared'",
@@ -1240,7 +1244,7 @@ def test_a_registry_of_event_rows_alone_lacks_every_row(tmp_path: Path) -> None:
             f"the registry lacks the non-event row of the ID '{r['id']}' at "
             f"'{r['location']}'",
         )
-        for r in NON_EVENTS
+        for r in sorted(NON_EVENTS, key=lambda r: (r["location"], r["id"]))
     ]
 
 
@@ -1555,10 +1559,10 @@ def test_the_check_writes_nothing(
     assert run(capsys, "--check", str(root)) == (
         1,
         [
-            f"{PART}: row 8: stale_non_event_row: the registry holds the non-event "
+            f"{PART}: row 7: stale_non_event_row: the registry holds the non-event "
             "row of the ID 'pair' at 'bach.tts.yaml', which no manifest or "
             "table holds there",
-            f"{PART}: row 17: stale_non_event_row: the non-event row of the ID "
+            f"{PART}: row 9: stale_non_event_row: the non-event row of the ID "
             "'ts_1' at 'bach.tts.yaml' has the timeline_id 'score', not 'shared'",
             f"{PART}: stale_non_event_row: the registry lacks the non-event row of "
             "the ID 'region_9' at 'bach.tts.yaml'",

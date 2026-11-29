@@ -250,7 +250,6 @@ class _Package:
                     continue
                 parts.append(table_non_event_rows(_strings(table, "id"), kind, url))
         rows = pa.concat_tables(parts) if parts else _NON_EVENT_ROW.empty_table()
-        rows = rows.sort_by([("location", "ascending"), ("id", "ascending")])
         return _Sources(rows, frozenset(unread))
 
     def registry_file(self) -> tuple[Path, str]:
@@ -289,8 +288,7 @@ def non_event_rows(package_root: str | os.PathLike[str]) -> pa.Table:
     of the Parse table (``location`` the table entry's URL); built by
     :func:`~timetoshare.tables.package.non_event_rows_of` and
     :func:`~timetoshare.tables.package.table_non_event_rows`, as the package
-    check builds them. Every other column is null. The rows are sorted by
-    ``location``, then ``id``, by code point.
+    check builds them. Every other column is null.
 
     Raises:
         FileNotFoundError: If ``package_root`` holds no ``package.yaml``.
@@ -719,17 +717,15 @@ def _row_keys(table: pa.Table) -> pa.Array:
 
 
 def _placed(derived: pa.Table, held: pa.Table, first: str) -> pa.Table:
-    """The derived non-event rows, each with the part of the first held row
-    of its key (:func:`_row_keys`), in the parts' order, else ``first``."""
+    """The derived non-event rows, in their order, each with the part of the
+    first held row of its key (:func:`_row_keys`), in the parts' order, else
+    ``first``."""
     keys = _row_keys(held)
     holding = pa.table({"key": keys, _PART: held[_PART]}).filter(pc.is_valid(keys))
     firsts = holding.group_by("key", use_threads=False).aggregate([(_PART, "first")])
-    placing = pa.table(
-        {"key": _row_keys(derived), "index": pa.array(range(len(derived)), pa.int64())}
-    ).join(firsts, keys="key", join_type="left outer")
-    placing = placing.sort_by("index")
-    parts = pc.fill_null(placing[f"{_PART}_first"], first)
-    return derived.take(placing["index"]).append_column(_PART, parts)
+    found = pc.index_in(_row_keys(derived), value_set=firsts["key"])
+    parts = pc.fill_null(firsts[f"{_PART}_first"].take(found), first)
+    return derived.append_column(_PART, parts)
 
 
 def _of_part(table: pa.Table, part: str) -> pa.Table:
@@ -737,14 +733,14 @@ def _of_part(table: pa.Table, part: str) -> pa.Table:
 
 
 def _same_rows(before: pa.Table, after: pa.Table) -> bool:
-    """Whether two runs of non-event rows hold the same rows, cell for cell,
-    whatever their order (each run compared by ``location``, then ``id``)."""
+    """Whether two runs of non-event rows hold the same rows in the same
+    order, cell for cell. A rewrite writes its rows in an order that depends
+    only on the package's sources, so that an unchanged part compares equal;
+    rows merely in another order cost one rewrite."""
     if len(before) != len(after):
         return False
-    keys = [("location", "ascending"), ("id", "ascending")]
-    before = before.sort_by(keys)
     try:
-        after = after.sort_by(keys).select(before.column_names).cast(before.schema)
+        after = after.select(before.column_names).cast(before.schema)
     except (KeyError, pa.ArrowInvalid, pa.ArrowNotImplementedError):
         return False
     return before.equals(after)
