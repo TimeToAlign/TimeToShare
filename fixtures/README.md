@@ -603,14 +603,26 @@ two on the child `clt_3` stored at their positions on its root `clt_2`. Each Pro
 event it stands for in its `projection_of`, and its `location` is null:
 a Projection lies in the registry alone. The Parse
 table `tables/parses.parquet` records the three runs, the first with the
-source file's digest. The pre-parsed table of notes `tables/Note/`
-holds each note's MIDI pitch (`midi_pitch`) in two files, `part_a.parquet`
-and `part_b.parquet`, whose rows interleave the two manifests'. The
+source file's digest. Each manifest's notes are of the type their
+source states, so each type has its own pre-parsed table. Bach's notes
+are `ScoreNote`s, spelled notes on a staff in a voice: the table
+`tables/ScoreNote/` holds in two files, `part_a.parquet` (`note_1`,
+`note_2`) and `part_b.parquet` (`note_3`, `note_4`), each note's
+`specific_pitch`, its position on the line of fifths (`fifths`, C 0, G 1,
+F −1) and its scientific-pitch `octave` (C4 the middle C), and its `staff`
+and `voice`: C4 `{fifths: 0, octave: 4}`, D4 `{2, 4}`, F4 `{-1, 4}` and
+E4 `{4, 4}`, all on staff 1 in voice 1, and no `cents` column, since no
+source states a deviation. Handel's notes, made by the tool, are
+`MidiNote`s, notes of a MIDI pitch and a velocity: the table
+`tables/MidiNote/` holds in
+one file, `part_a.parquet`, each note's `midi_pitch`, `velocity`,
+`channel` and `track`: 67 (G4) at 80, 69 (A4) at 72 and 71 (B4) at 64,
+all on channel 0 of track 1. The
 folder of
 MatchClaims `tables/MatchClaim/` holds one file, each row stating the
 aligner's provenance in its own `provenance` cell. Each manifest's resources name the registry,
 with the timelines whose event rows it keeps, and the MatchClaims, with
-the timelines whose MatchClaims it reads; neither names the table of
+the timelines whose MatchClaims it reads; neither names a table of
 notes or the Parse table. Every file states its type
 (`timetoshare:type`) and the version (`timetoshare:version`) in its
 metadata. `expected.yaml` lists under `read`, per manifest and resource,
@@ -636,7 +648,7 @@ resolutions of some IDs:
 | `timeline_in_two_manifests` | Handel's manifest holds a timeline `dpt_1`, as Bach's does, and keeps its event rows too; `dpt_1` resolves through each manifest to its own element, and through the package root to both, and Bach's `projection_1` resolves through Handel's manifest |
 | `re_parsable_event` | an onset of Bach's parse, `onset_9`, has no pre-parsed content: its `location` is null, its content re-parsable from the parse's source file; it resolves through Bach's manifest with the location `None` |
 | `registry_in_parts` | the registry is the folder `registry/` of two parts, named so by `package.yaml` and both manifests: `part_a.parquet` holds the non-event rows, `part_b.parquet` the event rows; read as one table, every resource reads the rows it reads in the shared package, and every ID resolves as there |
-| `external_table_entry` | `package.yaml` lists, beside the local table of notes, an external table of notes, `https://example.org/tables/notes.parquet`, which the package check does not follow; the rows read are the shared package's |
+| `external_table_entry` | `package.yaml` lists, beside the local table of score notes, an external table of score notes, `https://example.org/tables/score_notes.parquet`, which the package check does not follow; the rows read are the shared package's |
 
 `rejections/<case>/` are the shared package with one change each, beside
 an `expected.yaml` listing every problem the package check reports, in
@@ -647,25 +659,25 @@ order (`code`, `file` from the package's root, `row` in that file or null,
 | --- | --- | --- |
 | `row_of_no_manifest` | an event row on `dpt_9`, which no manifest holds | `unknown_timeline` |
 | `claim_across_manifests` | a MatchClaim between Bach's score and Handel's performance | `claim_across_manifests` |
-| `column_in_two_types` | a further column `velocity`, an integer in one file of the table of notes and a string in the other | `column_type_mismatch` |
+| `column_in_two_types` | a further column `stem`, an integer in one file of the table of score notes and a string in the other | `column_type_mismatch` |
 | `version_mismatch` | a file declares the version 0.1.0 | `version_mismatch` |
 | `resource_naming_no_table` | a resource names a folder of `Box` events `package.yaml` does not list | `unknown_table` |
 | `folder_with_size` | `package.yaml` states a size for a folder | `folder_descriptor` |
 | `timeline_unlisted` | Handel's registry resource no longer lists its child `clt_3`, whose event rows the registry holds | `unlisted_timeline` |
 | `axis_mismatch` | an event row on the samples timeline `dpt_1` written in seconds | `axis_mismatch` |
-| `file_of_another_type` | a file of the folder of notes states the type `MatchClaim` | `table_type` |
-| `table_listed_twice` | `package.yaml` lists the folder of notes twice | `duplicate_url` (`validate_package`) |
-| `file_in_a_listed_folder` | `package.yaml` lists a file of the folder of notes as a table of its own, a second local table of notes | `duplicate_table`, `duplicate_url` |
+| `file_of_another_type` | a file of the folder of score notes states the type `MatchClaim` | `table_type` |
+| `table_listed_twice` | `package.yaml` lists the folder of score notes twice | `duplicate_url` (`validate_package`) |
+| `file_in_a_listed_folder` | `package.yaml` lists a file of the folder of score notes as a table of its own, a second local table of score notes | `duplicate_table`, `duplicate_url` |
 | `registry_missing` | `package.yaml` lists no registry | `missing_registry` |
 | `registry_listed_twice` | `package.yaml` lists a second registry | `duplicate_registry` |
 | `registry_id_in_two_parts` | the registry in two parts as in `registry_in_parts`, and the event row of Handel's `projection_5` in both | `duplicate_id` |
 | `registry_lfs_pointer` | `registry.parquet` is a Git LFS pointer, its content never fetched; no row of it is read | `lfs_pointer` |
 | `parse_table_listed_twice` | `package.yaml` lists a second Parse table | `duplicate_table` |
-| `event_table_listed_twice` | `package.yaml` lists a second local table of notes, under another URL | `duplicate_table` |
+| `event_table_listed_twice` | `package.yaml` lists a second local table of score notes, under another URL | `duplicate_table` |
 | `unknown_parse` | an event row of Handel's names `parse_9`, which the Parse table does not hold | `unknown_parse` |
-| `unknown_location` | a note's event row names `tables/Box/`, which `package.yaml` does not list, as its content's table | `unknown_location` |
-| `missing_content` | a note's event row names the pre-parsed notes, which hold no row of its ID | `missing_content` |
-| `unregistered_id` | a pre-parsed note has an ID no event row of the registry has | `unregistered_id` |
+| `unknown_location` | a score note's event row names `tables/Box/`, which `package.yaml` does not list, as its content's table | `unknown_location` |
+| `missing_content` | a score note's event row names the pre-parsed score notes, which hold no row of its ID | `missing_content` |
+| `unregistered_id` | a pre-parsed score note has an ID no event row of the registry has | `unregistered_id` |
 | `locator_twice` | two event rows of Bach's parse give the locator `[{name: row, value: "1"}]`, which the message writes `row=1` | `duplicate_locator` |
 | `registry_id_twice` | an onset of Handel's has the ID `claim_1`, a MatchClaim's | `duplicate_id` |
 | `non_event_row_with_a_position` | a non-event row states a position | `schema_violation` |

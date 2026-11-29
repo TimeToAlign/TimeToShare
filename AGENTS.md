@@ -41,8 +41,9 @@ These rules apply to every contributor, human or automated.
   the MatchClaim table and the Parse table, and the
   anchors and potential MatchStamps expected of them, emitted), the
   package fixtures under `fixtures/packages/<version>/` (`shared/`, two
-  manifests sharing a registry, a Parse table, a pre-parsed table of
-  notes and a folder of MatchClaims, `acceptances/<case>/` and
+  manifests sharing a registry, a Parse table, pre-parsed tables of
+  score notes and of MIDI notes and a folder of MatchClaims,
+  `acceptances/<case>/` and
   `rejections/<case>/`, each beside an `expected.yaml` of the rows read
   and the resolutions, or the problems the package check reports,
   emitted), the

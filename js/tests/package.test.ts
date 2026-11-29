@@ -40,7 +40,7 @@ const withManifest = (members: Node): Node => ({
   tables: [],
   ...members,
 });
-const FOLDER = { type: "Note", url: "tables/Note/" };
+const FOLDER = { type: "ScoreNote", url: "tables/ScoreNote/" };
 const FILE = { type: "MatchClaim", url: "match_claims.parquet" };
 const DIGEST = { algorithm: "SHA-256", digest: "00ff" };
 
@@ -144,7 +144,7 @@ describe("validatePackage", () => {
       [
         "duplicate_url",
         ["tables", 1, "url"],
-        "the table 'tables/Note/' of the type Note is listed twice, first at #/tables/0/url",
+        "the table 'tables/ScoreNote/' of the type ScoreNote is listed twice, first at #/tables/0/url",
       ],
     ],
     [
@@ -152,7 +152,7 @@ describe("validatePackage", () => {
       [
         "folder_descriptor",
         ["tables", 1, "size"],
-        "'tables/Note/' names a folder, which has no size",
+        "'tables/ScoreNote/' names a folder, which has no size",
       ],
     ],
     [
@@ -160,7 +160,7 @@ describe("validatePackage", () => {
       [
         "folder_descriptor",
         ["tables", 0, "integrity"],
-        "'tables/Note/' names a folder, which has no integrity",
+        "'tables/ScoreNote/' names a folder, which has no integrity",
       ],
     ],
     [

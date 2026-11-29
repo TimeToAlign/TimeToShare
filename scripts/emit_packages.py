@@ -32,8 +32,10 @@ the notes of Bach's score, made by a score editor without a source file
 ``projection_of`` and its ``location`` is null: a Projection holds nothing
 but its ID and that event, so it has no pre-parsed table. The
 Parse table ``tables/parses.parquet`` records the three runs. The
-pre-parsed Note table ``tables/Note/`` holds each note's MIDI pitch in two
-files whose rows interleave the two manifests', and the folder of
+pre-parsed ScoreNote table ``tables/ScoreNote/`` holds Bach's notes, each
+spelled on the line of fifths with its octave, on a staff, in a voice, in
+two files; the pre-parsed MidiNote table ``tables/MidiNote/`` Handel's, each
+a MIDI pitch with its velocity, channel and track, in one file. The folder of
 MatchClaims ``tables/MatchClaim/`` one file, each of whose rows states the
 one provenance they share in its own cell. Each manifest's resources name the registry,
 with the timelines whose event rows it keeps, and the MatchClaims, with the
@@ -81,10 +83,12 @@ PACKAGE_DIR = REPOSITORY_ROOT / "fixtures" / "packages" / SCHEMA_VERSION
 PARQUET = "application/vnd.apache.parquet"
 REGISTRY = "registry.parquet"
 PARSES = "tables/parses.parquet"
-NOTES = "tables/Note/"
+SCORE_NOTES = "tables/ScoreNote/"
+MIDI_NOTES = "tables/MidiNote/"
 MATCH_CLAIMS = "tables/MatchClaim/"
-PART_A_FILE = f"{NOTES}part_a.parquet"
-PART_B_FILE = f"{NOTES}part_b.parquet"
+PART_A_FILE = f"{SCORE_NOTES}part_a.parquet"
+PART_B_FILE = f"{SCORE_NOTES}part_b.parquet"
+MIDI_FILE = f"{MIDI_NOTES}part_a.parquet"
 CLAIM_FILE = f"{MATCH_CLAIMS}part_a.parquet"
 REGISTRY_PARTS = "registry/"
 """The registry as a folder of parts, in the cases that write it so."""
@@ -167,7 +171,8 @@ PACKAGE: dict[str, Any] = {
         {"type": "Registry", "url": REGISTRY, "media_type": PARQUET},
         {"type": "Parse", "url": PARSES, "media_type": PARQUET},
         {"type": "MatchClaim", "url": MATCH_CLAIMS, "media_type": PARQUET},
-        {"type": "Note", "url": NOTES, "media_type": PARQUET},
+        {"type": "ScoreNote", "url": SCORE_NOTES, "media_type": PARQUET},
+        {"type": "MidiNote", "url": MIDI_NOTES, "media_type": PARQUET},
     ],
 }
 """The package's ``package.yaml``."""
@@ -239,18 +244,19 @@ def event(
 
 
 def note(identifier: str, timeline: str, start: Any) -> dict[str, Any]:
-    """A note's event row, a quarter long, its content in the pre-parsed Note
-    table: Bach's (on ``clt_1``) of the score editor's parse, Handel's of the
-    aligner's."""
+    """A note's event row, a quarter long: Bach's (on ``clt_1``) a ScoreNote of
+    the score editor's parse, its content in the pre-parsed ScoreNote table,
+    Handel's a MidiNote of the aligner's, its content in the MidiNote table."""
+    bach = timeline == "clt_1"
     return event(
         identifier,
         timeline,
         QUARTERS,
         start,
-        "parse_3" if timeline == "clt_1" else "parse_2",
+        "parse_3" if bach else "parse_2",
         Fraction(1),
-        kind="Note",
-        location=NOTES,
+        kind="ScoreNote" if bach else "MidiNote",
+        location=SCORE_NOTES if bach else MIDI_NOTES,
     )
 
 
@@ -364,31 +370,78 @@ NON_EVENTS: list[dict[str, Any]] = [
 manifests, each MatchClaim and each parse."""
 
 
-NOTE_SCHEMA = pa.schema(
-    [pa.field("id", pa.string()), pa.field("midi_pitch", pa.int64())]
+SCORE_NOTE_SCHEMA = pa.schema(
+    [
+        pa.field("id", pa.string()),
+        pa.field(
+            "specific_pitch",
+            pa.struct([pa.field("fifths", pa.int64()), pa.field("octave", pa.int64())]),
+        ),
+        pa.field("staff", pa.int64()),
+        pa.field("voice", pa.int64()),
+    ]
 )
-"""The columns of the pre-parsed Note table: a note's ID and its MIDI pitch."""
+"""The columns of the pre-parsed ScoreNote table: a note's ID, its spelled
+pitch (its position on the line of fifths, C 0, G 1, F -1, and its
+scientific-pitch octave, C4 the middle C), its staff and its voice. No
+source states a deviation in cents, so the table has no ``cents`` column."""
 
 
-def pitched(identifier: str, midi_pitch: int) -> dict[str, Any]:
-    """A pre-parsed note: its ID and its MIDI pitch."""
-    return {"id": identifier, "midi_pitch": midi_pitch}
+def spelled(identifier: str, fifths: int, octave: int) -> dict[str, Any]:
+    """A pre-parsed score note: its ID and its spelled pitch, on the first
+    staff, in the first voice."""
+    return {
+        "id": identifier,
+        "specific_pitch": {"fifths": fifths, "octave": octave},
+        "staff": 1,
+        "voice": 1,
+    }
 
 
 PART_A: list[dict[str, Any]] = [
-    pitched("note_5", 67),
-    pitched("note_1", 60),
-    pitched("note_2", 62),
-    pitched("note_6", 69),
+    spelled("note_1", 0, 4),
+    spelled("note_2", 2, 4),
 ]
-"""The first file of pre-parsed notes."""
+"""The first file of Bach's score notes: C4 and D4."""
 
 PART_B: list[dict[str, Any]] = [
-    pitched("note_7", 71),
-    pitched("note_3", 65),
-    pitched("note_4", 64),
+    spelled("note_3", -1, 4),
+    spelled("note_4", 4, 4),
 ]
-"""The second file of pre-parsed notes."""
+"""The second file of Bach's score notes: F4 and E4, the note ``note_4``
+sounding before ``note_3``."""
+
+MIDI_NOTE_SCHEMA = pa.schema(
+    [
+        pa.field("id", pa.string()),
+        pa.field("midi_pitch", pa.int64()),
+        pa.field("velocity", pa.int64()),
+        pa.field("channel", pa.int64()),
+        pa.field("track", pa.int64()),
+    ]
+)
+"""The columns of the pre-parsed MidiNote table: a note's ID, its MIDI pitch,
+its velocity, and the channel and track of its message."""
+
+
+def keyed(identifier: str, midi_pitch: int, velocity: int) -> dict[str, Any]:
+    """A pre-parsed MIDI note: its ID, its MIDI pitch and its velocity, on the
+    first channel (0) of the first track after the tempo track (1)."""
+    return {
+        "id": identifier,
+        "midi_pitch": midi_pitch,
+        "velocity": velocity,
+        "channel": 0,
+        "track": 1,
+    }
+
+
+MIDI_PART: list[dict[str, Any]] = [
+    keyed("note_5", 67, 80),
+    keyed("note_6", 69, 72),
+    keyed("note_7", 71, 64),
+]
+"""Handel's MIDI notes: G4, A4 and B4, each softer than the one before."""
 
 
 def parses() -> list[dict[str, Any]]:
@@ -636,15 +689,17 @@ class Package:
         self.tables: dict[str, tuple[list[dict[str, Any]], pa.Schema]] = {
             REGISTRY: (copy.deepcopy([*NON_EVENTS, *EVENTS]), REGISTRY_SCHEMA),
             PARSES: (parses(), PARSE_SCHEMA),
-            PART_A_FILE: (copy.deepcopy(PART_A), NOTE_SCHEMA),
-            PART_B_FILE: (copy.deepcopy(PART_B), NOTE_SCHEMA),
+            PART_A_FILE: (copy.deepcopy(PART_A), SCORE_NOTE_SCHEMA),
+            PART_B_FILE: (copy.deepcopy(PART_B), SCORE_NOTE_SCHEMA),
+            MIDI_FILE: (copy.deepcopy(MIDI_PART), MIDI_NOTE_SCHEMA),
             CLAIM_FILE: (copy.deepcopy(CLAIMS), MATCH_CLAIM_SCHEMA),
         }
         self.metadata = {
             REGISTRY: _metadata("Registry"),
             PARSES: _metadata("Parse"),
-            PART_A_FILE: _metadata("Note"),
-            PART_B_FILE: _metadata("Note"),
+            PART_A_FILE: _metadata("ScoreNote"),
+            PART_B_FILE: _metadata("ScoreNote"),
+            MIDI_FILE: _metadata("MidiNote"),
             CLAIM_FILE: _metadata("MatchClaim"),
         }
         self.texts = {SOURCE: SOURCE_TEXT}
@@ -741,8 +796,8 @@ def _re_parsable_event(package: Package) -> None:
     )
 
 
-EXTERNAL_TABLE = "https://example.org/tables/notes.parquet"
-"""An absolute URI naming a table of notes outside the package."""
+EXTERNAL_TABLE = "https://example.org/tables/score_notes.parquet"
+"""An absolute URI naming a table of score notes outside the package."""
 
 
 def _registry_in_parts(package: Package) -> None:
@@ -762,7 +817,7 @@ def _registry_in_parts(package: Package) -> None:
 
 def _external_table_entry(package: Package) -> None:
     package.package["tables"].append(
-        {"type": "Note", "url": EXTERNAL_TABLE, "media_type": PARQUET}
+        {"type": "ScoreNote", "url": EXTERNAL_TABLE, "media_type": PARQUET}
     )
 
 
@@ -786,7 +841,7 @@ ACCEPTANCES: dict[
                 "id": "note_1",
                 "found": [
                     resolution(
-                        "Note",
+                        "ScoreNote",
                         EXTERNAL,
                         BACH_FILE,
                         {**BACH_NOTES[0], "location": EXTERNAL},
@@ -798,7 +853,7 @@ ACCEPTANCES: dict[
     ),
     "external_table_entry": (
         _external_table_entry,
-        "package.yaml lists, beside the local table of notes, an external "
+        "package.yaml lists, beside the local table of score notes, an external "
         "one: its URL is an absolute URI, which the package check does not "
         "follow, and a type has one local table and any number of external "
         "ones; each resource reads the rows it reads in the shared package.",
@@ -949,9 +1004,9 @@ def _claim_across_manifests(package: Package) -> None:
 def _column_in_two_types(package: Package) -> None:
     for name, kind in ((PART_A_FILE, pa.int64()), (PART_B_FILE, pa.string())):
         rows, schema = package.tables[name]
-        for number_, row in enumerate(rows):
-            row["velocity"] = 64 + number_ if kind == pa.int64() else "mf"
-        package.tables[name] = (rows, schema.append(pa.field("velocity", kind)))
+        for row in rows:
+            row["stem"] = 1 if kind == pa.int64() else "up"
+        package.tables[name] = (rows, schema.append(pa.field("stem", kind)))
 
 
 def _version_mismatch(package: Package) -> None:
@@ -997,13 +1052,13 @@ def _file_of_another_type(package: Package) -> None:
 
 def _table_listed_twice(package: Package) -> None:
     package.package["tables"].append(
-        {"type": "Note", "url": NOTES, "media_type": PARQUET}
+        {"type": "ScoreNote", "url": SCORE_NOTES, "media_type": PARQUET}
     )
 
 
 def _file_in_a_listed_folder(package: Package) -> None:
     package.package["tables"].append(
-        {"type": "Note", "url": PART_B_FILE, "media_type": PARQUET}
+        {"type": "ScoreNote", "url": PART_B_FILE, "media_type": PARQUET}
     )
 
 
@@ -1025,10 +1080,10 @@ def _registry_listed_twice(package: Package) -> None:
 
 def _event_table_listed_twice(package: Package) -> None:
     package.package["tables"].append(
-        {"type": "Note", "url": "old/notes.parquet", "media_type": PARQUET}
+        {"type": "ScoreNote", "url": "old/score_notes.parquet", "media_type": PARQUET}
     )
-    package.tables["old/notes.parquet"] = ([], NOTE_SCHEMA)
-    package.metadata["old/notes.parquet"] = _metadata("Note")
+    package.tables["old/score_notes.parquet"] = ([], SCORE_NOTE_SCHEMA)
+    package.metadata["old/score_notes.parquet"] = _metadata("ScoreNote")
 
 
 def _parse_table_listed_twice(package: Package) -> None:
@@ -1052,7 +1107,7 @@ def _missing_content(package: Package) -> None:
 
 
 def _unregistered_id(package: Package) -> None:
-    package.tables[PART_B_FILE][0].append(pitched("note_9", 72))
+    package.tables[PART_B_FILE][0].append(spelled("note_9", 0, 5))
 
 
 def _locator_twice(package: Package) -> None:
@@ -1175,15 +1230,15 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
     ),
     "column_in_two_types": (
         _column_in_two_types,
-        "The further column velocity is an integer in part_a and a string in "
+        "The further column stem is an integer in part_a and a string in "
         "part_b; one column name has one Arrow type in the files of a folder.",
         [
             problem(
                 "column_type_mismatch",
-                NOTES,
+                SCORE_NOTES,
                 None,
-                ["velocity"],
-                "the column 'velocity' is int64 in 'part_a.parquet' and string in "
+                ["stem"],
+                "the column 'stem' is int64 in 'part_a.parquet' and string in "
                 "'part_b.parquet'",
             ),
         ],
@@ -1217,14 +1272,14 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
     ),
     "folder_with_size": (
         _folder_with_size,
-        "package.yaml states a size for the folder of notes; a folder has none.",
+        "package.yaml states a size for the folder of score notes; a folder has none.",
         [
             problem(
                 "folder_descriptor",
                 "package.yaml",
                 None,
                 ["tables", 3, "size"],
-                "'tables/Note/' names a folder, which has no size",
+                "'tables/ScoreNote/' names a folder, which has no size",
             ),
         ],
     ),
@@ -1267,53 +1322,53 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
     ),
     "file_of_another_type": (
         _file_of_another_type,
-        "part_b, in the folder of notes, states the type MatchClaim.",
+        "part_b, in the folder of score notes, states the type MatchClaim.",
         [
             problem(
                 "table_type",
                 PART_B_FILE,
                 None,
                 [],
-                "the file holds the type MatchClaim, its table the type Note",
+                "the file holds the type MatchClaim, its table the type ScoreNote",
             ),
         ],
     ),
     "table_listed_twice": (
         _table_listed_twice,
-        "package.yaml lists the folder of notes twice; a table is listed "
+        "package.yaml lists the folder of score notes twice; a table is listed "
         "once under its URL and type.",
         [
             problem(
                 "duplicate_url",
                 "package.yaml",
                 None,
-                ["tables", 4, "url"],
-                "the table 'tables/Note/' of the type Note is listed twice, first "
-                "at #/tables/3/url",
+                ["tables", 5, "url"],
+                "the table 'tables/ScoreNote/' of the type ScoreNote is listed "
+                "twice, first at #/tables/3/url",
             ),
         ],
     ),
     "file_in_a_listed_folder": (
         _file_in_a_listed_folder,
-        "package.yaml lists part_b, a file of the listed folder of notes, "
-        "as a table of its own: a second local table of notes, whose rows "
+        "package.yaml lists part_b, a file of the listed folder of score notes, "
+        "as a table of its own: a second local table of score notes, whose rows "
         "would be read twice.",
         [
             problem(
                 "duplicate_table",
                 "package.yaml",
                 None,
-                ["tables", 4, "type"],
-                "the package lists a second local table of the type Note, first at "
-                "#/tables/3/type",
+                ["tables", 5, "type"],
+                "the package lists a second local table of the type ScoreNote, "
+                "first at #/tables/3/type",
             ),
             problem(
                 "duplicate_url",
                 "package.yaml",
                 None,
-                ["tables", 4, "url"],
-                "the file 'tables/Note/part_b.parquet' is read by the table "
-                "'tables/Note/' already",
+                ["tables", 5, "url"],
+                "the file 'tables/ScoreNote/part_b.parquet' is read by the table "
+                "'tables/ScoreNote/' already",
             ),
         ],
     ),
@@ -1339,7 +1394,7 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
                 "duplicate_registry",
                 "package.yaml",
                 None,
-                ["tables", 4, "type"],
+                ["tables", 5, "type"],
                 "the package lists a second table of the type Registry, first at "
                 "#/tables/0/type",
             ),
@@ -1353,7 +1408,7 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
                 "duplicate_table",
                 "package.yaml",
                 None,
-                ["tables", 4, "type"],
+                ["tables", 5, "type"],
                 "the package lists a second local table of the type Parse, first at "
                 "#/tables/1/type",
             ),
@@ -1361,16 +1416,16 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
     ),
     "event_table_listed_twice": (
         _event_table_listed_twice,
-        "package.yaml lists a second local table of notes, a file beside the "
-        "listed folder; a type has one local table, which may be a folder.",
+        "package.yaml lists a second local table of score notes, a file beside "
+        "the listed folder; a type has one local table, which may be a folder.",
         [
             problem(
                 "duplicate_table",
                 "package.yaml",
                 None,
-                ["tables", 4, "type"],
-                "the package lists a second local table of the type Note, first at "
-                "#/tables/3/type",
+                ["tables", 5, "type"],
+                "the package lists a second local table of the type ScoreNote, "
+                "first at #/tables/3/type",
             ),
         ],
     ),
@@ -1397,34 +1452,36 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
                 REGISTRY,
                 18,
                 ["location"],
-                "the location 'tables/Box/' names no table of the type Note in the "
+                "the location 'tables/Box/' names no table of the type ScoreNote in the "
                 "package",
             ),
         ],
     ),
     "missing_content": (
         _missing_content,
-        "A note's event row names the pre-parsed notes, which hold no row of its ID.",
+        "A note's event row names the pre-parsed score notes, which hold no row "
+        "of its ID.",
         [
             problem(
                 "missing_content",
                 REGISTRY,
                 21,
                 ["location"],
-                "the table 'tables/Note/' holds no row of the ID 'note_8'",
+                "the table 'tables/ScoreNote/' holds no row of the ID 'note_8'",
             ),
         ],
     ),
     "unregistered_id": (
         _unregistered_id,
-        "A pre-parsed note has an ID no event row of the registry has.",
+        "A pre-parsed score note has an ID no event row of the registry has.",
         [
             problem(
                 "unregistered_id",
                 PART_B_FILE,
-                3,
+                2,
                 ["id"],
-                "no event row of the type Note in the registry has the ID 'note_9'",
+                "no event row of the type ScoreNote in the registry has the ID "
+                "'note_9'",
             ),
         ],
     ),
@@ -1599,7 +1656,7 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
                 REGISTRY,
                 17,
                 ["projection_of"],
-                "'projection_of' is set on a row of the kind 'Note'",
+                "'projection_of' is set on a row of the kind 'ScoreNote'",
             ),
         ],
     ),

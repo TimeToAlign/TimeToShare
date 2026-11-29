@@ -245,7 +245,7 @@ _POOLS: dict[str, list[Any]] = {
     "coordinate": [None, q(1), q(2, 4), smp(3), sec(0.5), q(-1, 2)],
     "provenance": [None, *_PROVENANCE_POOL],
     "kind": ["Projection", "MidiNote", "Timeline", "MatchClaim", "", None],
-    "location": ["tables/Note/", "manifest.yaml", "", None],
+    "location": ["tables/MidiNote/", "manifest.yaml", "", None],
     "parse_id": ["parse_1", "parse_2", None],
     "locator": [
         [{"name": "track", "value": "0"}, {"name": "message", "value": "4"}],

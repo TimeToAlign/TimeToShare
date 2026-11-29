@@ -618,7 +618,8 @@ def test_without_pyarrow_a_changed_table_is_undetermined(
 
 def test_a_table_of_another_type_is_undetermined(tmp_path: Path) -> None:
     for side, data in (("old", b"one"), ("new", b"two")):
-        write(tmp_path / side / "notes.tts.yaml", table_manifest("Note", "notes.csv"))
+        manifest = table_manifest("ScoreNote", "notes.csv")
+        write(tmp_path / side / "notes.tts.yaml", manifest)
         (tmp_path / side / "notes.csv").write_bytes(data)
     report = tree_step(tmp_path / "old", tmp_path / "new")
     assert report.findings == (
@@ -627,7 +628,7 @@ def test_a_table_of_another_type_is_undetermined(tmp_path: Path) -> None:
             "undetermined",
             "notes.tts.yaml",
             "claims",
-            "notes.csv changed; tables of the type Note are not compared",
+            "notes.csv changed; tables of the type ScoreNote are not compared",
         ),
     )
 
@@ -980,7 +981,7 @@ def test_the_named_files_are_those_loads_reads() -> None:
         named += len(expected)
         found = _named_tables(relative, text)
         assert (found is not None and sorted(found)) == expected, relative
-    assert named == 422
+    assert named == 458
 
 
 HEADER = "timetoshare: 0.2.0\n"

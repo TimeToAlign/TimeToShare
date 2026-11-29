@@ -210,7 +210,7 @@ def undetermined(repo: Path, version: str) -> None:
     (repo / ".release-please-manifest.json").write_text(
         '{".": "0.1.0"}\n', encoding="utf-8"
     )
-    write(repo / "notes.tts.yaml", table_manifest("Note", "notes.csv"))
+    write(repo / "notes.tts.yaml", table_manifest("ScoreNote", "notes.csv"))
     (repo / "notes.csv").write_bytes(b"one")
     git(repo, "add", ".")
     git(repo, "commit", "--quiet", "-m", "notes")
@@ -224,7 +224,7 @@ def undetermined(repo: Path, version: str) -> None:
 
 UNDETERMINED = (
     "undetermined\tchanged_table\tnotes.tts.yaml\t#claims\tnotes.csv changed; tables "
-    "of the type Note are not compared"
+    "of the type ScoreNote are not compared"
 )
 
 

@@ -21,8 +21,12 @@ tables:
     url: tables/MatchClaim/
   -
     media_type: application/vnd.apache.parquet
-    type: Note
-    url: tables/Note/
+    type: ScoreNote
+    url: tables/ScoreNote/
+  -
+    media_type: application/vnd.apache.parquet
+    type: MidiNote
+    url: tables/MidiNote/
   -
     media_type: application/vnd.apache.parquet
     type: Registry

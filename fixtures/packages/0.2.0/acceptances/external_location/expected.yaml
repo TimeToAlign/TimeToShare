@@ -4,7 +4,7 @@ resolutions:
   -
     found:
       -
-        kind: Note
+        kind: ScoreNote
         location: "https://example.org/events/note_1"
         manifest: bach.tts.yaml
         row:
@@ -13,7 +13,7 @@ resolutions:
             numerator: 1
             value: null
           id: note_1
-          kind: Note
+          kind: ScoreNote
           location: "https://example.org/events/note_1"
           locator: null
           number_type: fraction

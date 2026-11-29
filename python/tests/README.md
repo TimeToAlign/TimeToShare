@@ -3341,10 +3341,10 @@ What proves them (`test_packages.py`, needs pyarrow):
   listed twice (`duplicate_url`, `[manifests, 1, url]`, `the manifest
   'a.yaml' is listed twice, first at #/manifests/0/url`); a table listed
   twice under one `url` and `type` (`duplicate_url`, `[tables, 1, url]`,
-  `the table 'tables/Note/' of the type Note is listed twice,
+  `the table 'tables/ScoreNote/' of the type ScoreNote is listed twice,
   first at #/tables/0/url`), while one `url` under two types validates;
   a folder with a
-  `size` (`folder_descriptor`, `[tables, 1, size]`, `'tables/Note/'
+  `size` (`folder_descriptor`, `[tables, 1, size]`, `'tables/ScoreNote/'
   names a folder, which has no size`), with an `integrity` alone (at
   `integrity`, `… which has no integrity`), a folder among the manifests
   with a `size` (at `[manifests, 0, size]`); a file with a `size` and an
@@ -3360,8 +3360,9 @@ What proves them (`test_packages.py`, needs pyarrow):
   to `note_4`, `projection_1`, `projection_2`, `projection_7`,
   `projection_9`, Handel's `note_5`, `note_6`, `note_7`, `projection_3`,
   `projection_4`, `projection_5`, `projection_6`, `projection_8` (the rows
-  of its child `clt_3` among them), event rows alone, of the kinds `Note`
-  and `Projection`, since a non-event row's timeline is null or not
+  of its child `clt_3` among them), event rows alone, of the kinds
+  `ScoreNote` and `Projection` for Bach's and `MidiNote` and `Projection`
+  for Handel's, since a non-event row's timeline is null or not
   listed. Each table read states its type alone in its metadata
   (`timetoshare:type`), and passes the table check against its manifest. Every MatchClaim read holds
   the provenance its row states in its `provenance` cell, `{method: imported,
@@ -3369,25 +3370,27 @@ What proves them (`test_packages.py`, needs pyarrow):
   members null, and each file of the fixture states in its metadata its
   type and version and no other `timetoshare:` key. A MatchClaim with either timeline listed is kept: given
   `["dpt_1"]` alone, Bach's MatchClaims are still `claim_1`, `claim_2`,
-  `claim_5`. Without `timelines` every row is read (five MatchClaims, seven
-  pre-parsed notes, 33 registry rows), and given `[]` none. `ids`
+  `claim_5`. Without `timelines` every row is read (five MatchClaims, four
+  pre-parsed score notes, three pre-parsed MIDI notes, 33 registry rows), and given `[]` none. `ids`
   keeps the rows of those IDs: `resource_1`, `note_5`, `projection_5` and
   `ghost` give the two non-event rows of `resource_1` (Bach's and
-  Handel's), the event row of `note_5` at `tables/Note/` and that of
+  Handel's), the event row of `note_5` at `tables/MidiNote/` and that of
   `projection_5`, whose location is null; given with `timelines`, a row is
   kept where both keep it; `[]` keeps none; a pre-parsed table read by
-  `ids` gives the content of those events (`note_4`, MIDI pitch 64). Each resolution an `expected.yaml` lists
+  `ids` gives the content of those events (`note_4`, E4: `specific_pitch`
+  `{fifths: 4, octave: 4}`, staff 1, voice 1). Each resolution an `expected.yaml` lists
   (the shared package's and three acceptances') states a row the registry
   holds for that ID, its kind and location the row's, and through the
   package every row of the ID; and `resolve` of its path and ID returns
   exactly those resolutions, in the order listed (through a manifest the
   element first, then the registry rows in the registry's order), each
   `Resolution` equal to the entry's `kind`, `location`, `manifest` and
-  `row`. `table_files` of the folder of notes
+  `row`. `table_files` of the folder of score notes
   is `part_a.parquet`, `part_b.parquet`; files named `.part_c.parquet`,
   `_part_d.parquet`, `notes.txt` and a subfolder `sub/` holding
   `part_e.parquet`, added in a copy, are passed over, and the copy reads
-  the same rows. A single file is read as itself.
+  the same rows. A single file is read as itself (`part_b.parquet`:
+  `note_3`, `note_4`).
 - **A filter keeping no row of a MatchClaim file reads no row.** The
   shared MatchClaim folder read for `clt_3`, Handel's child, which no MatchClaim names, gives zero rows
   in exactly the declared MatchClaim columns, the type alone in its
@@ -3399,19 +3402,19 @@ What proves them (`test_packages.py`, needs pyarrow):
 - **Reading refuses what cannot be one table.** Each refusal is a
   `TableError` with its exact problem: two files of a folder in which one
   column has two Arrow types (`column_type_mismatch`, column
-  `velocity`, `the column 'velocity' is int64 in 'part_a.parquet' and
+  `stem`, `the column 'stem' is int64 in 'part_a.parquet' and
   string in 'part_b.parquet'`); a file stating another type than the
-  `type` given (`table_type`, `'part_a.parquet' holds the type Note,
+  `type` given (`table_type`, `'part_a.parquet' holds the type ScoreNote,
   not MatchClaim`), two files stating two types (`'part_a.parquet' holds
-  the type Note and 'part_b.parquet' the type MatchClaim`), a file
+  the type ScoreNote and 'part_b.parquet' the type MatchClaim`), a file
   stating none without a `type` given (`the table names no type: no file
   states 'timetoshare:type'`); `timelines` given for
   files without the column naming a row's timeline, a pre-parsed table
   among them (`schema_violation`, column `timeline_id`, `the table has no
   column 'timeline_id'`), and `ids` given for files without `id` (column
   `id`). A file stating no type is read under the `type` given, and a
-  column a file lacks reads as null in its rows: the shared notes
-  with a further column `velocity` in `part_a` alone read three nulls for
+  column a file lacks reads as null in its rows: the shared score notes
+  with a further column `stem` in `part_a` alone read two nulls for
   `part_b`'s rows; an empty folder of a declared type reads as no row in
   its declared columns.
   A path that is neither a file nor a folder raises `FileNotFoundError`.
@@ -3445,8 +3448,8 @@ What proves them (`test_packages.py`, needs pyarrow):
   `unknown_location`, no `missing_content`), while a relative location
   naming no table entry stays `unknown_location` (the rejection below);
   `external_table_entry`, the shared package whose `package.yaml` lists,
-  after its four entries, an external `Note` entry
-  `https://example.org/tables/notes.parquet`: an entry whose URL is an
+  after its five entries, an external `ScoreNote` entry
+  `https://example.org/tables/score_notes.parquet`: an entry whose URL is an
   absolute URI names a table outside the package, which the check does
   not follow (no `missing_file`) and which is no second local table of
   its type (no `duplicate_table`); its `expected.yaml` states the rows
@@ -3463,24 +3466,24 @@ What proves them (`test_packages.py`, needs pyarrow):
 | --- | --- | --- |
 | `row_of_no_manifest` | `unknown_timeline` | `registry.parquet`, 33, `[timeline_id]` |
 | `claim_across_manifests` | `claim_across_manifests` | `tables/MatchClaim/part_a.parquet`, 2, `[timeline_b_id]` |
-| `column_in_two_types` | `column_type_mismatch` | `tables/Note/`, null, `[velocity]` |
-| `version_mismatch` | `version_mismatch` | `tables/Note/part_b.parquet`, null, `[]` |
+| `column_in_two_types` | `column_type_mismatch` | `tables/ScoreNote/`, null, `[stem]` |
+| `version_mismatch` | `version_mismatch` | `tables/ScoreNote/part_b.parquet`, null, `[]` |
 | `resource_naming_no_table` | `unknown_table` | `bach.tts.yaml`, null, `[resources, 2, url]` |
 | `folder_with_size` | `folder_descriptor` | `package.yaml`, null, `[tables, 3, size]` |
 | `timeline_unlisted` | `unlisted_timeline` | `registry.parquet`, 24 and 25, `[timeline_id]` |
 | `axis_mismatch` | `axis_mismatch` | `registry.parquet`, 29, `[unit]` |
-| `file_of_another_type` | `table_type` | `tables/Note/part_b.parquet`, null, `[]` |
-| `table_listed_twice` | `duplicate_url` | `package.yaml`, null, `[tables, 4, url]` |
-| `file_in_a_listed_folder` | `duplicate_table`, then `duplicate_url` | `package.yaml`, null, `[tables, 4, type]`, then `[tables, 4, url]` |
+| `file_of_another_type` | `table_type` | `tables/ScoreNote/part_b.parquet`, null, `[]` |
+| `table_listed_twice` | `duplicate_url` | `package.yaml`, null, `[tables, 5, url]` |
+| `file_in_a_listed_folder` | `duplicate_table`, then `duplicate_url` | `package.yaml`, null, `[tables, 5, type]`, then `[tables, 5, url]` |
 | `registry_missing` | `missing_registry` | `package.yaml`, null, `[tables]` |
 | `registry_lfs_pointer` | `lfs_pointer` | `package.yaml`, null, `[tables, 0, url]` (`registry.parquet` is a Git LFS pointer, its content never fetched; the registry is not read, so no rule over its rows reports anything) |
-| `registry_listed_twice` | `duplicate_registry` | `package.yaml`, null, `[tables, 4, type]` |
-| `parse_table_listed_twice` | `duplicate_table` | `package.yaml`, null, `[tables, 4, type]` |
-| `event_table_listed_twice` | `duplicate_table` | `package.yaml`, null, `[tables, 4, type]` |
+| `registry_listed_twice` | `duplicate_registry` | `package.yaml`, null, `[tables, 5, type]` |
+| `parse_table_listed_twice` | `duplicate_table` | `package.yaml`, null, `[tables, 5, type]` |
+| `event_table_listed_twice` | `duplicate_table` | `package.yaml`, null, `[tables, 5, type]` |
 | `unknown_parse` | `unknown_parse` | `registry.parquet`, 30, `[parse_id]` |
 | `unknown_location` | `unknown_location` | `registry.parquet`, 18, `[location]` |
 | `missing_content` | `missing_content` | `registry.parquet`, 21, `[location]` |
-| `unregistered_id` | `unregistered_id` | `tables/Note/part_b.parquet`, 3, `[id]` |
+| `unregistered_id` | `unregistered_id` | `tables/ScoreNote/part_b.parquet`, 2, `[id]` |
 | `locator_twice` | `duplicate_locator` | `registry.parquet`, 29, `[locator]` |
 | `registry_id_twice` | `duplicate_id` | `registry.parquet`, 33, `[id]` (an onset holds `claim_1`, a MatchClaim's ID at row 9) |
 | `registry_id_in_two_parts` | `duplicate_id` | `registry/part_b.parquet`, 7, `[id]` (the registry as `registry_in_parts`, and `projection_5` also appended to `part_a.parquet`, at its row 17: an ID is held once among the rows of every part) |
@@ -3489,7 +3492,7 @@ What proves them (`test_packages.py`, needs pyarrow):
 | `foreign_table` | `foreign_table` | `tables/features.parquet`, null, `[]` |
 | `projection_of_its_own_timeline` | `invalid_projection_of` | `registry.parquet`, 26, `[projection_of, timeline_id]` (the registry's table check: `projection_1` on `dpt_1` stands for an event of `dpt_1`) |
 | `projection_of_no_timeline` | `unknown_timeline` | `registry.parquet`, 29, `[projection_of, timeline_id]` (`projection_7` stands for an event of `clt_9`, which no manifest holds) |
-| `projection_of_on_another_kind` | `invalid_projection_of` | `registry.parquet`, 17, `[projection_of]` (the note `note_1` states a `projection_of`) |
+| `projection_of_on_another_kind` | `invalid_projection_of` | `registry.parquet`, 17, `[projection_of]` (the score note `note_1` states a `projection_of`) |
 
   The rows follow from the shared registry: 17 non-event rows (0 to 16:
   Bach's four elements, Handel's five, the five MatchClaims, the three
@@ -3501,7 +3504,10 @@ What proves them (`test_packages.py`, needs pyarrow):
   `dpt_1` (26 to 29), Handel's `projection_3`, `projection_4`,
   `projection_6` on `dpt_2` (30 to 32); a row a case adds after the last
   is 33, `note_8` at the quarter 4 of `clt_1` is 21, and `note_9` appended
-  to `part_b`, of three notes, is its row 3.
+  to `part_b` of the score notes, of two notes, is its row 2. The package
+  lists five tables (the registry, the Parse table, the MatchClaims, the
+  score notes at 3, the MIDI notes at 4), so an entry a case appends is
+  at 5.
 
   Each list is exact, so a problem reported twice (by a package rule and
   again by a table check, as `axis_mismatch`, `duplicate_id` and the
@@ -3512,18 +3518,18 @@ What proves them (`test_packages.py`, needs pyarrow):
   `duplicate_table`, `the package lists a second local table of the type
   Parse, first at #/tables/1/type` (`parse_table_listed_twice`, a second
   Parse table `old/parses.parquet`) and `the package lists a second local
-  table of the type Note, first at #/tables/3/type`
-  (`event_table_listed_twice`, a second local Note entry, the file
-  `old/notes.parquet` of no row: a type has one local table, a file or a
+  table of the type ScoreNote, first at #/tables/3/type`
+  (`event_table_listed_twice`, a second local ScoreNote entry, the file
+  `old/score_notes.parquet` of no row: a type has one local table, a file or a
   folder, whatever its files hold), `no manifest of
   the package holds both the timeline 'clt_1' and the timeline 'dpt_2'`,
   `no parse of the package has the ID 'parse_9'`, `the location
-  'tables/Box/' names no table of the type Note in the package`,
-  `the table 'tables/Note/' holds no row of the ID 'note_8'`,
-  `no event row of the type Note in the registry has the ID 'note_9'`,
+  'tables/Box/' names no table of the type ScoreNote in the package`,
+  `the table 'tables/ScoreNote/' holds no row of the ID 'note_8'`,
+  `no event row of the type ScoreNote in the registry has the ID 'note_9'`,
   `a Projection stands for an event of another timeline than 'dpt_1'`,
   `no manifest of the package has the timeline 'clt_9'`, `'projection_of'
-  is set on a row of the kind 'Note'`, `the ID 'claim_1' is given twice,
+  is set on a row of the kind 'ScoreNote'`, `the ID 'claim_1' is given twice,
   first in 'registry.parquet' at row 9`, `the ID 'projection_5' is given
   twice, first in 'registry/part_a.parquet' at row 17`, `the file
   'registry.parquet' is a Git LFS pointer: its content was not fetched; run
@@ -3548,24 +3554,24 @@ What proves them (`test_packages.py`, needs pyarrow):
   rules the row holds alone (its own timeline, another kind) are the
   registry's table check's, placed at the registry's row, the timeline no
   manifest of the package holds the package rule's. `table_listed_twice` is
-  `validate_package`'s refusal (`the table 'tables/Note/' of the
-  type Note is listed twice, first at #/tables/3/url`), which the
+  `validate_package`'s refusal (`the table 'tables/ScoreNote/' of the
+  type ScoreNote is listed twice, first at #/tables/3/url`), which the
   JavaScript suite throws alike; `file_in_a_listed_folder` lists `part_b`
-  of the folder of notes as a table of its own, a URL no validator
-  can compare, and is the package check's: a second local Note table
+  of the folder of score notes as a table of its own, a URL no validator
+  can compare, and is the package check's: a second local ScoreNote table
   (`duplicate_table`, at its `type`, `the package lists a second local
-  table of the type Note, first at #/tables/3/type`) whose one file the
-  first reads already (`duplicate_url`, at its `url`, `the file
-  'tables/Note/part_b.parquet' is read by the table
-  'tables/Note/' already`), these two problems alone proving the file's rows
+  table of the type ScoreNote, first at #/tables/3/type`) whose one file
+  the first reads already (`duplicate_url`, at its `url`, `the file
+  'tables/ScoreNote/part_b.parquet' is read by the table
+  'tables/ScoreNote/' already`), these two problems alone proving the file's rows
   are read once (read twice, each would be a `duplicate_id` of itself).
   Beside the fixtures, inline packages
   built in `tmp_path` prove what the fixtures leave out: a part of the
-  folder of notes that is a Git LFS pointer (its first line `version
+  folder of score notes that is a Git LFS pointer (its first line `version
   https://git-lfs.github.com/spec/v1`, smaller than 1024 bytes, with line
   feeds or with carriage returns and line feeds) gives `lfs_pointer` alone,
-  at `[tables, 3, url]`, `the file 'tables/Note/part_b.parquet' is a Git
-  LFS pointer: its content was not fetched; run git lfs pull`: no file of
+  at `[tables, 3, url]`, `the file 'tables/ScoreNote/part_b.parquet' is a
+  Git LFS pointer: its content was not fetched; run git lfs pull`: no file of
   the entry is read, so no event row is `missing_content` for want of its
   part; that first line padded to 1024 bytes, and a first line naming
   another version (`.../spec/v2`), are no pointer and are read as Parquet,
@@ -3579,18 +3585,18 @@ What proves them (`test_packages.py`, needs pyarrow):
   `unknown_parse` follows for want of its rows; a missing
   manifest (`missing_file`, `package.yaml`, `[manifests, 2, url]`, `no
   manifest lies at 'gone.yaml' in the package`), a missing folder
-  (`missing_file`, `[tables, 4, url]`, `no folder lies at 'tables/Box/' in
+  (`missing_file`, `[tables, 5, url]`, `no folder lies at 'tables/Box/' in
   the package`), a table entry and a resource whose URLs lead outside the
   package (`missing_file` at the entry, then `unknown_table` at the
   resource, `the resource 'resource_3' names '../../outside/', which is no
   table of the type Box in the package`, then the missing non-event row of
   `resource_3`; a resource leaving the package names no table even where
   an entry leaves it too), the shared package with three external entries
-  beside its local ones (two of the type `Note`, a file and a folder, one
-  of the type `Parse`, all `https://example.org/...`) and a fourth `Note`
-  entry `../elsewhere/notes.parquet` (exactly one problem: `missing_file`
-  at `[tables, 7, url]`, `no file lies at '../elsewhere/notes.parquet' in
-  the package`; no external entry is followed, none is a second local
+  beside its local ones (two of the type `ScoreNote`, a file and a folder,
+  one of the type `Parse`, all `https://example.org/...`) and a fourth
+  `ScoreNote` entry `../elsewhere/score_notes.parquet` (exactly one
+  problem: `missing_file` at `[tables, 8, url]`, `no file lies at
+  '../elsewhere/score_notes.parquet' in the package`; no external entry is followed, none is a second local
   table, and an entry leaving the package is neither local nor external,
   so it is no `duplicate_table` either), a null timeline (`schema_violation` at the row
   and column, `'timeline_id' is null` for an event row of
@@ -3605,10 +3611,10 @@ What proves them (`test_packages.py`, needs pyarrow):
   twice in the folder of MatchClaims (`duplicate_id`, `the MatchClaim ID
   'claim_1' is given twice, first in 'tables/MatchClaim/part_a.parquet' at
   row 0`, once, though Bach's own check would report it too), and an
-  event ID shared by a pre-parsed note and a pre-parsed row of
+  event ID shared by a pre-parsed score note and a pre-parsed row of
   another type (a `Box` file listing `note_1`, `duplicate_id` at the
   Box row, `the event ID 'note_1' is given twice, first in
-  'tables/Note/part_a.parquet' at row 1`, then `unregistered_id`, no `Box`
+  'tables/ScoreNote/part_a.parquet' at row 0`, then `unregistered_id`, no `Box`
   event row holding it): event IDs are unique across every type and file. A table whose files do not all hold
   an `id` column of strings is foreign whatever its type: a folder of
   `Box` files, one holding `id` and `label`, the other `label` alone, and
@@ -3635,7 +3641,8 @@ What proves them (`test_packages.py`, needs pyarrow):
   resource above, `True` for the `Recording`, the `Scan` and the `Sheet`
   above, for a `MatchClaim` at `claims.arrow`, a `Registry` at `registry.arrow` and a
   `Parse` at `runs.arrow` (their types; `Projection` is none of them, a
-  Projection having no table) and for a `Note` at `Note.parquet?v=1#rows`
+  Projection having no table) and for a `MidiNote` at
+  `MidiNote.parquet?v=1#rows`
   (the URL's path is read, its query and fragment are not).
 - **The package check reads columns, and checks each row once.** It finds
   its rules over the identifying columns of each table with
@@ -3647,7 +3654,7 @@ What proves them (`test_packages.py`, needs pyarrow):
   listings. A package whose registry holds its 17 non-event rows and
   20,000 event rows of the first parse
   over two manifests (`dpt_1` on the odd rows, `dpt_2` on the even), two
-  of them sharing one ID, gives exactly one `duplicate_id`, and its table
+  of them sharing one ID, its pre-parsed files removed, gives exactly one `duplicate_id`, and its table
   checks, recorded, are called exactly three times: the registry's (20,017
   rows, the non-event rows included, given the package's timelines `clt_1`,
   `dpt_1`, `clt_2`, `clt_3`, `dpt_2`, each once, in the order the
@@ -3655,18 +3662,36 @@ What proves them (`test_packages.py`, needs pyarrow):
   MatchClaims (3 rows), Handel's MatchClaims (2).
 - **The fixture files are the script's.** `package.yaml` lists the
   registry file `registry.parquet`, the Parse file, the MatchClaim
-  folder and the folder of notes `tables/Note/`; every file states its
+  folder, the folder of score notes `tables/ScoreNote/` and the folder of
+  MIDI notes `tables/MidiNote/`; every file states its
   type and the version `0.2.0`, the MatchClaim file alone a shared
   provenance; the registry holds 33 rows, the non-event rows first, sorted
   by location and ID, timelines, resources, MatchClaims and parses, then
   the event rows, sorted by timeline, exact start and ID, those of the
   first parse with locators, those of the second and the third without;
-  every note's row names `tables/Note/`, every Projection's has a null
+  each of Bach's notes is a `ScoreNote` whose row names
+  `tables/ScoreNote/`, each of Handel's a `MidiNote` whose row names
+  `tables/MidiNote/`, every Projection's has a null
   `location`, and a `projection_of` is stated on exactly the Projection
   rows; Handel's two rows on `clt_3` lie at 9/2 and 11/2, on the root's
   axis; the first parse's integrity is the SHA-256 digest of its source
   file `bach/alignment.csv`, which the package holds, the second and the
-  third have no source.
+  third have no source. The pre-parsed tables hold exactly what a source
+  of their type states, in exact Arrow types. The score notes, written by
+  the score editor, are a folder of two files of the columns `id`
+  (string), `specific_pitch` (`struct<fifths: int64, octave: int64>`),
+  `staff` and `voice` (int64), and no other (no `cents`, since no source
+  states a deviation, and no `midi_pitch`): `part_a.parquet` holds
+  `note_1` C4 and `note_2` D4, `part_b.parquet` `note_3` F4 and `note_4`
+  E4, each on staff 1 in voice 1, the spellings derived by hand on the line
+  of fifths (C 0, D 2, E 4, F −1; G 1 and B♭ −2 fix the direction) with the
+  scientific octave, C4 the middle C: `{0, 4}`, `{2, 4}`, `{-1, 4}`,
+  `{4, 4}`. The MIDI notes, Handel's, are a folder of one file,
+  `part_a.parquet`, of the columns `id` (string), `midi_pitch`,
+  `velocity`, `channel` and `track` (int64), and no other: `note_5` 67
+  (G4) at velocity 80, `note_6` 69 (A4) at 72, `note_7` 71 (B4) at 64,
+  each on channel 0 of track 1. No table holds a note of the other
+  manifest, and the IDs of each table are those of its type's event rows.
 
 ## The table checks read columns, not rows
 
@@ -4163,7 +4188,7 @@ however it is written: the same repository with the manifest as
 `base.tts.json`, or in YAML with `resources` in flow style and the URL
 double-quoted with an escape (`"take\x5f1.flac"`), materialises the same
 two files and gives the same finding; for every manifest and
-`package.yaml` of `fixtures/` (227 documents naming 422 files, both
+`package.yaml` of `fixtures/` (227 documents naming 458 files, both
 counts exact, so a fixture added or dropped is seen), the files found
 named are exactly those the `url`s of its resources or tables name as
 `loads` reads it. Hostile YAML is read so that it names every file
@@ -4384,7 +4409,7 @@ manifest is `score/manifest.yaml` (the naming before `.tts.<ext>`), to
 `score.tts.yaml` with the same content at `0.1.1`, the check reports
 `removed_manifest` with `added_manifest` and fails, the release allowing
 changes up to minor. A table of the
-type Note whose bytes change gives `changed_table`, undetermined: at a
+type ScoreNote whose bytes change gives `changed_table`, undetermined: at a
 release (`0.2.0` after `v0.1.0`) it `fails: a change is undetermined` and
 exits 2 although the release allows any change; at the tagged `0.1.0`
 it is reported and exits 0. `--summary FILE` appends to FILE `### Release
@@ -4680,8 +4705,9 @@ coordinate cell `{unit, number_type, value}`; a registry row lists every
 column the format declares, those the row leaves empty null, so that a
 column added to or removed from the format changes the expectation through
 the format alone. The cases: an event with a pre-parsed row (`note_1`,
-its registry row and its row of the Note folder, the row lying in the
-folder's first file, the other file holding no row of it), an event
+its registry row and its row of the ScoreNote folder, the row lying in
+the folder's first file, the other file holding no row of it, its spelled
+pitch the JSON object `{fifths: 0, octave: 4}` of its struct cell), an event
 without one (the Projection `projection_5`, whose `location` is null: no
 table row), a MatchClaim whose row states its own provenance (`claim_13`
 of the table fixture, read through its manifest: two coordinates of two
@@ -4697,7 +4723,7 @@ a number in the wrong form fails: an int start, the Projection
 and a fraction stored unreduced, `note_1`'s start rewritten `2/4` in a
 copy of `shared/`, stays `[2, 4]`, in `row` the struct of `2` and `4`.
 A further column of a type JSON has no form for takes one fixed form,
-proved over a copy of `shared/` whose first Note part gains one column
+proved over a copy of `shared/` whose first ScoreNote part gains one column
 of each such type (the copy passes the package check with no problem):
 a time stamp in UTC `2026-11-27T21:30:00.000000Z` (microseconds), the
 same instant in `Europe/Berlin` `2026-11-27T22:30:00.000+01:00` (written

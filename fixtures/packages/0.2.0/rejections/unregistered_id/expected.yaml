@@ -1,8 +1,8 @@
 problems:
   -
     code: unregistered_id
-    file: tables/Note/part_b.parquet
-    message: "no event row of the type Note in the registry has the ID 'note_9'"
+    file: tables/ScoreNote/part_b.parquet
+    message: "no event row of the type ScoreNote in the registry has the ID 'note_9'"
     path: [id]
-    row: 3
-reason: "A pre-parsed note has an ID no event row of the registry has."
+    row: 2
+reason: "A pre-parsed score note has an ID no event row of the registry has."

@@ -60,8 +60,8 @@ def non_event_row(id: str, kind: str, location: str) -> dict[str, Any]:
 
 NOTE_1_ROW = registry_row(
     id="note_1",
-    kind="Note",
-    location="tables/Note/",
+    kind="ScoreNote",
+    location="tables/ScoreNote/",
     timeline_id="clt_1",
     unit="quarters",
     number_type="fraction",
@@ -90,8 +90,8 @@ CLT_1_ROW = non_event_row("clt_1", "Timeline", TABLES_MANIFEST)
 NOTE_1 = {
     "registry": registry_row(
         id="note_1",
-        kind="Note",
-        location="tables/Note/",
+        kind="ScoreNote",
+        location="tables/ScoreNote/",
         timeline_id="clt_1",
         unit="quarters",
         number_type="fraction",
@@ -99,7 +99,12 @@ NOTE_1 = {
         duration=[1, 1],
         parse_id="parse_3",
     ),
-    "table": {"id": "note_1", "midi_pitch": 60},
+    "table": {
+        "id": "note_1",
+        "specific_pitch": {"fifths": 0, "octave": 4},
+        "staff": 1,
+        "voice": 1,
+    },
 }
 PROJECTION_5 = {
     "registry": registry_row(
@@ -222,10 +227,10 @@ def assert_contents(found: list[Resolution], expected: list[Any]) -> None:
 
 def test_an_event_with_a_pre_parsed_row() -> None:
     found = resolve(SHARED, "note_1")
-    assert found == [Resolution("Note", "tables/Note/", None, NOTE_1_ROW)]
+    assert found == [Resolution("ScoreNote", "tables/ScoreNote/", None, NOTE_1_ROW)]
     assert_contents(found, [NOTE_1])
     through = resolve(SHARED / BACH, "note_1")
-    assert through == [Resolution("Note", "tables/Note/", BACH, NOTE_1_ROW)]
+    assert through == [Resolution("ScoreNote", "tables/ScoreNote/", BACH, NOTE_1_ROW)]
     assert_contents(through, [NOTE_1])
 
 
@@ -283,7 +288,7 @@ def test_a_table_row_is_read_filtered(monkeypatch: pytest.MonkeyPatch) -> None:
     assert_contents(resolve(SHARED, "parse_1"), [PARSE_1])
     assert calls == [
         (SHARED / "registry.parquet", {"type": "Registry", "ids": ["note_1"]}),
-        (SHARED / "tables" / "Note", {"type": "Note", "ids": ["note_1"]}),
+        (SHARED / "tables" / "ScoreNote", {"type": "ScoreNote", "ids": ["note_1"]}),
         (SHARED / "registry.parquet", {"type": "Registry", "ids": ["parse_1"]}),
         (SHARED / "tables" / "parses.parquet", {"type": "Parse", "ids": ["parse_1"]}),
     ]
@@ -387,8 +392,8 @@ def with_further(table: Any) -> Any:
         table = table.append_column(
             pa.field(name, kind), pa.array([value] * len(table), kind)
         )
-    voices = pa.array(["soprano"] * len(table)).dictionary_encode()
-    return table.append_column("voice", voices)
+    parts = pa.array(["soprano"] * len(table)).dictionary_encode()
+    return table.append_column("part", parts)
 
 
 CHECKED = "2026-11-28T08:00:00.000Z"
@@ -404,7 +409,7 @@ def with_checked(table: Any) -> Any:
 
 def further_copy(tmp_path: Path) -> Path:
     root = copied(tmp_path)
-    rewrite(root / "tables" / "Note" / "part_a.parquet", with_further)
+    rewrite(root / "tables" / "ScoreNote" / "part_a.parquet", with_further)
     rewrite(root / "registry.parquet", with_checked)
     assert package_problems(root / "package.yaml") == []
     return root
@@ -415,7 +420,7 @@ def test_each_further_type_has_one_json_form(tmp_path: Path) -> None:
     table = {
         **NOTE_1["table"],
         **{name: form for name, _, _, form in FURTHER},
-        "voice": "soprano",
+        "part": "soprano",
     }
     registry = {**NOTE_1["registry"], "checked": CHECKED}
     (found,) = resolve(root, "note_1")
@@ -514,7 +519,11 @@ def resolution_json(
         (
             SHARED,
             "note_1",
-            [resolution_json("Note", "tables/Note/", None, NOTE_1_ROW, NOTE_1)],
+            [
+                resolution_json(
+                    "ScoreNote", "tables/ScoreNote/", None, NOTE_1_ROW, NOTE_1
+                )
+            ],
         ),
         (
             SHARED,

@@ -1,8 +1,8 @@
 problems:
   -
     code: column_type_mismatch
-    file: tables/Note/
-    message: "the column 'velocity' is int64 in 'part_a.parquet' and string in 'part_b.parquet'"
-    path: [velocity]
+    file: tables/ScoreNote/
+    message: "the column 'stem' is int64 in 'part_a.parquet' and string in 'part_b.parquet'"
+    path: [stem]
     row: null
-reason: "The further column velocity is an integer in part_a and a string in part_b; one column name has one Arrow type in the files of a folder."
+reason: "The further column stem is an integer in part_a and a string in part_b; one column name has one Arrow type in the files of a folder."

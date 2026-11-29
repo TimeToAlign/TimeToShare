@@ -201,7 +201,7 @@ def _package(**members: Any) -> dict[str, Any]:
     }
 
 
-FOLDER = {"type": "Note", "url": "tables/Note/"}
+FOLDER = {"type": "ScoreNote", "url": "tables/ScoreNote/"}
 FILE = {"type": "MatchClaim", "url": "match_claims.parquet"}
 DIGEST = {"algorithm": "SHA-256", "digest": "00ff"}
 
@@ -236,8 +236,8 @@ PACKAGE_REFUSALS = [
         (
             "duplicate_url",
             ("tables", 1, "url"),
-            "the table 'tables/Note/' of the type Note is listed twice, "
-            "first at #/tables/0/url",
+            "the table 'tables/ScoreNote/' of the type ScoreNote is listed "
+            "twice, first at #/tables/0/url",
         ),
     ),
     (
@@ -245,7 +245,7 @@ PACKAGE_REFUSALS = [
         (
             "folder_descriptor",
             ("tables", 1, "size"),
-            "'tables/Note/' names a folder, which has no size",
+            "'tables/ScoreNote/' names a folder, which has no size",
         ),
     ),
     (
@@ -253,7 +253,7 @@ PACKAGE_REFUSALS = [
         (
             "folder_descriptor",
             ("tables", 0, "integrity"),
-            "'tables/Note/' names a folder, which has no integrity",
+            "'tables/ScoreNote/' names a folder, which has no integrity",
         ),
     ),
     (
@@ -317,7 +317,8 @@ def test_a_resource_reads_its_rows_from_a_shared_folder(
     check = check_match_claims if resource["type"] == "MatchClaim" else check_registry
     check(table, _read(SHARED / manifest))
     if resource["type"] == "Registry":
-        assert set(table.column("kind").to_pylist()) == {"Note", "Projection"}
+        notes = "ScoreNote" if manifest == "bach.tts.yaml" else "MidiNote"
+        assert set(table.column("kind").to_pylist()) == {notes, "Projection"}
 
 
 def test_the_expected_reads_are_stated() -> None:
@@ -378,7 +379,8 @@ def test_a_match_claim_with_either_timeline_listed_is_kept() -> None:
 
 def test_without_timelines_every_row_and_with_none_no_row() -> None:
     assert len(read_table(SHARED / "tables" / "MatchClaim")) == 5
-    assert len(read_table(SHARED / "tables" / "Note")) == 7
+    assert len(read_table(SHARED / "tables" / "ScoreNote")) == 4
+    assert len(read_table(SHARED / "tables" / "MidiNote")) == 3
     assert len(read_table(SHARED / "registry.parquet")) == 33
     assert len(read_table(SHARED / "registry.parquet", timelines=[])) == 0
 
@@ -393,7 +395,7 @@ def test_ids_keep_the_rows_of_those_ids() -> None:
             strict=True,
         )
     ) == [
-        ("note_5", "tables/Note/"),
+        ("note_5", "tables/MidiNote/"),
         ("projection_5", None),
         ("resource_1", "bach.tts.yaml"),
         ("resource_1", "handel.tts.yaml"),
@@ -404,8 +406,15 @@ def test_ids_keep_the_rows_of_those_ids() -> None:
     )
     assert both.column("id").to_pylist() == ["projection_5"]
     assert len(read_table(registry, ids=[])) == 0
-    content = read_table(SHARED / "tables" / "Note", ids=["note_4"])
-    assert content.to_pylist() == [{"id": "note_4", "midi_pitch": 64}]
+    content = read_table(SHARED / "tables" / "ScoreNote", ids=["note_4"])
+    assert content.to_pylist() == [
+        {
+            "id": "note_4",
+            "specific_pitch": {"fifths": 4, "octave": 4},
+            "staff": 1,
+            "voice": 1,
+        }
+    ]
 
 
 def test_each_resolution_states_a_row_of_the_registry() -> None:
@@ -450,12 +459,12 @@ def test_each_resolution_states_a_row_of_the_registry() -> None:
 
 
 def test_a_folder_holds_its_parquet_files_alone(tmp_path: Path) -> None:
-    source = SHARED / "tables" / "Note"
+    source = SHARED / "tables" / "ScoreNote"
     assert [file.name for file in table_files(source)] == [
         "part_a.parquet",
         "part_b.parquet",
     ]
-    folder = tmp_path / "Note"
+    folder = tmp_path / "ScoreNote"
     shutil.copytree(source, folder)
     for name in (".part_c.parquet", "_part_d.parquet"):
         shutil.copy(source / "part_a.parquet", folder / name)
@@ -468,7 +477,7 @@ def test_a_folder_holds_its_parquet_files_alone(tmp_path: Path) -> None:
     ]
     assert read_table(folder).equals(read_table(source))
     single = read_table(source / "part_b.parquet")
-    assert single.column("id").to_pylist() == ["note_7", "note_3", "note_4"]
+    assert single.column("id").to_pylist() == ["note_3", "note_4"]
 
 
 def _copied(tmp_path: Path) -> Path:
@@ -502,24 +511,23 @@ def _table_refusal(call: Any) -> tuple[Any, ...]:
     return problem.code, problem.row, problem.column, problem.message
 
 
-def _with_velocity(kind: Any) -> Any:
+def _with_stem(kind: Any) -> Any:
     def change(table: Any) -> Any:
-        values = [64] * len(table) if kind == pa.int64() else ["mf"] * len(table)
-        return table.append_column(pa.field("velocity", kind), pa.array(values, kind))
+        values = [1] * len(table) if kind == pa.int64() else ["up"] * len(table)
+        return table.append_column(pa.field("stem", kind), pa.array(values, kind))
 
     return change
 
 
 def test_a_column_of_two_types_in_one_folder_is_refused(tmp_path: Path) -> None:
-    folder = _copied(tmp_path) / "tables" / "Note"
-    _rewrite(folder / "part_a.parquet", _with_velocity(pa.int64()))
-    _rewrite(folder / "part_b.parquet", _with_velocity(pa.string()))
+    folder = _copied(tmp_path) / "tables" / "ScoreNote"
+    _rewrite(folder / "part_a.parquet", _with_stem(pa.int64()))
+    _rewrite(folder / "part_b.parquet", _with_stem(pa.string()))
     assert _table_refusal(lambda: read_table(folder)) == (
         "column_type_mismatch",
         None,
-        ("velocity",),
-        "the column 'velocity' is int64 in 'part_a.parquet' and string in "
-        "'part_b.parquet'",
+        ("stem",),
+        "the column 'stem' is int64 in 'part_a.parquet' and string in 'part_b.parquet'",
     )
 
 
@@ -543,25 +551,26 @@ def test_a_locator_of_text_in_one_part_is_refused(tmp_path: Path) -> None:
 
 
 def test_a_column_a_file_lacks_reads_as_null(tmp_path: Path) -> None:
-    folder = _copied(tmp_path) / "tables" / "Note"
-    _rewrite(folder / "part_a.parquet", _with_velocity(pa.int64()))
-    assert read_table(folder).column("velocity").to_pylist() == [64] * 4 + [None] * 3
+    folder = _copied(tmp_path) / "tables" / "ScoreNote"
+    _rewrite(folder / "part_a.parquet", _with_stem(pa.int64()))
+    assert read_table(folder).column("stem").to_pylist() == [1] * 2 + [None] * 2
 
 
 def test_the_type_of_a_table(tmp_path: Path) -> None:
-    folder = _copied(tmp_path) / "tables" / "Note"
+    folder = _copied(tmp_path) / "tables" / "ScoreNote"
     assert _table_refusal(lambda: read_table(folder, type="MatchClaim")) == (
         "table_type",
         None,
         (),
-        "'part_a.parquet' holds the type Note, not MatchClaim",
+        "'part_a.parquet' holds the type ScoreNote, not MatchClaim",
     )
     _rewrite(folder / "part_b.parquet", **{TYPE_METADATA_KEY: "MatchClaim"})
     assert _table_refusal(lambda: read_table(folder)) == (
         "table_type",
         None,
         (),
-        "'part_a.parquet' holds the type Note and 'part_b.parquet' the type MatchClaim",
+        "'part_a.parquet' holds the type ScoreNote and 'part_b.parquet' the type "
+        "MatchClaim",
     )
     for name in ("part_a.parquet", "part_b.parquet"):
         _rewrite(folder / name, **{TYPE_METADATA_KEY: None})
@@ -571,7 +580,7 @@ def test_the_type_of_a_table(tmp_path: Path) -> None:
         (),
         "the table names no type: no file states 'timetoshare:type'",
     )
-    table = read_table(folder, type="Note", ids=["note_3", "note_1"])
+    table = read_table(folder, type="ScoreNote", ids=["note_3", "note_1"])
     assert sorted(table.column("id").to_pylist()) == ["note_1", "note_3"]
 
 
@@ -579,7 +588,7 @@ def test_timelines_need_the_column_naming_a_rows_timeline(tmp_path: Path) -> Non
     package = _copied(tmp_path)
     # A pre-parsed table holds no timeline: its rows are read by ID.
     assert _table_refusal(
-        lambda: read_table(package / "tables" / "Note", timelines=["dpt_1"])
+        lambda: read_table(package / "tables" / "ScoreNote", timelines=["dpt_1"])
     ) == (
         "schema_violation",
         None,
@@ -690,8 +699,8 @@ def test_an_external_table_entry_changes_no_read() -> None:
         *_read(SHARED / "package.yaml")["tables"],
         {
             "media_type": "application/vnd.apache.parquet",
-            "type": "Note",
-            "url": "https://example.org/tables/notes.parquet",
+            "type": "ScoreNote",
+            "url": "https://example.org/tables/score_notes.parquet",
         },
     ]
     expected = _read(directory / "expected.yaml")["read"]
@@ -816,9 +825,11 @@ EXPECTED = {
         )
     ],
     "column_in_two_types": [
-        ("column_type_mismatch", "tables/Note/", None, ["velocity"])
+        ("column_type_mismatch", "tables/ScoreNote/", None, ["stem"])
     ],
-    "version_mismatch": [("version_mismatch", "tables/Note/part_b.parquet", None, [])],
+    "version_mismatch": [
+        ("version_mismatch", "tables/ScoreNote/part_b.parquet", None, [])
+    ],
     "resource_naming_no_table": [
         ("unknown_table", "bach.tts.yaml", None, ["resources", 2, "url"])
     ],
@@ -830,28 +841,32 @@ EXPECTED = {
         ("unlisted_timeline", "registry.parquet", 25, ["timeline_id"]),
     ],
     "axis_mismatch": [("axis_mismatch", "registry.parquet", 29, ["unit"])],
-    "file_of_another_type": [("table_type", "tables/Note/part_b.parquet", None, [])],
+    "file_of_another_type": [
+        ("table_type", "tables/ScoreNote/part_b.parquet", None, [])
+    ],
     "table_listed_twice": [
-        ("duplicate_url", "package.yaml", None, ["tables", 4, "url"])
+        ("duplicate_url", "package.yaml", None, ["tables", 5, "url"])
     ],
     "file_in_a_listed_folder": [
-        ("duplicate_table", "package.yaml", None, ["tables", 4, "type"]),
-        ("duplicate_url", "package.yaml", None, ["tables", 4, "url"]),
+        ("duplicate_table", "package.yaml", None, ["tables", 5, "type"]),
+        ("duplicate_url", "package.yaml", None, ["tables", 5, "url"]),
     ],
     "registry_missing": [("missing_registry", "package.yaml", None, ["tables"])],
     "registry_listed_twice": [
-        ("duplicate_registry", "package.yaml", None, ["tables", 4, "type"])
+        ("duplicate_registry", "package.yaml", None, ["tables", 5, "type"])
     ],
     "parse_table_listed_twice": [
-        ("duplicate_table", "package.yaml", None, ["tables", 4, "type"])
+        ("duplicate_table", "package.yaml", None, ["tables", 5, "type"])
     ],
     "event_table_listed_twice": [
-        ("duplicate_table", "package.yaml", None, ["tables", 4, "type"])
+        ("duplicate_table", "package.yaml", None, ["tables", 5, "type"])
     ],
     "unknown_parse": [("unknown_parse", "registry.parquet", 30, ["parse_id"])],
     "unknown_location": [("unknown_location", "registry.parquet", 18, ["location"])],
     "missing_content": [("missing_content", "registry.parquet", 21, ["location"])],
-    "unregistered_id": [("unregistered_id", "tables/Note/part_b.parquet", 3, ["id"])],
+    "unregistered_id": [
+        ("unregistered_id", "tables/ScoreNote/part_b.parquet", 2, ["id"])
+    ],
     "locator_twice": [("duplicate_locator", "registry.parquet", 29, ["locator"])],
     "registry_id_twice": [("duplicate_id", "registry.parquet", 33, ["id"])],
     "registry_id_in_two_parts": [
@@ -916,7 +931,7 @@ def test_the_package_check_words_its_new_rules() -> None:
         "#/tables/1/type"
     )
     assert first("event_table_listed_twice") == (
-        "the package lists a second local table of the type Note, first at "
+        "the package lists a second local table of the type ScoreNote, first at "
         "#/tables/3/type"
     )
     assert [
@@ -925,10 +940,10 @@ def test_the_package_check_words_its_new_rules() -> None:
             package_fixture_path("rejections", "file_in_a_listed_folder")
         )
     ] == [
-        "the package lists a second local table of the type Note, first at "
+        "the package lists a second local table of the type ScoreNote, first at "
         "#/tables/3/type",
-        "the file 'tables/Note/part_b.parquet' is read by the table "
-        "'tables/Note/' already",
+        "the file 'tables/ScoreNote/part_b.parquet' is read by the table "
+        "'tables/ScoreNote/' already",
     ]
     assert first("claim_across_manifests") == (
         "no manifest of the package holds both the timeline 'clt_1' and the "
@@ -936,13 +951,13 @@ def test_the_package_check_words_its_new_rules() -> None:
     )
     assert first("unknown_parse") == ("no parse of the package has the ID 'parse_9'")
     assert first("unknown_location") == (
-        "the location 'tables/Box/' names no table of the type Note in the package"
+        "the location 'tables/Box/' names no table of the type ScoreNote in the package"
     )
     assert first("missing_content") == (
-        "the table 'tables/Note/' holds no row of the ID 'note_8'"
+        "the table 'tables/ScoreNote/' holds no row of the ID 'note_8'"
     )
     assert first("unregistered_id") == (
-        "no event row of the type Note in the registry has the ID 'note_9'"
+        "no event row of the type ScoreNote in the registry has the ID 'note_9'"
     )
     assert first("projection_of_its_own_timeline") == (
         "a Projection stands for an event of another timeline than 'dpt_1'"
@@ -951,7 +966,7 @@ def test_the_package_check_words_its_new_rules() -> None:
         "no manifest of the package has the timeline 'clt_9'"
     )
     assert first("projection_of_on_another_kind") == (
-        "'projection_of' is set on a row of the kind 'Note'"
+        "'projection_of' is set on a row of the kind 'ScoreNote'"
     )
     assert first("registry_lfs_pointer") == (
         "the file 'registry.parquet' is a Git LFS pointer: its content was not "
@@ -1005,19 +1020,19 @@ def test_a_part_that_is_a_git_lfs_pointer_leaves_its_table_unread(
     tmp_path: Path,
 ) -> None:
     directory = _copied(tmp_path)
-    (directory / "tables" / "Note" / "part_b.parquet").write_bytes(POINTER)
+    (directory / "tables" / "ScoreNote" / "part_b.parquet").write_bytes(POINTER)
     assert _problems(directory) == [
         {
             "code": "lfs_pointer",
             "file": "package.yaml",
             "row": None,
             "path": ["tables", 3, "url"],
-            "message": "the file 'tables/Note/part_b.parquet' is a Git LFS pointer: "
-            "its content was not fetched; run git lfs pull",
+            "message": "the file 'tables/ScoreNote/part_b.parquet' is a Git LFS "
+            "pointer: its content was not fetched; run git lfs pull",
         }
     ]
     # Written with carriage returns, a pointer is still one.
-    (directory / "tables" / "Note" / "part_b.parquet").write_bytes(
+    (directory / "tables" / "ScoreNote" / "part_b.parquet").write_bytes(
         POINTER.replace(b"\n", b"\r\n")
     )
     assert [problem["code"] for problem in _problems(directory)] == ["lfs_pointer"]
@@ -1051,7 +1066,7 @@ def test_an_unread_parse_table_is_its_one_problem(tmp_path: Path) -> None:
 
 def test_another_unreadable_parquet_file_is_no_pointer(tmp_path: Path) -> None:
     directory = _copied(tmp_path)
-    part = directory / "tables" / "Note" / "part_b.parquet"
+    part = directory / "tables" / "ScoreNote" / "part_b.parquet"
     # A pointer is smaller than 1024 bytes: a file of the pointer's first line
     # padded to 1024 bytes is read as Parquet, and raises as any other file
     # that is no Parquet file does.
@@ -1084,7 +1099,7 @@ def test_a_missing_manifest_and_a_missing_folder(tmp_path: Path) -> None:
             "code": "missing_file",
             "file": "package.yaml",
             "row": None,
-            "path": ["tables", 4, "url"],
+            "path": ["tables", 5, "url"],
             "message": "no folder lies at 'tables/Box/' in the package",
         },
     ]
@@ -1111,7 +1126,7 @@ def test_a_url_leaving_the_package_names_no_table(tmp_path: Path) -> None:
             "code": "missing_file",
             "file": "package.yaml",
             "row": None,
-            "path": ["tables", 4, "url"],
+            "path": ["tables", 5, "url"],
             "message": "no folder lies at '../outside/' in the package",
         },
         {
@@ -1148,10 +1163,13 @@ def test_external_entries_and_one_leaving_the_package_are_no_local_table(
         directory,
         lambda value: value["tables"].extend(
             [
-                {"type": "Note", "url": "https://example.org/tables/notes.parquet"},
-                {"type": "Note", "url": "https://example.org/tables/Note/"},
+                {
+                    "type": "ScoreNote",
+                    "url": "https://example.org/tables/score_notes.parquet",
+                },
+                {"type": "ScoreNote", "url": "https://example.org/tables/ScoreNote/"},
                 {"type": "Parse", "url": "https://example.org/parses.parquet"},
-                {"type": "Note", "url": "../elsewhere/notes.parquet"},
+                {"type": "ScoreNote", "url": "../elsewhere/score_notes.parquet"},
             ]
         ),
     )
@@ -1160,8 +1178,9 @@ def test_external_entries_and_one_leaving_the_package_are_no_local_table(
             "code": "missing_file",
             "file": "package.yaml",
             "row": None,
-            "path": ["tables", 7, "url"],
-            "message": "no file lies at '../elsewhere/notes.parquet' in the package",
+            "path": ["tables", 8, "url"],
+            "message": "no file lies at '../elsewhere/score_notes.parquet' in the "
+            "package",
         }
     ]
 
@@ -1218,7 +1237,7 @@ def test_the_rule_is_public_and_answers_each_branch() -> None:
             "media_type": "application/vnd.apache.parquet",
         },
         {"type": "MatchClaim", "url": "claims.arrow"},
-        {"type": "Note", "url": "Note.parquet?v=1#rows"},
+        {"type": "MidiNote", "url": "MidiNote.parquet?v=1#rows"},
         {"type": "Registry", "url": "registry.arrow"},
         {"type": "Parse", "url": "runs.arrow"},
     ]
@@ -1387,7 +1406,7 @@ def test_an_event_id_is_unique_across_every_type(tmp_path: Path) -> None:
             "row": 0,
             "path": ["id"],
             "message": "the event ID 'note_1' is given twice, first in "
-            "'tables/Note/part_a.parquet' at row 1",
+            "'tables/ScoreNote/part_a.parquet' at row 0",
         },
         {
             "code": "unregistered_id",
@@ -1451,8 +1470,9 @@ def test_a_large_package_checks_each_row_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     directory = _copied(tmp_path)
-    for file in (directory / "tables" / "Note").iterdir():
-        file.unlink()
+    for notes in ("ScoreNote", "MidiNote"):
+        for file in (directory / "tables" / notes).iterdir():
+            file.unlink()
     registry = directory / "registry.parquet"
     non_events = [
         row
@@ -1536,16 +1556,22 @@ def test_the_fixture_files_are_the_scripts() -> None:
         },
         {
             "media_type": "application/vnd.apache.parquet",
-            "type": "Note",
-            "url": "tables/Note/",
+            "type": "ScoreNote",
+            "url": "tables/ScoreNote/",
+        },
+        {
+            "media_type": "application/vnd.apache.parquet",
+            "type": "MidiNote",
+            "url": "tables/MidiNote/",
         },
     ]
     for name, kind in (
         ("registry.parquet", "Registry"),
         ("tables/parses.parquet", "Parse"),
         ("tables/MatchClaim/part_a.parquet", "MatchClaim"),
-        ("tables/Note/part_a.parquet", "Note"),
-        ("tables/Note/part_b.parquet", "Note"),
+        ("tables/ScoreNote/part_a.parquet", "ScoreNote"),
+        ("tables/ScoreNote/part_b.parquet", "ScoreNote"),
+        ("tables/MidiNote/part_a.parquet", "MidiNote"),
     ):
         metadata = pq.read_schema(SHARED / name).metadata
         assert metadata[TYPE_METADATA_KEY.encode()] == kind.encode()
@@ -1595,11 +1621,17 @@ def test_the_fixture_files_are_the_scripts() -> None:
         )
     ]
     assert {row["parse_id"] for row in events} == {"parse_1", "parse_2", "parse_3"}
-    # A Projection lies in the registry alone, a note's content in its table.
-    assert {(row["kind"], row["location"]) for row in events} == {
-        ("Note", "tables/Note/"),
-        ("Projection", None),
+    # A Projection lies in the registry alone, a note's content in the table
+    # of its type: Bach's notes are score notes, Handel's MIDI notes.
+    assert {
+        (row["timeline_id"], row["kind"], row["location"])
+        for row in events
+        if row["kind"] != "Projection"
+    } == {
+        ("clt_1", "ScoreNote", "tables/ScoreNote/"),
+        ("clt_2", "MidiNote", "tables/MidiNote/"),
     }
+    assert all(row["location"] is None for row in events if row["kind"] == "Projection")
     assert all(
         (row["projection_of"] is not None) is (row["kind"] == "Projection")
         for row in rows
@@ -1617,3 +1649,50 @@ def test_the_fixture_files_are_the_scripts() -> None:
     }
     assert runs[1]["source"] is None
     assert runs[2]["source"] is None
+    pitch = pa.struct([("fifths", pa.int64()), ("octave", pa.int64())])
+    score_notes = pa.schema(
+        [
+            ("id", pa.string()),
+            ("specific_pitch", pitch),
+            ("staff", pa.int64()),
+            ("voice", pa.int64()),
+        ]
+    )
+
+    def spelled(id: str, fifths: int) -> dict[str, Any]:
+        # On the line of fifths, C 0, D 2, E 4, F -1; every note in octave 4.
+        return {
+            "id": id,
+            "specific_pitch": {"fifths": fifths, "octave": 4},
+            "staff": 1,
+            "voice": 1,
+        }
+
+    for name, expected in (
+        ("part_a.parquet", [spelled("note_1", 0), spelled("note_2", 2)]),
+        ("part_b.parquet", [spelled("note_3", -1), spelled("note_4", 4)]),
+    ):
+        table = pq.read_table(SHARED / "tables" / "ScoreNote" / name)
+        assert table.schema.remove_metadata() == score_notes
+        assert table.to_pylist() == expected
+    midi = pq.read_table(SHARED / "tables" / "MidiNote" / "part_a.parquet")
+    assert [file.name for file in table_files(SHARED / "tables" / "MidiNote")] == [
+        "part_a.parquet"
+    ]
+    assert midi.schema.remove_metadata() == pa.schema(
+        [
+            ("id", pa.string()),
+            ("midi_pitch", pa.int64()),
+            ("velocity", pa.int64()),
+            ("channel", pa.int64()),
+            ("track", pa.int64()),
+        ]
+    )
+    assert midi.to_pylist() == [
+        {"id": id, "midi_pitch": pitch_, "velocity": velocity, "channel": 0, "track": 1}
+        for id, pitch_, velocity in (
+            ("note_5", 67, 80),
+            ("note_6", 69, 72),
+            ("note_7", 71, 64),
+        )
+    ]

@@ -412,7 +412,7 @@ def is_table_resource(resource: Mapping[str, Any]) -> bool:
         ``True`` if the resource names a table.
 
     Examples:
-        >>> is_table_resource({"type": "Note", "url": "Note.parquet"})
+        >>> is_table_resource({"type": "MidiNote", "url": "MidiNote.parquet"})
         True
         >>> is_table_resource({"type": "Audio", "url": "take.flac"})
         False

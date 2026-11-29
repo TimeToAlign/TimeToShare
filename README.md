@@ -2304,8 +2304,12 @@ tables:
     url: tables/MatchClaim/
   -
     media_type: application/vnd.apache.parquet
-    type: Note
-    url: tables/Note/
+    type: ScoreNote
+    url: tables/ScoreNote/
+  -
+    media_type: application/vnd.apache.parquet
+    type: MidiNote
+    url: tables/MidiNote/
 timetoshare: "0.2.0"
 ```
 
@@ -2490,8 +2494,8 @@ $ timetoshare resolve . note_1
       "registry": {
         "duration": [1, 1],
         "id": "note_1",
-        "kind": "Note",
-        "location": "tables/Note/",
+        "kind": "ScoreNote",
+        "location": "tables/ScoreNote/",
         "locator": null,
         "number_type": "fraction",
         "parse_id": "parse_3",
@@ -2502,11 +2506,16 @@ $ timetoshare resolve . note_1
       },
       "table": {
         "id": "note_1",
-        "midi_pitch": 60
+        "specific_pitch": {
+          "fifths": 0,
+          "octave": 4
+        },
+        "staff": 1,
+        "voice": 1
       }
     },
-    "kind": "Note",
-    "location": "tables/Note/",
+    "kind": "ScoreNote",
+    "location": "tables/ScoreNote/",
     "manifest": null,
     "row": {
       "duration": {
@@ -2515,8 +2524,8 @@ $ timetoshare resolve . note_1
         "value": null
       },
       "id": "note_1",
-      "kind": "Note",
-      "location": "tables/Note/",
+      "kind": "ScoreNote",
+      "location": "tables/ScoreNote/",
       "locator": null,
       "number_type": "fraction",
       "parse_id": "parse_3",
@@ -2682,7 +2691,7 @@ Python's `repr` writes it: a string in single quotes, a missing value
 
 `fixtures/packages/0.2.0/` holds the package fixtures: `shared/`, two
 manifests sharing one registry file, `registry.parquet`, a Parse
-table, a pre-parsed table of notes and a folder of MatchClaims, beside an `expected.yaml` naming the rows each resource
+table, pre-parsed tables of score notes and of MIDI notes and a folder of MatchClaims, beside an `expected.yaml` naming the rows each resource
 reads and what IDs resolve to, `acceptances/<case>/`, the shared package
 with one change each that the package check accepts, such as a manifest
 naming a recording, and `rejections/<case>/`, the shared package broken
@@ -4280,8 +4289,8 @@ value written by hand in `scripts/emit_tables.py`, which alone writes
 them; the expected values are literal data, never computed by the
 derivation they test. The package fixtures lie under
 `fixtures/packages/0.2.0/` ([Packages](#packages)): `shared/`, a package
-of two manifests sharing a registry, a Parse table, a pre-parsed table
-of notes and a folder of MatchClaims, `acceptances/<case>/`, the
+of two manifests sharing a registry, a Parse table, pre-parsed tables
+of score notes and of MIDI notes and a folder of MatchClaims, `acceptances/<case>/`, the
 shared package changed and still accepted, and `rejections/<case>/`, the
 shared package breaking one rule each, every package beside an
 `expected.yaml` of literal data, the rows read and the resolutions, or the
