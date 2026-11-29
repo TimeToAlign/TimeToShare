@@ -802,7 +802,8 @@ def test_a_registry_of_event_rows_alone_lacks_every_row(tmp_path: Path) -> None:
 
 def _package_fixtures() -> list[Path]:
     """Every package fixture whose package.yaml lists exactly one registry,
-    a file or a folder of parts."""
+    a file or a folder of parts, whose content was fetched (the registry
+    that is a Git LFS pointer has its own test below)."""
     base = package_fixture_path()
     roots = [base / "shared"] + [
         case
@@ -814,7 +815,11 @@ def _package_fixtures() -> list[Path]:
         tables = yaml.safe_load((root / "package.yaml").read_text())["tables"]
         return [entry["url"] for entry in tables if entry["type"] == "Registry"]
 
-    return [root for root in roots if len(registries(root)) == 1]
+    return [
+        root
+        for root in roots
+        if len(registries(root)) == 1 and root.name != "registry_lfs_pointer"
+    ]
 
 
 def _the_checks_stale(root: Path) -> list[PackageProblem]:
@@ -834,6 +839,35 @@ def _shared_copy(tmp_path: Path) -> Path:
     root = tmp_path / "shared"
     shutil.copytree(package_fixture_path("shared"), root)
     return root
+
+
+LFS = (
+    "the file 'registry.parquet' is a Git LFS pointer: its content was not "
+    "fetched; run git lfs pull"
+)
+
+
+def test_a_registry_that_is_a_git_lfs_pointer_is_not_read(
+    capsys: pytest.CaptureFixture,
+) -> None:
+    root = package_fixture_path("rejections", "registry_lfs_pointer")
+    with pytest.raises(ValueError) as raised:
+        stale_non_event_rows(root)
+    assert str(raised.value) == LFS
+    assert _the_checks_stale(root) == []
+    assert run(capsys, "--check", str(root)) == (1, [], f"timetoshare: {LFS}\n")
+
+
+def test_a_match_claim_part_that_is_a_git_lfs_pointer_is_not_compared(
+    tmp_path: Path,
+) -> None:
+    root = _shared_copy(tmp_path)
+    (root / "tables" / "MatchClaim" / "part_a.parquet").write_bytes(
+        b"version https://git-lfs.github.com/spec/v1\n"
+        b"oid sha256:" + b"ab" * 32 + b"\nsize 12133\n"
+    )
+    assert stale_non_event_rows(root) == []
+    assert _the_checks_stale(root) == []
 
 
 def test_an_invalid_manifests_rows_are_not_compared(tmp_path: Path) -> None:

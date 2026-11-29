@@ -93,6 +93,7 @@ describe("validatePackage", () => {
       "projection_of_on_another_kind",
       "registry_id_in_two_parts",
       "registry_id_twice",
+      "registry_lfs_pointer",
       "registry_listed_twice",
       "registry_missing",
       "resource_naming_no_table",

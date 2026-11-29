@@ -1,0 +1,8 @@
+problems:
+  -
+    code: lfs_pointer
+    file: package.yaml
+    message: "the file 'registry.parquet' is a Git LFS pointer: its content was not fetched; run git lfs pull"
+    path: [tables, 0, url]
+    row: null
+reason: "The registry is a Git LFS pointer, its content never fetched: the package check reports it and reads no row of it."

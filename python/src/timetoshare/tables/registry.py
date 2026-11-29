@@ -46,10 +46,12 @@ from ..validation.diagnostics import entries_of
 from .checks import TableError, _schema_problems, is_non_event
 from .columns import ELEMENT_KINDS, NUMBER_TYPE, REGISTRY_SCHEMA
 from .package import (
+    _LFS_POINTER_MESSAGE,
     _NON_EVENT_ROW,
     TYPE_METADATA_KEY,
     VERSION_METADATA_KEY,
     PackageProblem,
+    _is_lfs_pointer,
     _origins,
     _read,
     _resolved_locations,
@@ -173,7 +175,11 @@ class _Package:
         for kind in ("MatchClaim", "Parse"):
             for url in self.urls("tables", kind):
                 path = package_path(url)
-                if path is None or not (self.root / path).exists():
+                if (
+                    path is None
+                    or not (self.root / path).exists()
+                    or any(map(_is_lfs_pointer, table_files(self.root / path)))
+                ):
                     unread.update([path] if path is not None else [])
                     continue
                 try:
@@ -251,6 +257,8 @@ def _held_rows(path: Path, at: str) -> _Held | None:
     nothing lies at ``path``.
 
     Raises:
+        ValueError: If a file of the registry is a Git LFS pointer, its
+            content not fetched.
         TableError: If the files cannot be read as one registry
             (``table_type``, ``column_type_mismatch``).
     """
@@ -258,6 +266,10 @@ def _held_rows(path: Path, at: str) -> _Held | None:
     if not (path.is_dir() if folder else path.is_file()):
         return None
     files = table_files(path)
+    for file in files:
+        if _is_lfs_pointer(file):
+            name = f"{at}{file.name}" if folder else at
+            raise ValueError(_LFS_POINTER_MESSAGE.format(name=name))
     schemas = [pq.read_schema(file) for file in files]
     read = _read(files, schemas, _table_type(files, schemas, "Registry"))
     names = pa.array(
@@ -545,8 +557,9 @@ def stale_non_event_rows(
     Raises:
         FileNotFoundError: If ``package_root`` holds no ``package.yaml``.
         ValueError: If ``package.yaml`` lists no table, or two tables, of the
-            type ``Registry``, or the registry lies outside the package, or
-            its parts cannot be read as one table (``TableError``).
+            type ``Registry``, or the registry lies outside the package, or a
+            file of it is a Git LFS pointer, or its parts cannot be read as
+            one table (``TableError``).
     """
     package = _Package.at(package_root)
     file, at = package.registry_file()

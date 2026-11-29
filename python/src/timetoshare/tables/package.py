@@ -98,6 +98,7 @@ VERSION_METADATA_KEY = "timetoshare:version"
 
 PackageCode = Literal[
     "missing_file",
+    "lfs_pointer",
     "missing_registry",
     "duplicate_registry",
     "duplicate_table",
@@ -485,14 +486,17 @@ def package_problems(path: str | os.PathLike[str]) -> list[PackageProblem]:
     the package is neither, and names no table (``missing_file``). The
     registry, like every table, is a file or a folder of parts (its URL
     ending in ``/``), whose parts are read as one table: every rule below
-    holds over all of them together. Then, manifest by manifest as listed, a file that
-    is missing (``missing_file``) or that is no valid manifest (its
+    holds over all of them together. Then, manifest by manifest as listed,
+    a file that is missing (``missing_file``) or that is no valid manifest (its
     validation's code and path; another version ``version_mismatch``).
     Then, table by table and file by file, a file or folder that is missing
     (``missing_file``), a file an earlier entry of the same type reaches
     already, a file entry inside a listed folder for instance
     (``duplicate_url``, at the later entry's ``url``; the later entry reads
-    its other files only), a file stating another type (``table_type``) or
+    its other files only), a file that is a Git LFS pointer, whose content
+    was not fetched (``lfs_pointer``, at the entry's ``url``; no file of
+    the entry is read, and its rows are not checked), a file stating
+    another type (``table_type``) or
     another version (``version_mismatch``) than its entry and the package,
     a column of two Arrow types in two files (``column_type_mismatch``, at
     the folder; its rows are not read), and a table of another type than
@@ -674,10 +678,11 @@ def _entries(
     root: Path, value: Mapping[str, Any], version: str, problems: _Problems
 ) -> list[_Entry]:
     """The table entries whose files could be read as one table; a file an
-    earlier entry of its type reaches already is left to that entry, a
-    table of events without an ``id`` column of strings (``foreign_table``) are
-    reported and not read, an external entry of another type than
-    ``Registry`` is not followed."""
+    earlier entry of its type reaches already is left to that entry, an
+    entry holding a Git LFS pointer (``lfs_pointer``) and a table of events
+    without an ``id`` column of strings (``foreign_table``) are reported and
+    not read, an external entry of another type than ``Registry`` is not
+    followed."""
     found = []
     reached: dict[tuple[str, str], int] = {}
     for index, entry in enumerate(value["tables"]):
@@ -715,7 +720,20 @@ def _entries(
                 continue
             files.append(file)
             names.append(name)
-        if not files and not folder:
+        pointers = [
+            name
+            for file, name in zip(files, names, strict=True)
+            if _is_lfs_pointer(file)
+        ]
+        for name in pointers:
+            problems.add(
+                "lfs_pointer",
+                PACKAGE_FILE,
+                None,
+                ("tables", index, "url"),
+                _LFS_POINTER_MESSAGE.format(name=name),
+            )
+        if pointers or (not files and not folder):
             continue
         schemas = [pq.read_schema(file) for file in files]
         for name, schema in zip(names, schemas, strict=True):
@@ -765,6 +783,28 @@ def _entries(
             continue
         found.append(_Entry(index, kind, url, files, names, schemas))
     return found
+
+
+_LFS_VERSION = b"version https://git-lfs.github.com/spec/v1"
+"""The first line of a Git LFS pointer file."""
+_LFS_POINTER_SIZE = 1024
+"""A Git LFS pointer file is smaller than this many bytes."""
+_LFS_POINTER_MESSAGE = (
+    "the file '{name}' is a Git LFS pointer: its content was not fetched; "
+    "run git lfs pull"
+)
+"""The message of ``lfs_pointer``, ``name`` the file's path from the package
+root."""
+
+
+def _is_lfs_pointer(file: Path) -> bool:
+    """Whether a file is a Git LFS pointer, held in place of a file whose
+    content was not fetched: smaller than 1024 bytes, its first line
+    ``version https://git-lfs.github.com/spec/v1``."""
+    if file.stat().st_size >= _LFS_POINTER_SIZE:
+        return False
+    with file.open("rb") as handle:
+        return handle.readline().rstrip(b"\r\n") == _LFS_VERSION
 
 
 def _holds_ids(schema: pa.Schema) -> bool:

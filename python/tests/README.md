@@ -3439,6 +3439,7 @@ What proves them (`test_packages.py`, needs pyarrow):
 | `table_listed_twice` | `duplicate_url` | `package.yaml`, null, `[tables, 4, url]` |
 | `file_in_a_listed_folder` | `duplicate_table`, then `duplicate_url` | `package.yaml`, null, `[tables, 4, type]`, then `[tables, 4, url]` |
 | `registry_missing` | `missing_registry` | `package.yaml`, null, `[tables]` |
+| `registry_lfs_pointer` | `lfs_pointer` | `package.yaml`, null, `[tables, 0, url]` (`registry.parquet` is a Git LFS pointer, its content never fetched; the registry is not read, so no rule over its rows reports anything) |
 | `registry_listed_twice` | `duplicate_registry` | `package.yaml`, null, `[tables, 4, type]` |
 | `parse_table_listed_twice` | `duplicate_table` | `package.yaml`, null, `[tables, 4, type]` |
 | `event_table_listed_twice` | `duplicate_table` | `package.yaml`, null, `[tables, 4, type]` |
@@ -3490,7 +3491,9 @@ What proves them (`test_packages.py`, needs pyarrow):
   `no manifest of the package has the timeline 'clt_9'`, `'projection_of'
   is set on a row of the kind 'Note'`, `the ID 'claim_1' is given twice,
   first in 'registry.parquet' at row 9`, `the ID 'projection_5' is given
-  twice, first in 'registry/part_a.parquet' at row 17`, and the three of
+  twice, first in 'registry/part_a.parquet' at row 17`, `the file
+  'registry.parquet' is a Git LFS pointer: its content was not fetched; run
+  git lfs pull`, and the three of
   `stale_non_event_row`: `the non-event row of the ID 'clt_1' at
   'bach.tts.yaml' has the kind 'VirtualTimeline', not 'Timeline'`,
   `the registry holds the non-event row of the ID 'region_9' at
@@ -3523,7 +3526,17 @@ What proves them (`test_packages.py`, needs pyarrow):
   'tables/Note/' already`), these two problems alone proving the file's rows
   are read once (read twice, each would be a `duplicate_id` of itself).
   Beside the fixtures, inline packages
-  built in `tmp_path` prove what the fixtures leave out: a missing
+  built in `tmp_path` prove what the fixtures leave out: a part of the
+  folder of notes that is a Git LFS pointer (its first line `version
+  https://git-lfs.github.com/spec/v1`, smaller than 1024 bytes, with line
+  feeds or with carriage returns and line feeds) gives `lfs_pointer` alone,
+  at `[tables, 3, url]`, `the file 'tables/Note/part_b.parquet' is a Git
+  LFS pointer: its content was not fetched; run git lfs pull`: no file of
+  the entry is read, so no event row is `missing_content` for want of its
+  part; that first line padded to 1024 bytes, and a first line naming
+  another version (`.../spec/v2`), are no pointer and are read as Parquet,
+  raising `pyarrow.ArrowInvalid` as every other file that is no Parquet
+  file does (the check reports no unreadable file of another kind); a missing
   manifest (`missing_file`, `package.yaml`, `[manifests, 2, url]`, `no
   manifest lies at 'gone.yaml' in the package`), a missing folder
   (`missing_file`, `[tables, 4, url]`, `no folder lies at 'tables/Box/' in
@@ -4108,7 +4121,7 @@ however it is written: the same repository with the manifest as
 `base.tts.json`, or in YAML with `resources` in flow style and the URL
 double-quoted with an escape (`"take\x5f1.flac"`), materialises the same
 two files and gives the same finding; for every manifest and
-`package.yaml` of `fixtures/` (224 documents naming 414 files, both
+`package.yaml` of `fixtures/` (227 documents naming 422 files, both
 counts exact, so a fixture added or dropped is seen), the files found
 named are exactly those the `url`s of its resources or tables name as
 `loads` reads it. Hostile YAML is read so that it names every file
@@ -4535,7 +4548,13 @@ none: locations are compared resolved against the package root, so
 invalid manifest's non-event rows are not compared. `write_non_event_rows` of the copy
 with the invalid manifest keeps its non-event rows at `handel.tts.yaml`
 cell for cell, since they cannot be rebuilt, and the copy is still not
-stale.
+stale. The rejection whose registry is a Git LFS pointer is left out of
+that comparison: the package check reads no row of it (no
+`stale_non_event_row`), while `stale_non_event_rows` cannot compare
+anything and raises `ValueError` with the package check's `lfs_pointer`
+message, which `--check` prints after `timetoshare: `, exit 1. A copy of
+`shared/` whose MatchClaim part is a pointer gives no stale row in either:
+the MatchClaim table is not read, and its non-event rows are not compared.
 
 **The names are public.** `timetoshare.tables` exports `Resolution`,
 `resolve`, `non_event_rows`, `write_non_event_rows`, `stale_non_event_rows`

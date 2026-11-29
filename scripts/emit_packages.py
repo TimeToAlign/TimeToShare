@@ -1087,6 +1087,21 @@ def _registry_id_in_two_parts(package: Package) -> None:
     package.tables[NON_EVENT_PART][0].append(copy.deepcopy(HANDEL_EVENTS[0]))
 
 
+LFS_POINTER = (
+    "version https://git-lfs.github.com/spec/v1\n"
+    "oid sha256:4b1d1c6f0e3a5d7b9c2e4f6a8b0d2c4e6f8a0b2d4c6e8f0a2b4d6c8e0f2a4b6d\n"
+    "size 5395\n"
+)
+"""A Git LFS pointer: what a clone holds in place of a file whose content
+it did not fetch."""
+
+
+def _registry_lfs_pointer(package: Package) -> None:
+    del package.tables[REGISTRY]
+    del package.metadata[REGISTRY]
+    package.texts[REGISTRY] = LFS_POINTER
+
+
 FEATURES = "tables/features.parquet"
 """A carried table of audio features, its rows keyed by no ID."""
 
@@ -1507,6 +1522,21 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
                 ["id"],
                 "the ID 'projection_5' is given twice, first in "
                 "'registry/part_a.parquet' at row 17",
+            ),
+        ],
+    ),
+    "registry_lfs_pointer": (
+        _registry_lfs_pointer,
+        "The registry is a Git LFS pointer, its content never fetched: the "
+        "package check reports it and reads no row of it.",
+        [
+            problem(
+                "lfs_pointer",
+                "package.yaml",
+                None,
+                ["tables", 0, "url"],
+                "the file 'registry.parquet' is a Git LFS pointer: its content was "
+                "not fetched; run git lfs pull",
             ),
         ],
     ),

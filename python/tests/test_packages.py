@@ -763,6 +763,7 @@ def test_every_rejection_is_stated() -> None:
         "projection_of_on_another_kind",
         "registry_id_in_two_parts",
         "registry_id_twice",
+        "registry_lfs_pointer",
         "registry_listed_twice",
         "registry_missing",
         "resource_naming_no_table",
@@ -836,6 +837,9 @@ EXPECTED = {
     "registry_id_twice": [("duplicate_id", "registry.parquet", 33, ["id"])],
     "registry_id_in_two_parts": [
         ("duplicate_id", "registry/part_b.parquet", 7, ["id"])
+    ],
+    "registry_lfs_pointer": [
+        ("lfs_pointer", "package.yaml", None, ["tables", 0, "url"])
     ],
     "foreign_table": [("foreign_table", "tables/features.parquet", None, [])],
     "non_event_row_with_a_position": [
@@ -930,6 +934,10 @@ def test_the_package_check_words_its_new_rules() -> None:
     assert first("projection_of_on_another_kind") == (
         "'projection_of' is set on a row of the kind 'Note'"
     )
+    assert first("registry_lfs_pointer") == (
+        "the file 'registry.parquet' is a Git LFS pointer: its content was not "
+        "fetched; run git lfs pull"
+    )
     assert first("registry_id_in_two_parts") == (
         "the ID 'projection_5' is given twice, first in 'registry/part_a.parquet' "
         "at row 17"
@@ -965,6 +973,49 @@ def _listing(directory: Path, change: Any) -> None:
     value = _read(directory / "package.yaml")
     change(value)
     _write_yaml(directory / "package.yaml", value)
+
+
+POINTER = (
+    b"version https://git-lfs.github.com/spec/v1\n"
+    b"oid sha256:" + b"ab" * 32 + b"\nsize 2048\n"
+)
+"""A Git LFS pointer file, written by hand."""
+
+
+def test_a_part_that_is_a_git_lfs_pointer_leaves_its_table_unread(
+    tmp_path: Path,
+) -> None:
+    directory = _copied(tmp_path)
+    (directory / "tables" / "Note" / "part_b.parquet").write_bytes(POINTER)
+    assert _problems(directory) == [
+        {
+            "code": "lfs_pointer",
+            "file": "package.yaml",
+            "row": None,
+            "path": ["tables", 3, "url"],
+            "message": "the file 'tables/Note/part_b.parquet' is a Git LFS pointer: "
+            "its content was not fetched; run git lfs pull",
+        }
+    ]
+    # Written with carriage returns, a pointer is still one.
+    (directory / "tables" / "Note" / "part_b.parquet").write_bytes(
+        POINTER.replace(b"\n", b"\r\n")
+    )
+    assert [problem["code"] for problem in _problems(directory)] == ["lfs_pointer"]
+
+
+def test_another_unreadable_parquet_file_is_no_pointer(tmp_path: Path) -> None:
+    directory = _copied(tmp_path)
+    part = directory / "tables" / "Note" / "part_b.parquet"
+    # A pointer is smaller than 1024 bytes: a file of the pointer's first line
+    # padded to 1024 bytes is read as Parquet, and raises as any other file
+    # that is no Parquet file does.
+    part.write_bytes(POINTER.ljust(1024, b" "))
+    with pytest.raises(pa.ArrowInvalid):
+        package_problems(directory / "package.yaml")
+    part.write_bytes(b"version https://git-lfs.github.com/spec/v2\n")
+    with pytest.raises(pa.ArrowInvalid):
+        package_problems(directory / "package.yaml")
 
 
 def test_a_missing_manifest_and_a_missing_folder(tmp_path: Path) -> None:
