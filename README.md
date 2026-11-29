@@ -1930,9 +1930,7 @@ of a FlowMap, the stretches in the order they are played
 structure, and a manifest holds none. They live in the **MatchClaim
 table**, a file or a folder of files that a manifest names by its
 resources of type `MatchClaim`, and it is the one place they live. Every
-MatchClaim belongs to a manifest holding its timelines, to each of
-them where manifests share those timelines, and a MatchClaim is addressed
-by its ID alone, which the package holds once; the registry holds a
+MatchClaim is addressed by its ID alone, which the package holds once; the registry holds a
 non-event row of it ([The registry](#the-registry)). It holds one row per MatchClaim, each of
 the Arrow type given; a column whose Null is "never" holds a value in
 every row:
@@ -1950,7 +1948,7 @@ A **node** has these members:
 | Member | Arrow type | Null | Holds |
 | --- | --- | --- | --- |
 | `timeline_id` | string | never | the node's timeline, a timeline of the manifest |
-| `event_id` | string | never | the node's event: an event's ID, a Projection's where the timeline holds no event of its own ([The registry](#the-registry)), or a sentinel's reserved string, never an event: `CHUNK_SENTINEL`, a node of a synchronous MatchClaim whose coordinate its `start` states, or `NOMATCH_SENTINEL`, a node without a counterpart of a NOMATCH |
+| `event_id` | string | never | the node's event: an event's ID, a Projection's where the timeline holds no event of its own ([The registry](#the-registry)), or a sentinel's reserved string, never an event: `CHUNK_SENTINEL`, a node naming a position without an event, stated by its `start`, or `NOMATCH_SENTINEL`, a node without a counterpart of a NOMATCH |
 | `event_name` | string | allowed | the name of the event, where it is known; on a CHUNK node the name of the position it states, where it is known; null on a NOMATCH node, which has no name |
 | `start` | coordinate cell | allowed | the node's position on its timeline's axis; stated on every node of a synchronous MatchClaim, allowed on an event node of any MatchClaim |
 | `end` | coordinate cell | allowed | its end, for an interval MatchClaim |
@@ -2013,11 +2011,10 @@ gives their codes and messages):
 - A synchronous MatchClaim: every node has a `start`, and either every
   node or none has an `end` (the claim is an instant or an interval as a
   whole); each node is an event or CHUNK, never NOMATCH.
-- A MatchClaim that is not synchronous is conceptual, every node an
-  event, or a NOMATCH: one or more NOMATCH nodes, at most one on each
-  timeline, and at least one node holding an event. Its event nodes may
-  hold coordinates; a NOMATCH node holds none. CHUNK stands only on a
-  synchronous MatchClaim.
+- A MatchClaim that is not synchronous is conceptual or a NOMATCH: one
+  or more NOMATCH nodes, at most one on each timeline, and at least one
+  node holding an event. Its event nodes may hold coordinates; a NOMATCH
+  node holds none.
 - A NOMATCH node has no name: its `event_name` is null. A CHUNK node may
   carry one, the name of the position it states.
 - An `end` comes only with a `start`.
