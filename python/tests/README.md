@@ -4484,6 +4484,18 @@ reversed gives back its file's rows in its order, and
 `write_non_event_rows` over a copy of the shared package leaves its
 registry's table equal to the fixture's, metadata included.
 
+**The row groups of a registry file.** A reader filtering by ID or
+timeline skips only the row groups whose statistics exclude them, so the
+proof reads the written file's Parquet footer, not its rows: 200,000 event
+rows on one timeline give exactly ceil(200000 / 65536) = 4 row groups of
+65,536, 65,536, 65,536 and 3,392 rows, every column chunk compressed with
+zstd, with its statistics, its column index and its offset index (the page
+index), and every row group declaring the one sorting column
+`timeline_id`, ascending, nulls last. A file of non-event rows alone
+declares `location`, then `id`; a file holding both kinds of row declares
+none, since no column orders the two runs together and a false declaration
+would mislead a reader that trusts it.
+
 **Stale non-event rows.** `stale_non_event_rows` of a freshly written
 package is empty. Then each difference gives one problem, code
 `stale_non_event_row`, file the registry file (`registry.parquet`), held

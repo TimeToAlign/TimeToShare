@@ -606,6 +606,64 @@ def test_a_registry_of_another_shape_is_written_whole(tmp_path: Path) -> None:
     assert pq.read_table(written).column("start").to_pylist() == [None, "2", "1"]
 
 
+def test_a_written_registry_is_cut_into_row_groups(tmp_path: Path) -> None:
+    count = 200_000
+    starts = pa.StructArray.from_arrays(
+        [
+            pa.array(range(count), pa.int64()),
+            pa.nulls(count, pa.int64()),
+            pa.nulls(count, pa.float64()),
+        ],
+        fields=list(NUMBER),
+    )
+    events = pa.table(
+        {
+            "id": pa.array([f"note_{index:06d}" for index in range(count)]),
+            "kind": pa.repeat(pa.scalar("MidiNote"), count),
+            "timeline_id": pa.repeat(pa.scalar("score"), count),
+            "unit": pa.repeat(pa.scalar("quarters"), count),
+            "number_type": pa.repeat(pa.scalar("int"), count),
+            "start": starts,
+            "parse_id": pa.repeat(pa.scalar("ext_1"), count),
+        }
+    )
+    footer = pq.ParquetFile(write_registry(events, tmp_path / REGISTRY_FILE)).metadata
+    assert footer.num_rows == count
+    assert [footer.row_group(i).num_rows for i in range(footer.num_row_groups)] == [
+        65_536,
+        65_536,
+        65_536,
+        3_392,
+    ]
+    timeline = REGISTRY.get_field_index("timeline_id")
+    for index in range(footer.num_row_groups):
+        group = footer.row_group(index)
+        assert group.sorting_columns == (pq.SortingColumn(timeline),)
+        for column in range(group.num_columns):
+            chunk = group.column(column)
+            assert chunk.compression == "ZSTD"
+            assert chunk.is_stats_set
+            assert chunk.has_column_index
+            assert chunk.has_offset_index
+
+
+def test_a_registry_declares_the_sorting_columns_its_rows_keep(tmp_path: Path) -> None:
+    def declared(rows: list[dict[str, Any]]) -> tuple[Any, ...]:
+        table = pa.Table.from_pylist(rows, schema=REGISTRY)
+        footer = pq.ParquetFile(write_registry(table, tmp_path / "r.parquet")).metadata
+        return footer.row_group(0).sorting_columns
+
+    location, id = REGISTRY.get_field_index("location"), REGISTRY.get_field_index("id")
+    assert declared(NON_EVENTS) == (
+        pq.SortingColumn(location),
+        pq.SortingColumn(id),
+    )
+    assert declared(EVENTS) == (
+        pq.SortingColumn(REGISTRY.get_field_index("timeline_id")),
+    )
+    assert declared([*NON_EVENTS, *EVENTS]) == ()
+
+
 def test_the_shared_registry_is_in_the_order_of_the_format(tmp_path: Path) -> None:
     held = pq.read_table(package_fixture_path("shared") / REGISTRY_FILE)
     reversed_rows = held.take(pa.array(range(len(held) - 1, -1, -1)))

@@ -365,6 +365,28 @@ def _in_order(table: pa.Table) -> pa.Table:
     return pa.concat_tables([non_events, events])
 
 
+_ROW_GROUP_SIZE = 65_536
+"""The most rows a row group of a written registry holds, so that a reader
+filtering by ID or timeline skips the row groups whose statistics exclude
+them."""
+
+
+def _sorting_columns(table: pa.Table) -> tuple[pq.SortingColumn, ...]:
+    """The columns every row group of a registry in the order of the format
+    is sorted by, as a Parquet file declares them: ``location``, ``id`` for
+    non-event rows alone, ``timeline_id`` for event rows alone (their next
+    key, the exact value of ``start``, is no column Parquet orders by), none
+    for both, which no one column orders."""
+    non_event = is_non_event(_strings(table, "kind"))
+    if pc.all(non_event).as_py():
+        order = [("location", "ascending"), ("id", "ascending")]
+    elif not pc.any(non_event).as_py():
+        order = [("timeline_id", "ascending")]
+    else:
+        return ()
+    return pq.SortingColumn.from_ordering(table.schema, order)
+
+
 def write_registry(rows: pa.Table, path: str | os.PathLike[str]) -> Path:
     """Write a registry file: every row, in the order of the format.
 
@@ -376,6 +398,14 @@ def write_registry(rows: pa.Table, path: str | os.PathLike[str]) -> Path:
     lacks is written null. The file states the type ``Registry`` and the
     format version in its metadata, beside the table's own, and is written
     under a name starting with ``.`` beside ``path``, then renamed over it.
+
+    The file is written in row groups of at most 65,536 rows,
+    zstd-compressed, with the statistics of every column and the page
+    index, so that a reader filtering by ID or timeline reads only the row
+    groups and pages that may hold them. It declares the columns its row
+    groups are sorted by: ``location`` and ``id`` where it holds non-event
+    rows alone, ``timeline_id`` where it holds event rows alone, none where
+    it holds both, since no column orders the two runs together.
 
     Args:
         rows: The registry's rows, every one, non-event and event rows alike.
@@ -394,7 +424,15 @@ def write_registry(rows: pa.Table, path: str | os.PathLike[str]) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(f".{target.name}")
     try:
-        pq.write_table(table.replace_schema_metadata(metadata), temporary)
+        pq.write_table(
+            table.replace_schema_metadata(metadata),
+            temporary,
+            row_group_size=_ROW_GROUP_SIZE,
+            compression="zstd",
+            write_statistics=True,
+            write_page_index=True,
+            sorting_columns=_sorting_columns(table),
+        )
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
