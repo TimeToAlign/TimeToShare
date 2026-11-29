@@ -34,8 +34,8 @@ but its ID and that event, so it has no pre-parsed table. The
 Parse table ``tables/parses.parquet`` records the three runs. The
 pre-parsed Note table ``tables/Note/`` holds each note's MIDI pitch in two
 files whose rows interleave the two manifests', and the folder of
-MatchClaims ``tables/MatchClaim/`` one file, which states one provenance for
-all its rows in its metadata. Each manifest's resources name the registry,
+MatchClaims ``tables/MatchClaim/`` one file, each of whose rows states the
+one provenance they share in its own cell. Each manifest's resources name the registry,
 with the timelines whose event rows it keeps, and the MatchClaims, with the
 timelines whose MatchClaims it reads.
 
@@ -54,7 +54,6 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import json
 import shutil
 import subprocess
 import sys
@@ -70,7 +69,6 @@ from timetoshare import SCHEMA_VERSION, dumps, validate, validate_package, with_
 from timetoshare.tables import (
     MATCH_CLAIM_SCHEMA,
     PARSE_SCHEMA,
-    PROVENANCE_METADATA_KEY,
     REGISTRY_SCHEMA,
     TYPE_METADATA_KEY,
     VERSION_METADATA_KEY,
@@ -170,12 +168,12 @@ PACKAGE: dict[str, Any] = {
 }
 """The package's ``package.yaml``."""
 
-SHARED_PROVENANCE = {
+PROVENANCE = {
     "method": "imported",
     "service": "https://example.org/aligner",
     "date": "2026-11-20",
 }
-"""The provenance the MatchClaim file states for every row."""
+"""The provenance every row of the MatchClaim file states in its cell."""
 
 
 def number(value: int | Fraction | float, number_type: str) -> dict[str, Any]:
@@ -439,7 +437,7 @@ def claim(
     start: tuple[dict[str, Any], dict[str, Any]],
     end: tuple[dict[str, Any], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """A synchronous MatchClaim between two events, provenance left to the file."""
+    """A synchronous MatchClaim between two events, of the aligner's provenance."""
 
     def anchor(pair: tuple[dict[str, Any], dict[str, Any]] | None) -> Any:
         return (
@@ -452,7 +450,7 @@ def claim(
         "start_anchor": anchor(start),
         "end_anchor": anchor(end),
         "is_synchronous": True,
-        "provenance": None,
+        "provenance": dict(PROVENANCE),
         "certainty": 1.0,
         "event_a_id": a[1],
         "event_a_name": None,
@@ -637,10 +635,7 @@ class Package:
             PARSES: _metadata("Parse"),
             PART_A_FILE: _metadata("Note"),
             PART_B_FILE: _metadata("Note"),
-            CLAIM_FILE: {
-                **_metadata("MatchClaim"),
-                PROVENANCE_METADATA_KEY: json.dumps(SHARED_PROVENANCE, sort_keys=True),
-            },
+            CLAIM_FILE: _metadata("MatchClaim"),
         }
         self.texts = {SOURCE: SOURCE_TEXT}
 

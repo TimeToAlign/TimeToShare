@@ -10,9 +10,8 @@ manifest finds its rows by the timelines its resources list, a row by its
 ID (:func:`read_table`).
 
 A file states in its metadata its type (``timetoshare:type``) and its format
-version (``timetoshare:version``); a MatchClaim file may state a provenance
-every row shares (``timetoshare:provenance``). Nothing else of a file's
-metadata is read.
+version (``timetoshare:version``). Nothing else of a file's metadata is
+read.
 """
 
 from __future__ import annotations
@@ -63,7 +62,6 @@ from .checks import (
     _held,
     _schema_problems,
     _shape,
-    _shared_provenance,
     is_non_event,
     match_claim_problems,
     parse_problems,
@@ -73,7 +71,6 @@ from .columns import (
     ELEMENT_KINDS,
     MATCH_CLAIM_SCHEMA,
     PARSE_SCHEMA,
-    PROVENANCE_METADATA_KEY,
     REGISTRY_SCHEMA,
 )
 
@@ -248,60 +245,6 @@ def _unified(files: Sequence[Path], schemas: Sequence[pa.Schema]) -> pa.Schema:
     return pa.schema([field for field, _ in fields.values()])
 
 
-def _with_shared_provenance(
-    part: pa.Table, schema: pa.Schema, file: Path, offset: int
-) -> pa.Table:
-    """A MatchClaim file's rows with the provenance its metadata states for
-    every row filled into their ``provenance``.
-
-    Raises:
-        TableError: If the file's provenance is no provenance entry, or a
-            row states its own beside it (``invalid_provenance``; the row
-            counted from ``offset``); if its ``provenance`` column is of
-            another type than the declared one, which the shared provenance
-            cannot be filled into (``schema_violation``).
-    """
-    if PROVENANCE_METADATA_KEY.encode() not in (schema.metadata or {}):
-        return part
-    cell, problem = _shared_provenance(
-        pa.schema([], metadata=schema.metadata).empty_table()
-    )
-    if problem:
-        message = f"{problem}, in '{file.name}'"
-        raise TableError(
-            TableProblem("invalid_provenance", None, ("provenance",), message)
-        )
-    if "provenance" not in part.column_names:
-        return part
-    index = part.schema.get_field_index("provenance")
-    field = part.schema.field(index)
-    declared = MATCH_CLAIM_SCHEMA.field("provenance").type
-    if _shape(field.type) != _shape(declared):
-        raise TableError(
-            TableProblem(
-                "schema_violation",
-                None,
-                ("provenance",),
-                f"the column 'provenance' is {field.type}, not {declared}, in "
-                f"'{file.name}'",
-            )
-        )
-    # One array: a filter may leave a column of no chunks, on which
-    # ``indices_nonzero`` crashes the process (pyarrow 25).
-    stated = pc.indices_nonzero(pc.is_valid(part.column(index).combine_chunks()))
-    if len(stated):
-        raise TableError(
-            TableProblem(
-                "invalid_provenance",
-                offset + stated[0].as_py(),
-                ("provenance",),
-                "the provenance is stated in the file's metadata and in the row",
-            )
-        )
-    filled = pa.repeat(pa.scalar(cell, field.type), len(part))
-    return part.set_column(index, field, filled)
-
-
 def _timeline_columns(kind: str) -> tuple[str, ...]:
     """The columns naming a row's timelines in a table of ``kind``."""
     return MATCH_CLAIM_TIMELINES if kind == "MatchClaim" else EVENT_TIMELINES
@@ -348,8 +291,7 @@ def _read(
     null, and no file reads as no row in the columns of a type the format
     declares; the filter of ``timelines`` and ``ids`` is pushed into the
     reader, and only ``columns`` (those the files hold) are read where
-    given. A MatchClaim file's shared provenance is filled into its rows
-    before the files are joined, unless only ``columns`` are read.
+    given.
     """
     schema = _unified(files, schemas) if files else _DECLARED.get(kind, pa.schema([]))
     expression = _rows_of(kind, timelines, ids)
@@ -369,16 +311,10 @@ def _read(
     if columns is not None:
         names = [name for name in columns if name in schema.names]
     dataset = ds.dataset([str(file) for file in files], schema=schema, format="parquet")
-    parts: list[pa.Table] = []
-    offset = 0
-    for fragment, file, own in zip(
-        dataset.get_fragments(), files, schemas, strict=True
-    ):
-        part = fragment.to_table(schema=schema, columns=names, filter=expression)
-        if kind == "MatchClaim" and columns is None:
-            part = _with_shared_provenance(part, own, file, offset)
-        parts.append(part)
-        offset += len(part)
+    parts = [
+        fragment.to_table(schema=schema, columns=names, filter=expression)
+        for fragment in dataset.get_fragments()
+    ]
     if parts:
         table = pa.concat_tables(parts)
     else:
@@ -417,11 +353,9 @@ def read_table(
     reader, the rows whose ``id`` is listed: a registry's rows of an ID, a
     pre-parsed table's content of some events; given both, a row is kept
     where both keep it. ``columns`` reads only those columns, of those the
-    files hold, in their order; the filters may name others. A MatchClaim
-    file's shared provenance (``timetoshare:provenance``) is filled into
-    its own rows before the files are joined, unless ``columns`` are given.
-    The order of the rows is the files' order, then each
-    file's; readers never rely on it.
+    files hold, in their order; the filters may name others. The order of
+    the rows is the files' order, then each file's; readers never rely on
+    it.
 
     The table's type is what its files state (``timetoshare:type``), else
     ``type``; where both are stated they agree. The table returned states
@@ -437,11 +371,7 @@ def read_table(
             has two Arrow types in two files (``column_type_mismatch``); if
             ``timelines`` is given and the files lack a column naming a
             row's timeline, or ``ids`` is given and they lack ``id``
-            (``schema_violation``); if a MatchClaim file's
-            provenance is unreadable or a row states its own beside it
-            (``invalid_provenance``); if a MatchClaim file stating a shared
-            provenance has a ``provenance`` column of another type than the
-            declared one (``schema_violation``).
+            (``schema_violation``).
     """
     files = table_files(path)
     schemas = [pq.read_schema(file) for file in files]

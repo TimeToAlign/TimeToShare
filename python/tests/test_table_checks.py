@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import copy
-import json
 import math
 import random
 from collections import Counter
@@ -21,7 +20,6 @@ from timetoshare.tables import (  # noqa: E402
     CHUNK_SENTINEL,
     MATCH_CLAIM_SCHEMA,
     NOMATCH_SENTINEL,
-    PROVENANCE_METADATA_KEY,
     REGISTRY_SCHEMA,
     checks,
     fixture_path,
@@ -452,27 +450,10 @@ _ROW_CHANGES: dict[str, Callable[[random.Random, list[dict]], None]] = {
     "rows": _rows,
 }
 
-_SHARED = [
-    json.dumps({"stated_by": [ACTOR], "method": "manual"}),
-    json.dumps({"date": "2026-02-30"}),
-    json.dumps({"beliefs": "x"}),
-    json.dumps({"date": 5}),
-    "{",
-    "[1]",
-]
-
 
 def _built(rng: random.Random, rows: list[dict], schema: Any, kind: str) -> Any:
     """The table of the rows, in the form the kind asks for."""
     table = pa.Table.from_pylist(rows, schema=schema)
-    if kind == "shared":
-        if rng.random() < 0.5:
-            for row in rows:
-                row["provenance"] = None
-            table = pa.Table.from_pylist(rows, schema=schema)
-        table = table.replace_schema_metadata(
-            {PROVENANCE_METADATA_KEY: rng.choice(_SHARED)}
-        )
     if kind == "chunks" and table.num_rows > 1:
         cuts = sorted(
             rng.sample(
@@ -502,7 +483,7 @@ def _built(rng: random.Random, rows: list[dict], schema: Any, kind: str) -> Any:
     return table
 
 
-_TABLE_KINDS = ("shared", "chunks", "dictionary")
+_TABLE_KINDS = ("chunks", "dictionary")
 KINDS = (*_ROW_CHANGES, *_TABLE_KINDS, "manifest")
 
 
@@ -573,7 +554,7 @@ def test_mutated_match_claim_tables() -> None:
             table, _, manifest = mutated(kind, n, _CLAIM_BASES, MATCH_CLAIM_SCHEMA)
             problems = assert_same_claim_problems(table, manifest)
             outcomes[kind]["problems" if problems else "none"] += 1
-    assert sum(sum(counts.values()) for counts in outcomes.values()) == 1_920
+    assert sum(sum(counts.values()) for counts in outcomes.values()) == 1_760
     for kind, counts in outcomes.items():
         assert counts["problems"] > 0 and counts["none"] > 0, (kind, counts)
 
@@ -581,7 +562,7 @@ def test_mutated_match_claim_tables() -> None:
 def test_mutated_registries() -> None:
     outcomes: dict[str, Counter] = {kind: Counter() for kind in KINDS}
     for kind in KINDS:
-        if kind in ("provenance", "shared"):
+        if kind == "provenance":
             continue
         for n in range(100):
             table, _, manifest = mutated(kind, n, _REGISTRY_BASES, REGISTRY_SCHEMA)

@@ -35,14 +35,12 @@ from timetoshare.tables.checks import (
     _present,
     _provenance_problem,
     _schema_problems,
-    _shared_provenance,
 )
 from timetoshare.tables.columns import (
     COORDINATE_KEYS,
     MATCH_CLAIM_REQUIRED,
     MATCH_CLAIM_SCHEMA,
     NON_EVENT_KINDS,
-    PROVENANCE_METADATA_KEY,
     REGISTRY_EVENT_REQUIRED,
     REGISTRY_REQUIRED,
     REGISTRY_SCHEMA,
@@ -318,23 +316,13 @@ def match_claim_problems(
     if problems:
         return problems
     problems.extend(_ids(rows))
-    shared = PROVENANCE_METADATA_KEY.encode() in (table.schema.metadata or {})
     context = None if manifest is None else manifest.get("@context")
-    _, problem = _shared_provenance(table, context)
-    if problem:
-        problems.append(
-            TableProblem("invalid_provenance", None, ("provenance",), problem)
-        )
     axes = _Axes(manifest)
     for index, row in enumerate(rows):
         problems.extend(_claim_problems(index, row, axes))
         cell = row["provenance"]
         if cell is not None:
-            problem = (
-                "the provenance is stated in the file's metadata and in the row"
-                if shared
-                else _provenance_problem(_present(cell), "the provenance", context)
-            )
+            problem = _provenance_problem(_present(cell), "the provenance", context)
             if problem:
                 problems.append(
                     TableProblem("invalid_provenance", index, ("provenance",), problem)

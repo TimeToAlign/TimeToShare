@@ -4,7 +4,6 @@ MatchClaims to anchors" in README.md)."""
 
 from __future__ import annotations
 
-import json
 from fractions import Fraction
 from typing import Any
 
@@ -16,7 +15,6 @@ pq = pytest.importorskip("pyarrow.parquet")
 from timetoshare import BELIEF_STATES, DEFAULT_BELIEFS, loads  # noqa: E402
 from timetoshare.tables import (  # noqa: E402
     MATCH_CLAIM_SCHEMA,
-    PROVENANCE_METADATA_KEY,
     AlignmentAnchor,
     TimelineCoordinate,
     alignment_anchors,
@@ -261,17 +259,14 @@ def test_the_belief_filter_compares_actors_as_iris() -> None:
     ) == potential_matchstamps(table, ACTOR, ["unlikely"])
 
 
-def test_the_belief_filter_reads_a_provenance_shared_by_every_row() -> None:
+def test_a_row_stating_no_provenance_holds_no_belief() -> None:
     rows = _table().to_pylist()[:2]
     for row in rows:
         row["provenance"] = None
-    shared = {"beliefs": [{"actor": ACTOR, "belief": "false", "date": "2026-11-21"}]}
-    table = pa.Table.from_pylist(
-        rows, schema=MATCH_CLAIM_SCHEMA
-    ).replace_schema_metadata({PROVENANCE_METADATA_KEY: json.dumps(shared)})
-    assert believed_rows(table, ACTOR) == []
+    table = pa.Table.from_pylist(rows, schema=MATCH_CLAIM_SCHEMA)
+    assert believed_rows(table, ACTOR) == [0, 1]
+    assert believed_rows(table, ACTOR, ["false"]) == []
     assert believed_rows(table) == [0, 1]
-    assert alignment_anchors(table, ACTOR) == {}
 
 
 ORCID = {"orcid": "https://orcid.org/"}

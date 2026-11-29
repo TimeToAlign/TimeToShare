@@ -35,7 +35,6 @@ from timetoshare import (  # noqa: E402
 from timetoshare.tables import (  # noqa: E402
     MATCH_CLAIM_SCHEMA,
     NON_EVENT_KINDS,
-    PROVENANCE_METADATA_KEY,
     REGISTRY_SCHEMA,
     TYPE_METADATA_KEY,
     VERSION_METADATA_KEY,
@@ -352,7 +351,7 @@ def test_the_expected_reads_are_stated() -> None:
     }
 
 
-def test_a_folder_fills_in_the_provenance_its_file_shares() -> None:
+def test_a_folder_reads_the_provenance_each_row_states() -> None:
     table = read_table(SHARED / "tables" / "MatchClaim")
     assert (
         table.column("provenance").to_pylist()
@@ -556,41 +555,6 @@ def test_the_type_of_a_table(tmp_path: Path) -> None:
     assert sorted(table.column("id").to_pylist()) == ["note_1", "note_3"]
 
 
-def test_a_row_stating_provenance_beside_its_file(tmp_path: Path) -> None:
-    folder = _copied(tmp_path) / "tables" / "MatchClaim"
-
-    def stated(table: Any) -> Any:
-        rows = table.to_pylist()
-        rows[0]["provenance"] = {**(rows[0]["provenance"] or {}), "method": "manual"}
-        return pa.Table.from_pylist(rows, schema=MATCH_CLAIM_SCHEMA)
-
-    _rewrite(folder / "part_a.parquet", stated)
-    assert _table_refusal(lambda: read_table(folder)) == (
-        "invalid_provenance",
-        0,
-        ("provenance",),
-        "the provenance is stated in the file's metadata and in the row",
-    )
-
-
-def test_a_provenance_column_of_another_type_is_refused(tmp_path: Path) -> None:
-    folder = _copied(tmp_path) / "tables" / "MatchClaim"
-
-    def as_strings(table: Any) -> Any:
-        index = table.schema.get_field_index("provenance")
-        strings = pa.array(["manual"] * len(table), pa.string())
-        return table.set_column(index, pa.field("provenance", pa.string()), strings)
-
-    _rewrite(folder / "part_a.parquet", as_strings)
-    declared = MATCH_CLAIM_SCHEMA.field("provenance").type
-    assert _table_refusal(lambda: read_table(folder)) == (
-        "schema_violation",
-        None,
-        ("provenance",),
-        f"the column 'provenance' is string, not {declared}, in 'part_a.parquet'",
-    )
-
-
 def test_timelines_need_the_column_naming_a_rows_timeline(tmp_path: Path) -> None:
     package = _copied(tmp_path)
     # A pre-parsed table holds no timeline: its rows are read by ID.
@@ -657,16 +621,12 @@ _NO_MATCH_CLAIM = {
 }
 
 
-def test_a_filter_keeping_no_match_claim_of_a_shared_provenance() -> None:
+def test_a_filter_keeping_no_match_claim() -> None:
     folder = SHARED / "tables" / "MatchClaim"
-    assert (
-        PROVENANCE_METADATA_KEY.encode()
-        in pq.read_schema(folder / "part_a.parquet").metadata
-    )
     assert _read_in_a_child(folder, ["clt_3"]) == _NO_MATCH_CLAIM
 
 
-def test_a_match_claim_file_of_a_shared_provenance_without_rows(
+def test_a_match_claim_file_without_rows(
     tmp_path: Path,
 ) -> None:
     path = tmp_path / "empty.parquet"
@@ -1478,7 +1438,10 @@ def test_the_fixture_files_are_the_scripts() -> None:
         metadata = pq.read_schema(SHARED / name).metadata
         assert metadata[TYPE_METADATA_KEY.encode()] == kind.encode()
         assert metadata[VERSION_METADATA_KEY.encode()] == b"0.2.0"
-        assert (PROVENANCE_METADATA_KEY.encode() in metadata) is (kind == "MatchClaim")
+        assert sorted(key for key in metadata if key.startswith(b"timetoshare:")) == [
+            TYPE_METADATA_KEY.encode(),
+            VERSION_METADATA_KEY.encode(),
+        ]
     rows = pq.read_table(SHARED / "registry.parquet").to_pylist()
     assert len(rows) == 33
     kinds = [row["kind"] in NON_EVENT_KINDS for row in rows]

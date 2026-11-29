@@ -2970,12 +2970,11 @@ extraction's are without fontTools. What proves them:
   NOMATCH row with an anchor, a conceptual row (two events, not
   synchronous) with an anchor, a synchronous row without `start_anchor`,
   an `end_anchor` without a start (`claim_anchors`); a certainty outside
-  [0, 1] (`invalid_certainty`); a provenance entry, a row's cell (a null
-  member being an absent one) or the file's, that is no entry of the
-  provenance schema, checked by the schema itself and its first problem
-  chosen by the validators' one path rule, its message `<the provenance |
-  the file's provenance> <JSON pointer into the entry>: <the schema's
-  message>`: an empty `stated_by`, a repeated `basis`, a date not written
+  [0, 1] (`invalid_certainty`); a row's provenance cell (a null
+  member being an absent one) that is no entry of the provenance schema,
+  checked by the schema itself and its first problem chosen by the
+  validators' one path rule, its message `the provenance <JSON pointer
+  into the entry>: <the schema's message>`: an empty `stated_by`, a repeated `basis`, a date not written
   `YYYY-MM-DD`, a `method` neither a word nor an IRI, a `match` word
   outside the schema's, a belief word outside `BELIEFS`, a belief without
   date or actor; then a key the schema does not declare (`'status' is no
@@ -2986,11 +2985,10 @@ extraction's are without fontTools. What proves them:
   one belief`, the manifest's message), against a manifest also the actor
   written once compactly (`orcid:…`, under a `@context` declaring
   `orcid`) and once absolutely, which without the manifest, its context
-  unknown, is no problem (`invalid_provenance`); the file's
-  provenance that is no JSON text, no object, or whose members have the
-  wrong type (`{"beliefs": "x"}`, `{"date": 5}`, `{"stated_by": 5}`) is
-  reported, never raised; provenance stated both in the file's
-  metadata (`timetoshare:provenance`) and in a row (`invalid_provenance`);
+  unknown, is no problem (`invalid_provenance`); a row whose
+  provenance cell is null states no provenance and is admitted, whatever a
+  file's metadata holds (a key `timetoshare:provenance` there, even one
+  holding no JSON text, is not read: provenance lies in the rows alone);
   one timeline's cells in two units or number types within a table
   (`axis_mismatch`). A Projection's registry row whose `projection_of`
   lacks a member (null or empty: `the projected event has no event_id`)
@@ -3332,10 +3330,10 @@ What proves them (`test_packages.py`, needs pyarrow):
   and `Projection`, since a non-event row's timeline is null or not
   listed. Each table read states its type alone in its metadata
   (`timetoshare:type`), and passes the table check against its manifest. Every MatchClaim read holds
-  the file's provenance in its `provenance` cell, `{method: imported,
+  the provenance its row states in its `provenance` cell, `{method: imported,
   service: https://example.org/aligner, date: 2026-11-20}`, the other
-  members null, so no reader of a folder loses the provenance a file
-  shares. A MatchClaim with either timeline listed is kept: given
+  members null, and each file of the fixture states in its metadata its
+  type and version and no other `timetoshare:` key. A MatchClaim with either timeline listed is kept: given
   `["dpt_1"]` alone, Bach's MatchClaims are still `claim_1`, `claim_2`,
   `claim_5`. Without `timelines` every row is read (five MatchClaims, seven
   pre-parsed notes, 33 registry rows), and given `[]` none. `ids`
@@ -3357,11 +3355,9 @@ What proves them (`test_packages.py`, needs pyarrow):
   `part_e.parquet`, added in a copy, are passed over, and the copy reads
   the same rows. A single file is read as itself.
 - **A filter keeping no row of a MatchClaim file reads no row.** The
-  shared MatchClaim folder, whose file states a shared provenance, read
-  for `clt_3`, Handel's child, which no MatchClaim names, gives zero rows
+  shared MatchClaim folder read for `clt_3`, Handel's child, which no MatchClaim names, gives zero rows
   in exactly the declared MatchClaim columns, the type alone in its
-  metadata; a MatchClaim file stating a shared provenance and holding no
-  row, read whole, gives zero rows as well. Both once crashed the process
+  metadata; a MatchClaim file holding no row, read whole, gives zero rows as well. Both once crashed the process
   in pyarrow 25 (the filter left a column of no chunks, whose valid rows
   were searched), so each runs in a child Python process: a regression
   fails its test, with the child's exit status and error output, instead
@@ -3375,15 +3371,7 @@ What proves them (`test_packages.py`, needs pyarrow):
   not MatchClaim`), two files stating two types (`'part_a.parquet' holds
   the type Note and 'part_b.parquet' the type MatchClaim`), a file
   stating none without a `type` given (`the table names no type: no file
-  states 'timetoshare:type'`); a MatchClaim row stating its own
-  provenance beside the file's (`invalid_provenance`, row 0, `the
-  provenance is stated in the file's metadata and in the row`); a
-  MatchClaim file stating a shared provenance whose `provenance` column is
-  of another type, strings, so that the provenance cannot be filled in
-  (`schema_violation`, column `provenance`, `the column 'provenance' is
-  string, not …, in 'part_a.parquet'`, the declared type as Arrow prints
-  it), where a reader
-  ignoring it would lose the provenance silently; `timelines` given for
+  states 'timetoshare:type'`); `timelines` given for
   files without the column naming a row's timeline, a pre-parsed table
   among them (`schema_violation`, column `timeline_id`, `the table has no
   column 'timeline_id'`), and `ids` given for files without `id` (column
@@ -3647,7 +3635,7 @@ with the same message. What proves it (`test_table_checks.py`):
   registry row's, a Projection's `projection_of` among them, the
   succession rule) are its own, and the helpers the change left as they were (the
   schema shape check, the message of an ID, an axis or a number, the check
-  of a provenance entry and of the file's) are imported from the package,
+  of a provenance entry) are imported from the package,
   so the comparison is of the rules, their order and the cells they read,
   while the wording is pinned by the exact messages of `test_tables.py`.
   The reserved-ID rule of an `id` takes its message from the package's
@@ -3689,8 +3677,8 @@ with the same message. What proves it (`test_table_checks.py`):
   (`a coordinate in samples (int) on the timeline 'dpt_1' in None (int)`).
   A check that reads a timeline no row reaches, or compares a null unit as
   a column value (null equal to everything), fails here.
-- **Seeded mutations.** 1,920 MatchClaim tables (160 per kind) and 1,000
-  registries (100 per kind; the two provenance kinds do not apply to
+- **Seeded mutations.** 1,760 MatchClaim tables (160 per kind) and 1,000
+  registries (100 per kind; the provenance kind does not apply to
   them), each drawn from its own stream
   `random.Random("20261122-tables-<kind>-<n>")` from a fixture table or an
   inline one (the inline MatchClaims also with a provenance in every row,
@@ -3715,8 +3703,7 @@ with the same message. What proves it (`test_table_checks.py`):
   value; a bad provenance (an empty `stated_by`, a date that is no day, a
   word outside the schema's, an actor holding two beliefs written once
   compactly and once absolutely, a null belief) beside cells repeated
-  across rows, so that one distinct cell stands for many rows; the file's
-  provenance stated beside the rows' or malformed; the rows reordered, cut
+  across rows, so that one distinct cell stands for many rows; the rows reordered, cut
   to none or to one, or a row repeated; the manifest given (never left out
   for this kind) with a bad timeline of the pool above added unnamed, or
   put in place of a timeline the rows name; the columns cut into chunks of

@@ -46,7 +46,6 @@ from timetoshare.tables import (  # noqa: E402
     PARSE_REQUIRED,
     PARSE_SCHEMA,
     PROVENANCE_KEYS,
-    PROVENANCE_METADATA_KEY,
     PROVENANCE_TYPE,
     REGISTRY_COLUMNS,
     REGISTRY_EVENT_REQUIRED,
@@ -1410,26 +1409,6 @@ def test_one_actor_under_two_spellings_is_refused_against_the_manifest() -> None
         f"the provenance #/beliefs/1/actor: '{ACTOR}' already holds belief 0 of "
         "this entry; an actor holds one belief"
     )
-    rows = changed(CLAIMS, put(0, "provenance", value=None))
-    shared = json.dumps(
-        {
-            "beliefs": [
-                {"actor": b["actor"], "belief": b["belief"], "date": b["date"]}
-                for b in TWO_SPELLINGS
-            ]
-        }
-    )
-    table = claims_table(rows, **{PROVENANCE_METADATA_KEY: shared})
-    assert match_claim_problems(table) == []
-    assert found(match_claim_problems(table, CONTEXT_MANIFEST)) == [
-        ("invalid_provenance", None, ("provenance",))
-    ]
-    with pytest.raises(TableError) as error:
-        check_match_claims(table, CONTEXT_MANIFEST)
-    assert str(error.value) == (
-        f"the file's provenance #/beliefs/1/actor: '{ACTOR}' already holds belief "
-        "0 of this entry; an actor holds one belief"
-    )
 
 
 def test_a_number_type_the_unit_does_not_admit_needs_no_manifest() -> None:
@@ -1496,78 +1475,24 @@ def test_a_virtual_timeline_of_the_manifest_is_known() -> None:
     ]
 
 
-SHARED = {
-    PROVENANCE_METADATA_KEY: json.dumps({"method": "imported", "date": "2026-11-20"})
-}
-
-
-def test_a_provenance_shared_by_every_row_is_stated_once() -> None:
+def test_a_row_stating_no_provenance_is_admitted() -> None:
     rows = changed(CLAIMS, put(0, "provenance", value=None))
-    table = claims_table(rows, **SHARED)
+    table = claims_table(rows)
+    assert match_claim_problems(table) == []
     assert match_claim_problems(table, MANIFEST) == []
-    shared = dict.fromkeys(PROVENANCE_KEYS) | {
-        "method": "imported",
-        "date": "2026-11-20",
-    }
-    assert row_provenance(table) == [shared] * 4
+    stated = row_provenance(claims_table(CLAIMS))
+    assert stated[0] is not None
+    assert row_provenance(table) == [None, *stated[1:]]
 
 
-def test_a_provenance_stated_in_the_file_and_in_a_row() -> None:
-    table = claims_table(CLAIMS, **SHARED)
-    assert found(match_claim_problems(table)) == [
-        ("invalid_provenance", 0, ("provenance",))
-    ]
-    with pytest.raises(TableError) as error:
-        check_match_claims(table)
-    assert str(error.value) == (
-        "the provenance is stated in the file's metadata and in the row"
-    )
-
-
-@pytest.mark.parametrize(
-    ("text", "message"),
-    [
-        ("{", "the file's provenance is no JSON text"),
-        ("[]", "the file's provenance is no object"),
-        (
-            '{"status": "confirmed"}',
-            "the file's provenance #: 'status' is no key of a provenance entry",
-        ),
-        (
-            '{"beliefs": [{"actor": "https://example.org/a", "belief": "true", '
-            '"date": "2026-11-20", "weight": 1}]}',
-            "the file's provenance #/beliefs/0: 'weight' is no key of a belief",
-        ),
-        (
-            '{"match": "same"}',
-            "the file's provenance #/match: 'same' is not one of "
-            "['exact', 'close', 'broad', 'narrow', 'related']",
-        ),
-        (
-            '{"beliefs": "x"}',
-            "the file's provenance #/beliefs: 'x' is not of type 'array'",
-        ),
-        ('{"date": 5}', "the file's provenance #/date: 5 is not of type 'string'"),
-        (
-            '{"stated_by": 5}',
-            "the file's provenance #/stated_by: 5 is not of type 'array'",
-        ),
-        (
-            '{"date": "2026-02-30"}',
-            "the file's provenance #/date: '2026-02-30' is no Gregorian calendar date "
-            "written YYYY-MM-DD",
-        ),
-    ],
-)
-def test_a_malformed_shared_provenance(text: str, message: str) -> None:
+def test_a_provenance_in_the_files_metadata_is_not_read() -> None:
     rows = changed(CLAIMS, put(0, "provenance", value=None))
-    table = claims_table(rows, **{PROVENANCE_METADATA_KEY: text})
-    assert found(match_claim_problems(table)) == [
-        ("invalid_provenance", None, ("provenance",))
-    ]
-    with pytest.raises(TableError) as error:
-        check_match_claims(table)
-    assert str(error.value) == message
+    metadata = {"timetoshare:provenance": '{"method": "imported"}'}
+    table = claims_table(rows, **metadata)
+    assert match_claim_problems(table) == []
+    assert row_provenance(table) == row_provenance(claims_table(rows))
+    table = claims_table(CLAIMS, **{"timetoshare:provenance": "{"})
+    assert match_claim_problems(table) == []
 
 
 # Further columns

@@ -57,7 +57,6 @@ __all__ = [
     "NUMBER_TYPE",
     "PROJECTION_OF_TYPE",
     "PROVENANCE_KEYS",
-    "PROVENANCE_METADATA_KEY",
     "PROVENANCE_TYPE",
     "REGISTRY_COLUMNS",
     "REGISTRY_EVENT_REQUIRED",
@@ -196,9 +195,6 @@ ANCHOR_TYPE = _arrow_type("anchor")
 
 PROVENANCE_TYPE = _arrow_type("provenance")
 """A row's provenance, the members of :data:`PROVENANCE_KEYS` with their types."""
-
-PROVENANCE_METADATA_KEY = "timetoshare:provenance"
-"""The schema-metadata key holding, as JSON, a provenance shared by every row."""
 
 PROJECTION_OF_TYPE = _arrow_type("projection_of")
 """The event a Projection stands for, by its timeline and its ID: the type of

@@ -8,7 +8,6 @@ kept and never checked.
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from collections.abc import Collection, Mapping
@@ -37,7 +36,6 @@ from .columns import (
     PARSE_REQUIRED,
     PARSE_SCHEMA,
     PROVENANCE_KEYS,
-    PROVENANCE_METADATA_KEY,
     REGISTRY_EVENT_REQUIRED,
     REGISTRY_REQUIRED,
     REGISTRY_SCHEMA,
@@ -264,43 +262,10 @@ def _provenance_problem(
     return None
 
 
-def _shared_provenance(
-    table: pa.Table, context: Mapping[str, Any] | None = None
-) -> tuple[dict[str, Any] | None, str | None]:
-    """The provenance the file's metadata states for every row, and a problem.
-
-    The entry is checked as a row's is, and returned with every member,
-    an absent one ``None``, as a row's cell holds it.
-    """
-    metadata = table.schema.metadata or {}
-    text = metadata.get(PROVENANCE_METADATA_KEY.encode())
-    if text is None:
-        return None, None
-    try:
-        entry = json.loads(text)
-    except ValueError:
-        return None, "the file's provenance is no JSON text"
-    if not isinstance(entry, dict):
-        return None, "the file's provenance is no object"
-    problem = _provenance_problem(entry, "the file's provenance", context)
-    if problem:
-        return None, problem
-    cell = {key: entry.get(key) for key in PROVENANCE_KEYS}
-    if cell["beliefs"] is not None:
-        cell["beliefs"] = [
-            {key: belief.get(key) for key in BELIEF_KEYS} for belief in cell["beliefs"]
-        ]
-    return cell, None
-
-
 def row_provenance(table: pa.Table) -> list[dict[str, Any] | None]:
-    """The provenance of every row of a checked MatchClaim table: its own, or
-    the file's where the row states none."""
-    shared, _ = _shared_provenance(table)
-    return [
-        cell if cell is not None else shared
-        for cell in table.column("provenance").to_pylist()
-    ]
+    """The provenance of every row of a checked MatchClaim table, its
+    ``provenance`` cell; ``None`` where the row states none."""
+    return table.column("provenance").to_pylist()
 
 
 # The rules are computed over whole columns. Python reads only the cells a
@@ -959,25 +924,11 @@ def _combined(parts: list[pa.Array]) -> pa.Array:
 def _row_provenance_problems(
     found: _Found,
     cells: pa.Array,
-    shared: bool,
     context: Mapping[str, Any] | None,
 ) -> None:
-    """The provenance of each row, at place 13: none beside the file's, and
-    each a provenance entry; each distinct cell is checked once."""
+    """The provenance of each row that states one, at place 13: a provenance
+    entry; each distinct cell is checked once, a null cell not at all."""
     present = pc.is_valid(cells)
-    if shared:
-        for row in _rows(present):
-            found.add(
-                row,
-                13,
-                TableProblem(
-                    "invalid_provenance",
-                    row,
-                    ("provenance",),
-                    "the provenance is stated in the file's metadata and in the row",
-                ),
-            )
-        return
     codes = _codes(cells)
     stated = _indices(present)
     first = _firsts(_dense(codes.take(stated)))
@@ -1025,15 +976,9 @@ def match_claim_problems(
         return problems
     found = _Found()
     _id_problems(found, _array(table, "id"))
-    shared = PROVENANCE_METADATA_KEY.encode() in (table.schema.metadata or {})
     context = None if manifest is None else manifest.get("@context")
-    _, problem = _shared_provenance(table, context)
-    if problem:
-        found.add(
-            -1, 0, TableProblem("invalid_provenance", None, ("provenance",), problem)
-        )
     _claim_problems(found, table, None if manifest is None else _Manifest(manifest))
-    _row_provenance_problems(found, _array(table, "provenance"), shared, context)
+    _row_provenance_problems(found, _array(table, "provenance"), context)
     return found.problems()
 
 
