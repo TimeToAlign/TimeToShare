@@ -339,7 +339,7 @@ replaced, at the selector's `element` and at an address's `part`
 
 ## Shared rejection cases
 
-Each of the 258 cases (`validate.test.ts`), found by its name whatever
+Each of the 257 cases (`validate.test.ts`), found by its name whatever
 its extension and read by `loads`, is stored as the writers write it,
 byte for byte (a canonical YAML text is `dumps`'s bytes, a JSON text the
 bytes of `dumps` in pretty JSON) and raises
@@ -371,6 +371,24 @@ very value, an integer an integer and a list a list in its order, from
 `dumps` writes in each of the three serializations. The generated type
 admits both forms (`types.test.ts`): a `MeasureMapRow` takes `volta: 2`
 and `volta: [1, 3]`, and neither an empty list nor a string.
+
+A MeasureMap row's `offset_within_measure` is kept as the source states
+it, 0 included (the Python README's "What proves the rules" describes the
+acceptance case `measure_map_row_offset_within_measure_zero` under
+`fixtures/acceptances/0.2.0/`). The same file is read here
+(`validate.test.ts`): it is what `dumps` writes of what `loads` reads, its
+keys are `manifest` and `reason`, its rows state `[3, 1]`, `0` and no
+offset, and its manifest validates with no unknown key and the one warning
+`context_absent`. With `0` and with `[0, 1]` in the second row, the row
+reads back with that very value, as compact JSON spells it, from
+`minimal`, `complete`, `canonicalOrder` and from `loads` of the text
+`dumps` writes in each of the three serializations, the first row's
+`[3, 1]` beside it and the third still without the key; `-1` there is one
+`schema` problem at the `offset_within_measure` and `[-1, 4]` one at its
+member 0, each worded `-1 is less than the minimum of 0`, as in Python.
+The generated type (`types.test.ts`) admits `offset_within_measure: 0` and
+`[0, 1]`. The schema test (`schema.test.ts`) pins that the property is a
+`NumberNonnegative`.
 
 The path rule is the Python README's ("One path rule for both
 validators"): the deepest leaf, then the path that comes first element by

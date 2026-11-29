@@ -184,7 +184,6 @@ const REJECTIONS = [
   "matchstamp_not_connected",
   "measure_map_id_is_timeline_id",
   "measure_map_row_actual_length_negative",
-  "measure_map_row_offset_within_measure_zero",
   "measure_map_row_qstamp_negative",
   "measure_map_row_qstamp_string",
   "measure_map_row_volta_empty",
@@ -825,6 +824,92 @@ describe("a MeasureMap row's volta", () => {
       expect(voltaOf(written, 2)).toBe(text);
       expect(voltaOf(written, 3)).toBe("[2]");
     }
+  });
+});
+
+describe("a MeasureMap row's offset_within_measure", () => {
+  const file = resolve(
+    repositoryRoot,
+    "fixtures",
+    "acceptances",
+    "0.2.0",
+    "measure_map_row_offset_within_measure_zero.yaml",
+  );
+  const text = readFileSync(file, "utf8");
+  const OFFSET: readonly (string | number)[] = [
+    "measure_maps",
+    0,
+    "rows",
+    1,
+    "offset_within_measure",
+  ];
+
+  /** The rows of the first MeasureMap of `value`. */
+  function rowsOf(value: unknown): JsonObject[] {
+    return ((value as JsonObject).measure_maps as JsonObject[])[0]?.rows as JsonObject[];
+  }
+
+  /** The acceptance case's manifest with `offset` (JSON text) in the second row. */
+  function withOffset(offset: string): JsonObject {
+    const value = (loads(text) as JsonObject).manifest as JsonObject;
+    (rowsOf(value)[1] as JsonObject).offset_within_measure = parseJson(offset);
+    return value;
+  }
+
+  it("is accepted as 0 and written as stated", () => {
+    expectWrittenAsStored(text);
+    const testCase = loads(text) as JsonObject;
+    expect(Object.keys(testCase).sort()).toEqual(["manifest", "reason"]);
+    const value = testCase.manifest as JsonObject;
+    expect(
+      rowsOf(value)
+        .slice(0, 3)
+        .map((row) =>
+          "offset_within_measure" in row ? compactJson(row.offset_within_measure as Json) : null,
+        ),
+    ).toEqual(["[3,1]", "0", null]);
+    timetoshare.validate(value);
+    expect(timetoshare.unknownKeys(value)).toEqual([]);
+    expect(timetoshare.manifestWarnings(value)).toEqual([
+      { code: "context_absent", path: [], message: "the manifest has no @context" },
+    ]);
+  });
+
+  it.each(["0", "[0,1]"])("keeps a stated offset of zero as written: %s", (offset) => {
+    const value = withOffset(offset);
+    timetoshare.validate(value);
+    const read = [
+      timetoshare.minimal(value),
+      timetoshare.complete(value),
+      timetoshare.canonicalOrder(value),
+      ...timetoshare.SERIALIZATIONS.map((serialization) => loads(dumps(value, { serialization }))),
+    ];
+    expect(read.length).toBe(6);
+    for (const written of read) {
+      const rows = rowsOf(written);
+      expect(compactJson(rows[1]?.offset_within_measure as Json)).toBe(offset);
+      expect(compactJson(rows[0]?.offset_within_measure as Json)).toBe("[3,1]");
+      expect("offset_within_measure" in (rows[2] as JsonObject)).toBe(false);
+    }
+  });
+
+  it.each([
+    ["-1", OFFSET],
+    ["[-1,4]", [...OFFSET, 0]],
+  ])("refuses a negative offset: %s", (offset, path) => {
+    try {
+      timetoshare.validate(withOffset(offset));
+    } catch (error) {
+      expect(error).toBeInstanceOf(SchemaValidationError);
+      const { code, path: reported, detail } = error as SchemaValidationError;
+      expect([code, reported, detail]).toEqual([
+        "schema",
+        path,
+        "-1 is less than the minimum of 0",
+      ]);
+      return;
+    }
+    throw new Error(`${offset} was accepted`);
   });
 });
 

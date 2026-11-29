@@ -40,4 +40,12 @@ describe("the generated types", () => {
     const word: MeasureMapRow = { count: 3, volta: "1" };
     expect([single, several, none, word].length).toBe(4);
   });
+
+  it("take a row's stated offset of 0 as a number or a Fraction pair", () => {
+    const bare: MeasureMapRow = { count: 3, offset_within_measure: 0 };
+    const pair: MeasureMapRow = { count: 3, offset_within_measure: [0, 1] };
+    // @ts-expect-error an offset is a Number
+    const word: MeasureMapRow = { count: 3, offset_within_measure: "0" };
+    expect([bare, pair, word].length).toBe(3);
+  });
 });

@@ -106,6 +106,8 @@ rejection cases that use them (`test_schema.py`):
   `secondary`, and `Selector.alternate` is a boolean. The four
   measure views fix `source_unit` to `quarters` and `target_unit` to
   `floating_measures` (`FloatingMeasureMap`) or null (the other three).
+  A `MeasureMapRow`'s `offset_within_measure` is a `NumberNonnegative`,
+  so a stated 0 is admitted (section "What proves the rules").
 - **The unit table.** `TimeUnit` is a string whose `oneOf` holds one
   `{const, description}` per unit and no `enum`. The consts, in order, are
   exactly the keys of `UNITS`, and each description begins
@@ -768,6 +770,31 @@ fourth row's `[2]` beside it) from `minimal`, `complete`,
 `canonical_order` and from `loads` of the text `dumps` writes in each
 of the three serializations. No function of the package expands or
 compresses rows, so these are all the readers and writers a row passes.
+
+**A MeasureMap row's `offset_within_measure` is kept as the source states
+it, 0 included.** The schema admits a non-negative Number; a stated 0 says
+that the row begins where its measure begins, an absent offset that the
+source states none, and the two are different statements. What would
+prove it wrong: 0 refused (a source stating it, a DCML table's `mc_offset`
+of every full bar, is then lost on a round trip), a negative offset
+admitted, or a reader or writer that drops a stated 0 or spells it
+otherwise (`0` as `[0, 1]`, `[0, 1]` as `0`). The acceptance case
+`fixtures/acceptances/0.2.0/measure_map_row_offset_within_measure_zero.yaml`,
+`{manifest, reason}` in canonical YAML, holds the manifest of the
+MeasureMap rejection cases in the complete form with `0` at the second
+row's `offset_within_measure` (its first row states `[3, 1]`, its third
+none). What proves it (`test_validate.py`): the file is what `dumps`
+writes of what `loads` reads; its manifest validates, reports no unknown
+key, and warns only `context_absent`, as every manifest without
+`@context`; and
+with `0` and with `[0, 1]` at that place the second row reads back with
+that very value (an integer stays an integer, a pair a pair), the first
+row's `[3, 1]` beside it and the third still without the key, from
+`minimal`, `complete`, `canonical_order` and from `loads` of the text
+`dumps` writes in each of the three serializations. The bound on the other
+side: `-1` at that place is one `schema` problem at the
+`offset_within_measure` and `[-1, 4]` one at its member 0, each worded
+`-1 is less than the minimum of 0`.
 
 **Each semantic rule has the smallest inline document with exactly one
 problem** (`test_identity.py`, `test_segment_lines.py`), whose path and

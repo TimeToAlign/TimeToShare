@@ -313,6 +313,9 @@ describe("the schema document", () => {
       expect(defs[name]?.allOf, name).toEqual([{ $ref: "#/$defs/MeasureView" }]);
       expect(properties(name).target_unit?.const, name).toBe(unit);
     }
+    expect(properties("MeasureMapRow").offset_within_measure?.$ref).toBe(
+      "#/$defs/NumberNonnegative",
+    );
   });
 
   it("takes exactly one of an elision's three width forms", () => {

@@ -276,8 +276,9 @@ two extensions: `volta`, the pass a volta bracket is played in, an
 integer from 1, or a non-empty list of distinct such passes where the
 bracket stands for several (a bracket printed "1, 3" is `[1, 3]`), kept as
 written (no reader turns `1` into `[1]` or `[1]` into `1`), and `offset_within_measure`, where
-the row begins inside its nominal measure in quarter notes. Lengths are
-strictly positive and `qstamp` is non-negative; exact Fraction pairs are
+the row begins inside its nominal measure in quarter notes, as the source
+states it (a stated 0 is kept; absent, the source states none). Lengths are
+strictly positive, `qstamp` and `offset_within_measure` non-negative; exact Fraction pairs are
 permitted wherever the standard uses JSON numbers. A measure view's
 `measure_map` must name an entry of `measure_maps`, which both validators
 check after the schema.
@@ -3976,9 +3977,10 @@ repositories to it, and its secrets on GitHub's free plan.
 
 The [fixture guide](fixtures/README.md) describes the generated manifests
 and the drawings, the hand-authored rejection cases, the warning cases,
-and the acceptance table of own-axis values
+the acceptance table of own-axis values
 (`fixtures/acceptances/0.2.0/numbers.yaml`, [Values on a timeline's own
-axis](#values-on-a-timelines-own-axis)).
+axis](#values-on-a-timelines-own-axis)) and the accepted manifest of a
+MeasureMap row stating `offset_within_measure` 0.
 Every accepted fixture is written in canonical YAML (`.yaml`), the complete
 form beside its minimal twin (`.minimal.yaml`). The manifests are emitted
 only by timetoalign through the catalogue of builders in

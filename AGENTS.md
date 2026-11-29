@@ -50,7 +50,8 @@ These rules apply to every contributor, human or automated.
   emitted, the values every tool that mints IDs checks its minter
   against), hand-authored rejection cases under `fixtures/rejections/<version>/`,
   hand-authored warning cases under `fixtures/warnings/<version>/`, the
-  hand-authored acceptance table of own-axis values under
+  hand-authored acceptance table of own-axis values and the accepted
+  manifest of a MeasureMap row stating `offset_within_measure` 0 under
   `fixtures/acceptances/<version>/`, and the hand-authored cases of a
   manifest that breaks the schema twice under
   `fixtures/precedence/<version>/cases.yaml` (which problem is reported
@@ -168,7 +169,7 @@ These rules apply to every contributor, human or automated.
   not determine is a defect of the README.
 - Author rejection cases under `fixtures/rejections/` by hand, one rule per
   case, warning cases under `fixtures/warnings/`, the acceptance table
-  under `fixtures/acceptances/` and the cases of several problems under
+  and the accepted manifest under `fixtures/acceptances/` and the cases of several problems under
   `fixtures/precedence/` by hand; the fixture script emits none of them.
 - Regenerate `js/src/generated/` after changing the schema or font metrics.
   The generated TypeScript files belong in this repository.

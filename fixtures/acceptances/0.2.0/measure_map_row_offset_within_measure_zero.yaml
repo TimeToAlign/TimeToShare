@@ -1,4 +1,3 @@
-code: schema
 manifest:
   groups: []
   measure_maps:
@@ -326,6 +325,4 @@ manifest:
       regions: []
       unit: quarters
   timetoshare: "0.2.0"
-message: "0 is less than or equal to the minimum of 0"
-path: [measure_maps, 0, rows, 1, offset_within_measure]
-reason: "A row at offset 0 omits offset_within_measure; a stated offset is strictly positive."
+reason: "A row stating offset_within_measure 0 begins where its measure begins, as its source states (an mc_offset of 0); the value is accepted and kept as stated, apart from a row stating none."

@@ -1508,9 +1508,9 @@ export interface MeasureMapRow {
    */
   volta?: number | [number, ...number[]];
   /**
-   * A TimeToShare extension: where this row begins inside its nominal measure, in quarter notes, when the row represents only part of that measure (an anacrusis, or one constituent of a split measure). Absent means 0; a row never states 0.
+   * A TimeToShare extension: where this row begins inside its nominal measure, in quarter notes, as the source states it: above 0 when the row represents only part of that measure (an anacrusis, or one constituent of a split measure), 0 when the source states that the row begins where its measure begins. A stated value, 0 included, is kept as stated. Absent, the row states no offset, and a reading takes 0.
    */
-  offset_within_measure?: NumberPositive;
+  offset_within_measure?: NumberNonnegative;
 }
 /**
  * Where a file or a folder of files lies, with the optional media type, size and digest of a file: what a manifest's `Resource` and an entry of a package's `package.yaml` (`package.schema.json`) state of the file they name. A `url` ending in `/` names a folder, whose files are the names ending in `.parquet` directly inside it, none starting with `.` or `_`; a folder has no `size` and no `integrity`, which is checked after the schema.

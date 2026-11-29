@@ -184,7 +184,6 @@ REJECTIONS = [
     "matchstamp_not_connected",
     "measure_map_id_is_timeline_id",
     "measure_map_row_actual_length_negative",
-    "measure_map_row_offset_within_measure_zero",
     "measure_map_row_qstamp_negative",
     "measure_map_row_qstamp_string",
     "measure_map_row_volta_empty",
@@ -794,6 +793,77 @@ def test_a_volta_is_one_pass_or_several_and_is_kept_as_written(volta: Any) -> No
         assert rows[2]["volta"] == volta
         assert type(rows[2]["volta"]) is type(volta)
         assert rows[3]["volta"] == [2]
+
+
+# -- a MeasureMap row's offset_within_measure: kept as stated, 0 included ----------
+
+OFFSET_ZERO = (
+    REPOSITORY_ROOT
+    / "fixtures"
+    / "acceptances"
+    / "0.2.0"
+    / "measure_map_row_offset_within_measure_zero.yaml"
+)
+
+
+def _offset_zero_manifest() -> dict[str, Any]:
+    return loads(OFFSET_ZERO.read_text(encoding="utf-8"))["manifest"]
+
+
+def test_the_offset_zero_acceptance_is_canonical_and_validates() -> None:
+    text = OFFSET_ZERO.read_text(encoding="utf-8")
+    case = loads(text)
+    assert sorted(case) == ["manifest", "reason"]
+    assert dumps(case) == text
+    value = case["manifest"]
+    rows = value["measure_maps"][0]["rows"]
+    assert [row.get("offset_within_measure") for row in rows[:3]] == [[3, 1], 0, None]
+    assert "offset_within_measure" not in rows[2]
+    timetoshare.validate(value)
+    assert timetoshare.unknown_keys(value) == []
+    assert timetoshare.manifest_warnings(value) == [
+        {
+            "code": "context_absent",
+            "path": [],
+            "message": "the manifest has no @context",
+        }
+    ]
+
+
+@pytest.mark.parametrize("offset", [0, [0, 1]], ids=repr)
+def test_a_stated_offset_of_zero_is_kept_as_written(offset: Any) -> None:
+    value = _offset_zero_manifest()
+    value["measure_maps"][0]["rows"][1]["offset_within_measure"] = offset
+    timetoshare.validate(value)
+    read = [
+        timetoshare.minimal(value),
+        timetoshare.complete(value),
+        timetoshare.canonical_order(value),
+        *(loads(dumps(value, serialization)) for serialization in SERIALIZATIONS),
+    ]
+    assert len(read) == 6
+    for written in read:
+        rows = written["measure_maps"][0]["rows"]
+        assert rows[1]["offset_within_measure"] == offset
+        assert type(rows[1]["offset_within_measure"]) is type(offset)
+        assert rows[0]["offset_within_measure"] == [3, 1]
+        assert "offset_within_measure" not in rows[2]
+
+
+@pytest.mark.parametrize(
+    ("offset", "path"),
+    [(-1, ()), ([-1, 4], (0,))],
+    ids=repr,
+)
+def test_a_negative_offset_within_measure_is_refused(offset: Any, path: tuple) -> None:
+    value = _offset_zero_manifest()
+    value["measure_maps"][0]["rows"][1]["offset_within_measure"] = offset
+    with pytest.raises(SchemaValidationError) as caught:
+        timetoshare.validate(value)
+    assert caught.value.code == "schema"
+    offset_path = ("measure_maps", 0, "rows", 1, "offset_within_measure")
+    assert caught.value.path == (*offset_path, *path)
+    assert caught.value.message == "-1 is less than the minimum of 0"
 
 
 # -- several problems: the one path rule ------------------------------------------

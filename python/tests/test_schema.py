@@ -238,6 +238,8 @@ def test_the_ten_map_types() -> None:
     for name, target in MEASURE_VIEWS.items():
         assert defs[name]["allOf"] == [{"$ref": "#/$defs/MeasureView"}], name
         assert defs[name]["properties"]["target_unit"]["const"] == target, name
+    offset = defs["MeasureMapRow"]["properties"]["offset_within_measure"]
+    assert offset["$ref"] == "#/$defs/NumberNonnegative"
 
 
 def test_an_elision_width_takes_exactly_one_form() -> None:
