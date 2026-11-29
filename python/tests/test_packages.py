@@ -50,6 +50,7 @@ from timetoshare.tables import (  # noqa: E402
     registry_problems,
     resolve,
     table_files,
+    write_non_event_rows,
 )
 
 bundle_package_schema = import_module("timetoshare.validate").bundle_package_schema
@@ -1823,6 +1824,110 @@ def _claim_row(row: int) -> dict[str, Any]:
         },
         "certainty": 1.5 if row == 11 else 1.0,
     }
+
+
+def _interleaved_claim(base: dict[str, Any], row: int) -> dict[str, Any]:
+    """Row ``row`` of the interleaved MatchClaim folder: ``base`` renamed
+    ``claim_<row>``, with the certainty 1.5 at rows 7 and 14 and its start
+    anchor's side B in seconds at rows 3 and 16."""
+    claim = {**base, "id": f"claim_{row}", "certainty": 1.5 if row in (7, 14) else 1.0}
+    if row in (3, 16):
+        claim["start_anchor"] = {
+            **base["start_anchor"],
+            "coordinate_b": {
+                "numerator": None,
+                "denominator": None,
+                "value": 1.0,
+                "unit": "seconds",
+                "number_type": "float",
+            },
+        }
+    return claim
+
+
+def test_two_manifests_share_a_match_claim_table_across_batches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = _copied(tmp_path)
+    folder = directory / "tables" / "MatchClaim"
+    fixture = {row["id"]: row for row in pq.read_table(folder).to_pylist()}
+    for file in folder.iterdir():
+        file.unlink()
+    for part in range(3):
+        rows = [
+            _interleaved_claim(fixture["claim_4" if row % 2 else "claim_1"], row)
+            for row in range(6 * part, 6 * part + 6)
+        ]
+        pq.write_table(
+            pa.Table.from_pylist(
+                rows, schema=MATCH_CLAIM_SCHEMA
+            ).replace_schema_metadata(
+                {TYPE_METADATA_KEY: "MatchClaim", VERSION_METADATA_KEY: "0.2.0"}
+            ),
+            folder / f"part_{part}.parquet",
+            row_group_size=4,
+        )
+    write_non_event_rows(directory)
+    fed: list[tuple[str, list[str]]] = []
+
+    class Claims(package_module._MatchClaimCheck):
+        def __init__(self, schema: Any, manifest: Any) -> None:
+            self.name = manifest.get("name")
+            super().__init__(schema, manifest)
+
+        def feed(self, batch: Any) -> None:
+            fed.append((self.name, batch.column("id").to_pylist()))
+            super().feed(batch)
+
+    monkeypatch.setattr(package_module, "_BATCH_ROWS", 4)
+    monkeypatch.setattr(package_module, "_MatchClaimCheck", Claims)
+    found = _problems(directory)
+    batches = [
+        range(0, 4),
+        range(4, 6),
+        range(6, 10),
+        range(10, 12),
+        range(12, 16),
+        range(16, 18),
+    ]
+    assert fed == [
+        (name, [f"claim_{row}" for row in rows if row % 2 == parity])
+        for rows in batches
+        for name, parity in (("Bach", 0), ("Handel", 1))
+    ]
+    certainty = "the certainty 1.5 lies outside [0, 1]"
+    assert found == [
+        {
+            "code": "invalid_certainty",
+            "file": "tables/MatchClaim/part_2.parquet",
+            "row": 2,
+            "path": ["certainty"],
+            "message": certainty,
+        },
+        {
+            "code": "axis_mismatch",
+            "file": "tables/MatchClaim/part_2.parquet",
+            "row": 4,
+            "path": ["start_anchor", "coordinate_b"],
+            "message": "a coordinate in seconds (float) on the timeline 'dpt_1' "
+            "in samples (int)",
+        },
+        {
+            "code": "axis_mismatch",
+            "file": "tables/MatchClaim/part_0.parquet",
+            "row": 3,
+            "path": ["start_anchor", "coordinate_b"],
+            "message": "a coordinate in seconds (float) on the timeline 'dpt_2' "
+            "in samples (int)",
+        },
+        {
+            "code": "invalid_certainty",
+            "file": "tables/MatchClaim/part_1.parquet",
+            "row": 1,
+            "path": ["certainty"],
+            "message": certainty,
+        },
+    ]
 
 
 def test_a_match_claim_table_is_checked_batch_by_batch(

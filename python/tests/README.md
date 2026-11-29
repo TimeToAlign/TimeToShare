@@ -3141,6 +3141,31 @@ extraction's are without fontTools. What proves them:
   order of their rows, and they equal what the check of the whole table,
   read at once, gives; a check that dropped the IDs or the axes between
   batches would miss the first two.
+- **Two manifests share a MatchClaim table, their rows interleaved
+  across batches.** The package check feeds each manifest's check only the
+  rows whose timelines that manifest's MatchClaim resource lists, found
+  batch by batch as the table is read, never by joining or sorting the
+  whole table first; each problem is then placed at its file and row of
+  the table. The proof is the shared package with its MatchClaim folder
+  replaced by three parts of 6 rows each, in row groups of 4, read in six
+  batches of 4, 2, 4, 2, 4 and 2 rows: the rows alternate, Bach's
+  (`clt_1` to `dpt_1`, as the fixture's `claim_1`) at even rows and
+  Handel's (`clt_2` to `dpt_2`, as the fixture's `claim_4`) at odd rows,
+  each `claim_<row>`, the registry rewritten from the sources so that no
+  row is stale. The faults lie in different batches and manifests: Bach's
+  certainty `1.5` at row 14 (fifth batch) and coordinate in seconds on
+  `dpt_1` at row 16 (sixth), Handel's coordinate in seconds on `dpt_2` at
+  row 3 (first) and certainty `1.5` at row 7 (third). Each check is fed
+  exactly its own rows of each batch, in order (Bach 2, Handel 2, Bach 1,
+  Handel 1, and so on, six times each), and the package check gives
+  exactly four problems, Bach's first, each in its own part and row:
+  `invalid_certainty` at `part_2.parquet` row 2, `axis_mismatch` at
+  `part_2.parquet` row 4, `axis_mismatch` at `part_0.parquet` row 3,
+  `invalid_certainty` at `part_1.parquet` row 1, with their exact
+  messages. A row given to the wrong manifest, a batch's rows numbered
+  from 0 rather than from the rows before, or a row placed by its place
+  among one manifest's rows instead of in the table, each moves or drops
+  one of them.
 - **The sentinels are reserved strings, read by `is_synchronous`.** An
   event ID column holds an event's ID or one of the two strings
   `timetoshare.tables` exports, `NOMATCH_SENTINEL` and `CHUNK_SENTINEL`

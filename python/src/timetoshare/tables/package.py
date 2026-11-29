@@ -1170,7 +1170,7 @@ class _Check:
         self._unknown(claims, MATCH_CLAIM_TIMELINES)
         self._unlisted(claims, MATCH_CLAIM_TIMELINES)
         self._across(claims)
-        self._table_checks(claims)
+        self._table_checks()
 
     # The manifests.
 
@@ -1701,17 +1701,16 @@ class _Check:
 
     # The table checks.
 
-    def _table_checks(self, claims: pa.Table) -> None:
+    def _table_checks(self) -> None:
         """The table checks, each over its table's rows read batch by batch in
         the columns its type declares: the registry's (its ``axis_mismatch``
         left to the package rule, which compares each manifest's axis; a
         Projection's projected timeline checked against the timelines of
         every manifest) and the Parse table's, each once and in the order of
         the entries; then each MatchClaim table's, once per manifest whose
-        resources name it, over that manifest's rows alone: each row's
-        manifests are found once from ``claims``, the identifying columns of
-        the MatchClaim tables, by its timelines' listings, and every check
-        of a table is fed in one reading of it, each its own run of rows."""
+        resources name it, over that manifest's rows alone: every check of a
+        table is fed in one reading of it, each batch's rows given to the
+        manifests whose resources list a timeline of the row."""
         self.package = {
             (problem.code, problem.file, problem.row, problem.path)
             for problem in self.problems.found
@@ -1724,7 +1723,7 @@ class _Check:
                 schema = self._schema(entry)
                 if schema is not None:
                     check = _ParseCheck(schema)
-                    self._feed(entry, schema, [(check, None)])
+                    self._feed(entry, schema, [check])
                     self._place(entry, self._located(entry), check.problems())
         checks: dict[tuple[int, int], tuple[_BatchedCheck, pa.Array]] = {}
         read: set[int] = set()
@@ -1741,7 +1740,7 @@ class _Check:
                 checked_entries.add(entry.index)
                 if entry.index not in read:
                     read.add(entry.index)
-                    checks.update(self._claim_checks(entry, claims))
+                    checks.update(self._claim_checks(entry))
                 found = checks.pop((number, entry.index), None)
                 if found is None:
                     continue
@@ -1749,28 +1748,37 @@ class _Check:
                 self._place(entry, _in_run(self._located(entry), run), check.problems())
 
     def _claim_checks(
-        self, entry: _Entry, claims: pa.Table
+        self, entry: _Entry
     ) -> dict[tuple[int, int], tuple[_BatchedCheck, pa.Array]]:
         """The check of a MatchClaim table for each manifest whose resources
-        name it, by manifest and entry, each with its run of rows
-        (:meth:`_runs`), all fed in one reading of the table; none where its
-        files cannot be read as one table, the problem added."""
+        name it, by manifest and entry, each with the rows of the table it
+        was fed, all fed in one reading of the table (:meth:`_feed`); none
+        where its files cannot be read as one table, the problem added."""
         schema = self._schema(entry)
         if schema is None:
             return {}
         numbers = sorted(
             {number for (number, _), named in self.resolved.items() if named is entry}
         )
-        runs = self._runs(entry, claims.filter(pc.equal(claims["entry"], entry.index)))
-        checks = {
-            (number, entry.index): (
-                _MatchClaimCheck(schema, self.manifests[number].value),
-                runs.get(number, _arange(0)),
-            )
-            for number in numbers
+        listed = self.listings.filter(
+            pc.equal(self.listings.column("entry"), entry.index)
+        )
+        owners = pa.table(
+            {
+                "timeline": listed.column("timeline"),
+                "check": pc.index_in(
+                    listed.column("manifest"), value_set=pa.array(numbers, pa.int64())
+                ),
+            }
+        ).filter(pc.is_valid(pc.field("check")))
+        checks = [
+            _MatchClaimCheck(schema, self.manifests[number].value) for number in numbers
+        ]
+        rows = self._feed(entry, schema, checks, owners)
+        return {
+            (number, entry.index): (check, fed)
+            for number, check, fed in zip(numbers, checks, rows, strict=True)
         }
-        self._feed(entry, schema, list(checks.values()))
-        return checks
 
     def _registry_check(self, entry: _Entry) -> None:
         """The registry's table check (:func:`registry_problems`), its
@@ -1782,7 +1790,7 @@ class _Check:
         check = _RegistryCheck(
             schema, projected_timelines=self.timeline_ids.to_pylist()
         )
-        self._feed(entry, schema, [(check, None)])
+        self._feed(entry, schema, [check])
         checked = [
             problem for problem in check.problems() if problem.code != "axis_mismatch"
         ]
@@ -1801,30 +1809,50 @@ class _Check:
     def _feed(
         entry: _Entry,
         schema: pa.Schema,
-        fed: Sequence[tuple[_BatchedCheck, pa.Array | None]],
-    ) -> None:
+        checks: Sequence[_BatchedCheck],
+        owners: pa.Table | None = None,
+    ) -> list[pa.Array]:
         """Read an entry's rows batch by batch, in the columns its type
-        declares, and feed each check every row, or the rows of its run (rows
-        of the table in ascending order) where it has one. Nothing is read
-        where the schema has problems, which the checks report."""
-        if not fed or fed[0][0].schema_problems:
-            return
-        cursors = [0] * len(fed)
+        declares, and feed each check every row; with ``owners`` (a
+        ``timeline`` and the index of a ``check``), feed each check only the
+        rows of each batch whose timeline (a MatchClaim's either) one of its
+        owners names, in the table's order. Nothing is read where the schema
+        has problems, which the checks report, nor where ``owners`` is empty.
+
+        Returns:
+            Per check, the rows of the table it was fed, in order.
+        """
+        fed: list[list[pa.Array]] = [[] for _ in checks]
+        if (
+            not checks
+            or checks[0].schema_problems
+            or (owners is not None and not len(owners))
+        ):
+            return [_arange(0) for _ in checks]
         start = 0
         for batch in _batches(entry.files, schema, _DECLARED[entry.kind].names):
             table = pa.Table.from_batches([batch])
-            end = start + len(table)
-            for number, (check, run) in enumerate(fed):
-                if run is None:
+            if owners is None:
+                for check in checks:
                     check.feed(table)
-                    continue
-                window = run.slice(cursors[number], len(table))
-                count = pc.sum(pc.less(window, _int(end))).as_py() or 0
-                if count:
-                    cursors[number] += count
-                    rows = pc.subtract(window.slice(0, count), _int(start))
+                start += len(table)
+                continue
+            found = pa.concat_tables(
+                pa.table(
+                    {"timeline": _strings(table, column), "row": _arange(len(table))}
+                )
+                .join(owners, keys="timeline", join_type="inner")
+                .select(["check", "row"])
+                for column in _timeline_columns(entry.kind)
+            )
+            for number, check in enumerate(checks):
+                rows = pc.unique(found.filter(pc.equal(found["check"], number))["row"])
+                if len(rows):
+                    rows = rows.take(pc.sort_indices(rows))
                     check.feed(table.take(rows))
-            start = end
+                    fed[number].append(pc.add(rows, _int(start)))
+            start += len(table)
+        return [pa.concat_arrays(rows) if rows else _arange(0) for rows in fed]
 
     def _located(self, entry: _Entry) -> Callable[[int], tuple[int, int]]:
         """The file (an index of :attr:`names`) and the row in the file of each
@@ -1864,34 +1892,6 @@ class _Check:
             if placed not in self.reported:
                 self.reported.add(placed)
                 self.problems.found.append(placed)
-
-    def _runs(self, entry: _Entry, table: pa.Table) -> dict[int, pa.Array]:
-        """The rows of an entry's table each manifest checks, by manifest: a
-        row whose timeline (a MatchClaim's either) a resource of the manifest
-        naming the entry lists, in the table's order. One hash join per
-        timeline column and one sort over the rows found."""
-        listed = self.listings.filter(
-            pc.equal(self.listings.column("entry"), entry.index)
-        ).select(["timeline", "manifest"])
-        pairs = [
-            pa.table({"timeline": _strings(table, column), "row": _arange(len(table))})
-            .join(listed, keys="timeline", join_type="inner")
-            .select(["manifest", "row"])
-            for column in _timeline_columns(entry.kind)
-        ]
-        owned = (
-            pa.concat_tables(pairs)
-            .group_by(["manifest", "row"])
-            .aggregate([])
-            .sort_by([("manifest", "ascending"), ("row", "ascending")])
-        )
-        rows = owned.column("row").combine_chunks()
-        runs: dict[int, pa.Array] = {}
-        offset = 0
-        for count in pc.value_counts(owned.column("manifest")).to_pylist():
-            runs[count["values"]] = rows.slice(offset, count["counts"])
-            offset += count["counts"]
-        return runs
 
     def _add_table_error(self, entry: _Entry, error: TableError) -> None:
         """Add the problem of an entry's files that cannot be read as one
