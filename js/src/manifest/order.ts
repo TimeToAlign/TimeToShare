@@ -61,7 +61,8 @@ function byDisplay(words: readonly string[]): (a: unknown, b: unknown) => number
   };
 }
 
-function orderDisplay(owner: unknown, words: readonly string[]): void {
+/** Put the `display` of `owner` in canonical order of `words`, in place. */
+export function orderDisplay(owner: unknown, words: readonly string[]): void {
   const display = member(owner, "display");
   if (Array.isArray(display)) display.sort(byDisplay(words));
 }
@@ -88,9 +89,10 @@ export function orderDisplays(manifest: unknown): void {
 }
 
 /** What an entry is ordered by: strings by code point, coordinates by exact value. */
-type SortKey = string | Rational;
+export type SortKey = string | Rational;
 
-function compareKeys(left: readonly SortKey[], right: readonly SortKey[]): number {
+/** Compare two entries' sort keys, member by member. */
+export function compareKeys(left: readonly SortKey[], right: readonly SortKey[]): number {
   for (const [index, a] of left.entries()) {
     const b = right[index] as SortKey;
     const result =
@@ -103,7 +105,7 @@ function compareKeys(left: readonly SortKey[], right: readonly SortKey[]): numbe
 }
 
 /** A member an entry is ordered by, as a string. */
-function text(entry: JsonObject, key: string, where: string): string {
+export function text(entry: JsonObject, key: string, where: string): string {
   const value = entry[key];
   if (typeof value === "string") return value;
   throw new TypeError(
@@ -112,7 +114,7 @@ function text(entry: JsonObject, key: string, where: string): string {
 }
 
 /** A member an entry is ordered by, as a coordinate: a number or a Fraction pair. */
-function coordinate(entry: JsonObject, key: string, where: string): Rational {
+export function coordinate(entry: JsonObject, key: string, where: string): Rational {
   const value = exactValue(entry[key]);
   if (value !== null) return value;
   throw new TypeError(
@@ -127,7 +129,7 @@ function coordinate(entry: JsonObject, key: string, where: string): Rational {
  * @throws {TypeError} if an entry is not an object or lacks a member it is
  * ordered by, or holds it in a wrong type.
  */
-function sortBy(
+export function sortBy(
   entries: unknown[],
   where: string,
   keyOf: (entry: JsonObject, where: string) => SortKey[],
@@ -143,36 +145,85 @@ function sortBy(
   for (const [index, { entry }] of keyed.entries()) entries[index] = entry;
 }
 
-const byId = (entry: JsonObject, where: string): SortKey[] => [text(entry, "id", where)];
+export const byId = (entry: JsonObject, where: string): SortKey[] => [text(entry, "id", where)];
 
 const ZERO = rational(0n, 1n);
 
 /** Order a jump's destinations: without a place, then by `by`, then by `to`. */
-function byPlace(destination: JsonObject, where: string): SortKey[] {
+export function byPlace(destination: JsonObject, where: string): SortKey[] {
   if (Object.hasOwn(destination, "by")) return ["1", coordinate(destination, "by", where), ""];
   if (Object.hasOwn(destination, "to")) return ["2", ZERO, text(destination, "to", where)];
   return ["0", ZERO, ""];
+}
+
+/** A child timeline's place: by offset, then id. */
+export function byOffset(child: JsonObject, where: string): SortKey[] {
+  return [coordinate(child, "offset", where), text(child, "id", where)];
+}
+
+/** A region's place: by start, then end, then id. */
+export function byExtent(region: JsonObject, where: string): SortKey[] {
+  return [
+    coordinate(region, "start", where),
+    coordinate(region, "end", where),
+    text(region, "id", where),
+  ];
+}
+
+/** A flow-control element's place: by coordinate, then id. */
+export function byCoordinate(entry: JsonObject, where: string): SortKey[] {
+  return [coordinate(entry, "coordinate", where), text(entry, "id", where)];
+}
+
+/** A named timestamp's place: by timeline, then coordinate, then id. */
+export function byTimestamp(timestamp: JsonObject, where: string): SortKey[] {
+  return [
+    text(timestamp, "timeline", where),
+    coordinate(timestamp, "coordinate", where),
+    text(timestamp, "id", where),
+  ];
+}
+
+/** An elision's place: by timeline, then start, then id. */
+export function byElision(elision: JsonObject, where: string): SortKey[] {
+  return [
+    text(elision, "timeline", where),
+    coordinate(elision, "start", where),
+    text(elision, "id", where),
+  ];
+}
+
+/**
+ * Put a group's `members` in order by code point, in place; a `members`
+ * that is no array is left as it is.
+ *
+ * @throws {TypeError} if a member is not a string.
+ */
+export function orderMembers(group: JsonObject, where: string): void {
+  const members = group.members;
+  if (!Array.isArray(members)) return;
+  for (const [position, entry] of members.entries()) {
+    if (typeof entry !== "string") {
+      throw new TypeError(
+        `${where}.members[${position}] cannot be put in canonical order: ${spell(entry)} is not a string`,
+      );
+    }
+  }
+  members.sort(compareCodePoints);
 }
 
 /** Order the arrays of one timeline and of its descendants, in place. */
 function orderTimeline(timeline: JsonObject, where: string): void {
   const { children, conversion_maps: maps, regions, flow_control: flow } = timeline;
   if (Array.isArray(children)) {
-    sortBy(children, `${where}.children`, (child, at) => [
-      coordinate(child, "offset", at),
-      text(child, "id", at),
-    ]);
+    sortBy(children, `${where}.children`, byOffset);
     for (const [index, child] of children.entries()) {
       orderTimeline(child as JsonObject, `${where}.children[${index}]`);
     }
   }
   if (Array.isArray(maps)) sortBy(maps, `${where}.conversion_maps`, byId);
   if (Array.isArray(regions)) {
-    sortBy(regions, `${where}.regions`, (region, at) => [
-      coordinate(region, "start", at),
-      coordinate(region, "end", at),
-      text(region, "id", at),
-    ]);
+    sortBy(regions, `${where}.regions`, byExtent);
   }
   if (Array.isArray(flow)) {
     for (const [index, entry] of flow.entries()) {
@@ -181,10 +232,7 @@ function orderTimeline(timeline: JsonObject, where: string): void {
         sortBy(targets, `${where}.flow_control[${index}].targets`, byPlace);
       }
     }
-    sortBy(flow, `${where}.flow_control`, (entry, at) => [
-      coordinate(entry, "coordinate", at),
-      text(entry, "id", at),
-    ]);
+    sortBy(flow, `${where}.flow_control`, byCoordinate);
   }
 }
 
@@ -223,27 +271,14 @@ export function canonicalOrder<T>(value: T): T {
   if (Array.isArray(groups)) {
     sortBy(groups, "groups", byId);
     for (const [index, group] of groups.entries()) {
-      const members = (group as JsonObject).members;
-      if (!Array.isArray(members)) continue;
-      for (const [position, entry] of members.entries()) {
-        if (typeof entry !== "string") {
-          throw new TypeError(
-            `groups[${index}].members[${position}] cannot be put in canonical order: ${spell(entry)} is not a string`,
-          );
-        }
-      }
-      members.sort(compareCodePoints);
+      orderMembers(group as JsonObject, `groups[${index}]`);
     }
   }
   const measureMaps = result.measure_maps;
   if (Array.isArray(measureMaps)) sortBy(measureMaps, "measure_maps", byId);
   const timestamps = member(result.graphical, "timestamps");
   if (Array.isArray(timestamps)) {
-    sortBy(timestamps, "graphical.timestamps", (timestamp, at) => [
-      text(timestamp, "timeline", at),
-      coordinate(timestamp, "coordinate", at),
-      text(timestamp, "id", at),
-    ]);
+    sortBy(timestamps, "graphical.timestamps", byTimestamp);
   }
   for (const key of ["resources", "flow_maps", "virtual_timelines", "metric_maps"]) {
     const listed = result[key];
@@ -261,11 +296,7 @@ export function canonicalOrder<T>(value: T): T {
   }
   const elisions = member(result.graphical, "elisions");
   if (Array.isArray(elisions)) {
-    sortBy(elisions, "graphical.elisions", (elision, at) => [
-      text(elision, "timeline", at),
-      coordinate(elision, "start", at),
-      text(elision, "id", at),
-    ]);
+    sortBy(elisions, "graphical.elisions", byElision);
   }
   orderDisplays(result);
   return result;

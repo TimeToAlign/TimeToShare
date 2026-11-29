@@ -78,7 +78,8 @@ export const DEFAULTS = {
   metric_layer: { weight: 1 },
 } as const;
 
-type Kind = keyof typeof DEFAULTS;
+/** The kinds of object that have defaults. */
+export type Kind = keyof typeof DEFAULTS;
 
 /** The kind of the defaults a conversion map type adds to those of every map. */
 const MAP_KINDS: Readonly<Record<string, Kind>> = {
@@ -87,7 +88,7 @@ const MAP_KINDS: Readonly<Record<string, Kind>> = {
 };
 
 /** A pass over one object of a manifest: complete it, or strip its defaults. */
-type Pass = (owner: JsonObject, kind: Kind) => void;
+export type Pass = (owner: JsonObject, kind: Kind) => void;
 
 function objects(owner: JsonObject, key: string): JsonObject[] {
   const value = owner[key];
@@ -95,7 +96,7 @@ function objects(owner: JsonObject, key: string): JsonObject[] {
 }
 
 /** Apply a pass to a conversion map and to the maps it holds. */
-function visitMap(map: JsonObject, pass: Pass): void {
+export function visitMap(map: JsonObject, pass: Pass): void {
   pass(map, "conversion_map");
   const { type } = map;
   if (typeof type === "string" && Object.hasOwn(MAP_KINDS, type)) {
@@ -154,14 +155,26 @@ function defaultNumberType(timeline: JsonObject): NumberType | undefined {
   return isUnit(timeline.unit) ? UNITS[timeline.unit].numberType : undefined;
 }
 
-const completeOne: Pass = (owner, kind) => {
+/**
+ * The members the complete form adds to `owner`, an object of `kind`, in
+ * the order it adds them: every key with a default that `owner` lacks, its
+ * default a fresh copy, then a timeline's `number_type`, its unit's default.
+ */
+export function missingDefaults(owner: JsonObject, kind: Kind): [string, unknown][] {
+  const missing: [string, unknown][] = [];
   for (const [key, value] of Object.entries(DEFAULTS[kind])) {
-    if (!Object.hasOwn(owner, key)) owner[key] = clone(value as unknown);
+    if (!Object.hasOwn(owner, key)) missing.push([key, clone(value as unknown)]);
   }
   if (kind === "timeline" && !Object.hasOwn(owner, "number_type")) {
     const numberType = defaultNumberType(owner);
-    if (numberType !== undefined) owner.number_type = numberType;
+    if (numberType !== undefined) missing.push(["number_type", numberType]);
   }
+  return missing;
+}
+
+/** Complete one object in place: add the members it lacks (`missingDefaults`). */
+export const completeOne: Pass = (owner, kind) => {
+  for (const [key, value] of missingDefaults(owner, kind)) owner[key] = value;
 };
 
 /**

@@ -89,6 +89,7 @@ export {
   keysOf,
   type Lossless,
 } from "./json/value.js";
+export { type Completer, createCompleter } from "./manifest/completer.js";
 export {
   ANCHOR_DISPLAY,
   canonicalOrder,

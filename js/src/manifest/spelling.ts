@@ -16,7 +16,7 @@ import { exactValue, jsonInteger } from "../numbers/exact.js";
 import { isUnit, UNITS } from "./units.js";
 
 /** A number type, or `null` for an axis whose unit or number type is unknown. */
-type Axis = NumberType | null;
+export type Axis = NumberType | null;
 
 const SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 
@@ -26,7 +26,7 @@ function integer(value: bigint): number | bigint {
 }
 
 /** An own-axis value spelled as `axis` selects, or as given where it cannot take it. */
-function onAxis(value: unknown, axis: Axis): unknown {
+export function onAxis(value: unknown, axis: Axis): unknown {
   if (axis === "int") {
     const whole = jsonInteger(value);
     return whole === null || Array.isArray(value) ? value : integer(whole);
@@ -53,7 +53,7 @@ function onAxis(value: unknown, axis: Axis): unknown {
  * unit, or `number_type` is present but no number type; else `number_type`,
  * or the unit's default where it is missing.
  */
-function axisOf(timeline: JsonObject): Axis {
+export function axisOf(timeline: JsonObject): Axis {
   const { unit, number_type: numberType } = timeline;
   if (!isUnit(unit)) return null;
   if (numberType === undefined) return UNITS[unit].numberType;
@@ -78,21 +78,88 @@ function respellCondition(holder: unknown, axis: Axis): void {
   if (isJsonObject(after)) respellMembers(after, ["by"], axis);
 }
 
-/** Respell a timeline and its descendants; `offsetAxis` is its parent's axis, `undefined` for a root. */
-function respellTimeline(timeline: JsonObject, offsetAxis: Axis | undefined): void {
+/**
+ * Respell a timeline's own `offset` and `length`, not what it holds;
+ * `offsetAxis` is its parent's axis, `undefined` for a root.
+ */
+export function respellTimelineMembers(timeline: JsonObject, offsetAxis: Axis | undefined): void {
   const own = axisOf(timeline);
   respellMembers(timeline, ["offset"], offsetAxis === undefined ? own : offsetAxis);
   respellMembers(timeline, ["length"], own);
-  for (const region of objects(timeline.regions)) respellMembers(region, ["start", "end"], own);
-  for (const entry of objects(timeline.flow_control)) {
-    respellMembers(entry, ["coordinate"], own);
-    respellCondition(entry.ends, own);
-    for (const destination of objects(entry.targets)) {
-      respellMembers(destination, ["by"], own);
-      respellCondition(destination, own);
-    }
+}
+
+/** Respell a region of a timeline on `axis`, the timeline's. */
+export function respellRegion(region: JsonObject, axis: Axis): void {
+  respellMembers(region, ["start", "end"], axis);
+}
+
+/** Respell a flow-control element of a timeline on `axis`, the timeline's, its destinations included. */
+export function respellFlowControl(entry: JsonObject, axis: Axis): void {
+  respellMembers(entry, ["coordinate"], axis);
+  respellCondition(entry.ends, axis);
+  for (const destination of objects(entry.targets)) {
+    respellMembers(destination, ["by"], axis);
+    respellCondition(destination, axis);
   }
+}
+
+/** Respell a timeline and its descendants; `offsetAxis` is its parent's axis, `undefined` for a root. */
+function respellTimeline(timeline: JsonObject, offsetAxis: Axis | undefined): void {
+  respellTimelineMembers(timeline, offsetAxis);
+  const own = axisOf(timeline);
+  for (const region of objects(timeline.regions)) respellRegion(region, own);
+  for (const entry of objects(timeline.flow_control)) respellFlowControl(entry, own);
   for (const child of objects(timeline.children)) respellTimeline(child, own);
+}
+
+/**
+ * The axis of the one timeline or virtual timeline of `manifest` whose ID
+ * is `id`, by ID: `undefined` where no timeline or several have it, or the
+ * ID is no string. With `wanted`, only the IDs it holds are looked up.
+ */
+export function namedAxes(
+  manifest: JsonObject,
+  wanted?: ReadonlySet<string>,
+): (id: unknown) => Axis | undefined {
+  const axes = new Map<string, Axis[]>();
+  const note = (holder: JsonObject): void => {
+    const { id } = holder;
+    if (typeof id !== "string" || (wanted !== undefined && !wanted.has(id))) return;
+    const known = axes.get(id);
+    if (known === undefined) axes.set(id, [axisOf(holder)]);
+    else known.push(axisOf(holder));
+  };
+  const visit = (timeline: JsonObject): void => {
+    note(timeline);
+    for (const child of objects(timeline.children)) visit(child);
+  };
+  for (const timeline of objects(manifest.timelines)) visit(timeline);
+  for (const virtual of objects(manifest.virtual_timelines)) note(virtual);
+  return (id) => {
+    const found = typeof id === "string" ? axes.get(id) : undefined;
+    return found?.length === 1 ? found[0] : undefined;
+  };
+}
+
+/** Respell a named timestamp's `coordinate` on `axis`, its timeline's. */
+export function respellTimestamp(timestamp: JsonObject, axis: Axis): void {
+  respellMembers(timestamp, ["coordinate"], axis);
+}
+
+/** Respell an elision's `start`, `end` and width `span` on `axis`, its timeline's. */
+export function respellElision(elision: JsonObject, axis: Axis): void {
+  respellMembers(elision, ["start", "end"], axis);
+  if (isJsonObject(elision.width)) respellMembers(elision.width, ["span"], axis);
+}
+
+/** Respell the gaps of a FlowMap's chunks on `axis`, its timeline's. */
+export function respellChunks(flowMap: JsonObject, axis: Axis): void {
+  for (const chunk of objects(flowMap.chunks)) respellMembers(chunk, ["gap"], axis);
+}
+
+/** Respell a virtual timeline's `length` on its own axis. */
+export function respellVirtual(virtual: JsonObject): void {
+  respellMembers(virtual, ["length"], axisOf(virtual));
 }
 
 /**
@@ -111,40 +178,21 @@ function respellTimeline(timeline: JsonObject, offsetAxis: Axis | undefined): vo
 export function respell(manifest: unknown): void {
   if (!isJsonObject(manifest)) return;
   for (const timeline of objects(manifest.timelines)) respellTimeline(timeline, undefined);
-  const axes = new Map<string, Axis[]>();
-  const visit = (timeline: JsonObject): void => {
-    const { id } = timeline;
-    if (typeof id === "string") axes.set(id, [...(axes.get(id) ?? []), axisOf(timeline)]);
-    for (const child of objects(timeline.children)) visit(child);
-  };
-  for (const timeline of objects(manifest.timelines)) visit(timeline);
-  for (const virtual of objects(manifest.virtual_timelines)) {
-    const { id } = virtual;
-    if (typeof id === "string") axes.set(id, [...(axes.get(id) ?? []), axisOf(virtual)]);
-  }
-  const axisNamed = (timeline: unknown): Axis | undefined => {
-    const found = typeof timeline === "string" ? axes.get(timeline) : undefined;
-    return found?.length === 1 ? found[0] : undefined;
-  };
+  const axisNamed = namedAxes(manifest);
   const { graphical } = manifest;
   for (const timestamp of objects(isJsonObject(graphical) ? graphical.timestamps : undefined)) {
     const axis = axisNamed(timestamp.timeline);
-    if (axis !== undefined) respellMembers(timestamp, ["coordinate"], axis);
+    if (axis !== undefined) respellTimestamp(timestamp, axis);
   }
   for (const elision of objects(isJsonObject(graphical) ? graphical.elisions : undefined)) {
     const axis = axisNamed(elision.timeline);
-    if (axis === undefined) continue;
-    respellMembers(elision, ["start", "end"], axis);
-    if (isJsonObject(elision.width)) respellMembers(elision.width, ["span"], axis);
+    if (axis !== undefined) respellElision(elision, axis);
   }
   for (const flowMap of objects(manifest.flow_maps)) {
     const axis = axisNamed(flowMap.timeline);
-    if (axis === undefined) continue;
-    for (const chunk of objects(flowMap.chunks)) respellMembers(chunk, ["gap"], axis);
+    if (axis !== undefined) respellChunks(flowMap, axis);
   }
-  for (const virtual of objects(manifest.virtual_timelines)) {
-    respellMembers(virtual, ["length"], axisOf(virtual));
-  }
+  for (const virtual of objects(manifest.virtual_timelines)) respellVirtual(virtual);
   for (const metricMap of objects(manifest.metric_maps)) {
     const axis = axisNamed(metricMap.timeline);
     if (axis !== undefined) respellMetricMap(metricMap, axis);

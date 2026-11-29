@@ -496,6 +496,44 @@ detail and message).
   the value's top level with one root replaced, every other root's file
   form is the object it gave before, and the replaced root's is new.
 
+## A completer that remembers
+
+`completer.test.ts` proves that a completer `createCompleter` makes gives
+what `canonicalOrder(complete(value))` gives, for every value, wherever the
+values it reads share parts with those it read before. The oracle is
+`canonicalOrder(complete(value))` of the same value, and the two outcomes
+are compared as one text: the value written as `compactJson` writes it,
+which keeps the order of keys and of items and the kind of every number
+(and an infinity or `undefined` a rejection case holds as itself), or the
+`TypeError`'s message.
+
+- **Every fixture** and its minimal twin, read by `loads`: the oracle's
+  text. A fixture is complete and in canonical order, so the completer
+  gives it back as itself; a minimal twin is given a new value, and that
+  value, given again, is given back as itself.
+- **Every shared rejection case**, read by a completer that has read every
+  fixture: the oracle's outcome.
+- **Edits of every fixture and every minimal twin**, each made by copying
+  the path to the element it changes, every other part shared with the
+  value the completer has read: for every timeline at any depth, every
+  region, flow-control element and conversion map of one, every group,
+  MeasureMap, resource, FlowMap, virtual timeline, named timestamp,
+  MatchStamp and elision, each member removed in turn, and each member
+  given the value the same member has on the next element of the same kind
+  in document order, where it differs (an offset moving a child among its
+  siblings, a unit changing the axis its children's offsets lie on, an ID
+  changing the timeline a timestamp is respelled on); each element with
+  every number in it spelled otherwise (an integer as a float, an integral
+  float as an integer, a Fraction pair unreduced; a timeline's children
+  kept), which its axis respells; and every ordered list reversed, at every
+  depth. Each edit's outcome is the oracle's.
+- **Parts kept.** After each edit of a fixture, every root the edit did
+  not copy is the object the completer gave for it before.
+- **Parts read once.** A completer that read a manifest gives the same
+  value again after a member deep inside it is changed in place, where the
+  oracle gives another: it does not read again what it read, which is why
+  a value it was given must never change.
+
 ## Unknown keys
 
 `unknown-keys.test.ts`: every shared warning case validates, holds exactly
