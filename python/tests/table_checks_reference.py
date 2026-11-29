@@ -21,6 +21,7 @@ package.
 from __future__ import annotations
 
 import struct
+from collections import Counter
 from collections.abc import Collection, Iterator, Mapping
 from typing import Any
 
@@ -262,7 +263,14 @@ def _claim_problems(
                     ("nodes", number, "start" if start is not None else "end"),
                     "a NOMATCH node has no coordinates",
                 )
-        if synchronous and start is None:
+        if event == CHUNK_SENTINEL and start is None:
+            yield TableProblem(
+                "claim_anchors",
+                index,
+                ("nodes", number, "start"),
+                f"the CHUNK node nodes[{number}] has no start",
+            )
+        elif synchronous and start is None:
             yield TableProblem(
                 "claim_anchors",
                 index,
@@ -598,6 +606,20 @@ def _comparable(value: Any) -> Any:
     return value
 
 
+def _frozen(value: Any) -> Any:
+    """A comparable value as a hashable one."""
+    if isinstance(value, dict):
+        return tuple(sorted((key, _frozen(member)) for key, member in value.items()))
+    if isinstance(value, list):
+        return tuple(_frozen(member) for member in value)
+    return value
+
+
+def _multiset(nodes: list[Any]) -> Counter:
+    """A MatchClaim's nodes as a multiset: their order carries no meaning."""
+    return Counter(_frozen(node) for node in nodes)
+
+
 def succession_problems(old: pa.Table, new: pa.Table) -> list[TableProblem]:
     """Every breach of the succession rule by ``new`` written over ``old``.
 
@@ -605,7 +627,8 @@ def succession_problems(old: pa.Table, new: pa.Table) -> list[TableProblem]:
     the type does not declare takes no part. Every MatchClaim of ``old`` is
     in ``new``, and its row has the same value in every column but
     ``provenance``; a coordinate is the same when its unit, number type and
-    exact value are, so ``2/4`` and ``1/2`` are one coordinate. The rows of
+    exact value are, so ``2/4`` and ``1/2`` are one coordinate; a
+    MatchClaim's nodes are compared as a multiset, in any order. The rows of
     ``new`` are reported by their index in ``new``.
     """
     columns = [name for name in MATCH_CLAIM_SCHEMA.names if name != "provenance"]
@@ -624,7 +647,10 @@ def succession_problems(old: pa.Table, new: pa.Table) -> list[TableProblem]:
             continue
         index, successor = found
         for column in columns:
-            if _comparable(row[column]) != _comparable(successor[column]):
+            before, after = _comparable(row[column]), _comparable(successor[column])
+            if column == "nodes" and before is not None and after is not None:
+                before, after = _multiset(before), _multiset(after)
+            if before != after:
                 problems.append(
                     TableProblem(
                         "succession_changed",

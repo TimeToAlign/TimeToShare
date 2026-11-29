@@ -151,7 +151,6 @@ def node(
     return held
 
 
-
 PROVENANCE = {
     "stated_by": [ACTOR],
     "date": "2026-11-20",
@@ -197,7 +196,6 @@ def claim(
     }
     row.update(members)
     return row
-
 
 
 CLAIMS = [
@@ -932,18 +930,22 @@ def test_a_node_without_its_parse_is_another_type() -> None:
         )
     )
     rows = [
-        [{k: v for k, v in held_node.items() if k != "parse_id"} for held_node in row["nodes"]]
+        [
+            {k: v for k, v in held_node.items() if k != "parse_id"}
+            for held_node in row["nodes"]
+        ]
         for row in CLAIMS
     ]
     table = claims_table(CLAIMS)
     index = table.column_names.index("nodes")
     table = table.set_column(index, "nodes", pa.array(rows, type=held))
-    assert found(match_claim_problems(table)) == [("schema_violation", None, ("nodes",))]
+    assert found(match_claim_problems(table)) == [
+        ("schema_violation", None, ("nodes",))
+    ]
     with pytest.raises(TableError) as error:
         check_match_claims(table)
     assert str(error.value) == (
-        f"the column 'nodes' is {held}, "
-        f"not {MATCH_CLAIM_SCHEMA.field('nodes').type}"
+        f"the column 'nodes' is {held}, not {MATCH_CLAIM_SCHEMA.field('nodes').type}"
     )
 
 
@@ -1252,7 +1254,13 @@ CLAIM_CASES = [
             ("claim_anchors", 0, ("nodes", 0, "start")),
             ("claim_anchors", 0, ("nodes", 1, "start")),
         ],
-        "a node of a synchronous MatchClaim has a start",
+        "the CHUNK node nodes[0] has no start",
+    ),
+    (
+        "chunk_without_start_beside_an_event",
+        lambda rows: rows[0]["nodes"][1].update(event_id=CHUNK, start=None),
+        [("claim_anchors", 0, ("nodes", 1, "start"))],
+        "the CHUNK node nodes[1] has no start",
     ),
     (
         "end_without_start",
@@ -1288,7 +1296,6 @@ CLAIM_CASES = [
         "the timeline 'dpt_1' has coordinates in samples (int) and in seconds (float)",
     ),
 ]
-
 
 
 def _provenance_case(name: str, path: tuple, value: Any, message: str) -> tuple:
@@ -1422,7 +1429,6 @@ timeline (a repeat) of a synchronous and of a conceptual claim, coordinates
 on the event nodes of a claim that is not synchronous, and a node's parse."""
 
 
-
 def test_the_sentinels() -> None:
     assert NOMATCH_SENTINEL == "NOMATCH_SENTINEL"
     assert CHUNK_SENTINEL == "CHUNK_SENTINEL"
@@ -1453,6 +1459,26 @@ def test_each_claim_rule(
     assert str(error.value) == message
 
 
+def test_a_chunk_node_without_a_start_on_a_claim_that_is_not_synchronous() -> None:
+    """A CHUNK node states a position: without a start it is refused on a
+    claim that is not synchronous too. Only the problems at the node's
+    ``start`` are compared; whether CHUNK stands on such a claim at all is
+    no rule of this test."""
+    table = claims_table(changed(CLAIMS, put(3, "nodes", 1, "event_id", value=CHUNK)))
+    at_start = [
+        problem
+        for problem in found(match_claim_problems(table, MANIFEST))
+        if problem[2] == ("nodes", 1, "start")
+    ]
+    assert at_start == [("claim_anchors", 3, ("nodes", 1, "start"))]
+    messages = [
+        problem.message
+        for problem in match_claim_problems(table)
+        if problem.column == ("nodes", 1, "start")
+    ]
+    assert messages == ["the CHUNK node nodes[1] has no start"]
+
+
 def _every_cell_of(
     rows: list[dict], timeline: str, cell: Callable[[dict], dict]
 ) -> None:
@@ -1471,9 +1497,7 @@ def _every_cell_of(
 def test_an_unreduced_fraction_is_read_as_its_value(
     cell: dict, value: Fraction
 ) -> None:
-    table = claims_table(
-        changed(CLAIMS, put(1, "nodes", 0, "start", value=cell))
-    )
+    table = claims_table(changed(CLAIMS, put(1, "nodes", 0, "start", value=cell)))
     assert match_claim_problems(table) == []
     assert match_claim_problems(table, MANIFEST) == []
     check_match_claims(table, MANIFEST)
@@ -1611,7 +1635,9 @@ def test_a_number_type_the_unit_does_not_admit_needs_no_manifest() -> None:
 
 
 def test_an_unknown_timeline_is_refused_only_against_the_manifest() -> None:
-    table = claims_table(changed(CLAIMS, put(3, "nodes", 1, "timeline_id", value="dpt_9")))
+    table = claims_table(
+        changed(CLAIMS, put(3, "nodes", 1, "timeline_id", value="dpt_9"))
+    )
     assert match_claim_problems(table) == []
     assert found(match_claim_problems(table, MANIFEST)) == [
         ("unknown_timeline", 3, ("nodes", 1, "timeline_id"))
@@ -1630,7 +1656,9 @@ def test_a_virtual_timeline_of_the_manifest_is_known() -> None:
         "length": 705600,
     }
     manifest = with_file_ids(with_bare_ids(MANIFEST) | {"virtual_timelines": [virtual]})
-    table = claims_table(changed(CLAIMS, put(1, "nodes", 1, "timeline_id", value="virtual_1")))
+    table = claims_table(
+        changed(CLAIMS, put(1, "nodes", 1, "timeline_id", value="virtual_1"))
+    )
     assert match_claim_problems(table, manifest) == []
     assert found(match_claim_problems(table, MANIFEST)) == [
         ("unknown_timeline", 1, ("nodes", 1, "timeline_id"))
@@ -2255,6 +2283,37 @@ def _with_belief(rows: list[dict]) -> None:
         }
 
 
+def _with_chunk_repeat(rows: list[dict]) -> list[dict]:
+    """The inline table whose interval claim holds a third node, CHUNK on
+    ``clt_1`` again: two nodes on one timeline told apart by their start."""
+    rows = copy.deepcopy(rows)
+    rows[1]["nodes"].append(node("clt_1", CHUNK, q(1, 2), q(3, 2)))
+    return rows
+
+
+def test_reordered_nodes_on_one_timeline_keep_the_claim() -> None:
+    """Two nodes on one timeline with the same event, told apart by their
+    start alone, swapped and one respelled: the same nodes."""
+    old_rows = _with_chunk_repeat(CLAIMS)
+    old_rows[1]["nodes"][0]["event_id"] = CHUNK
+    new_rows = copy.deepcopy(old_rows)
+    first, second, third = new_rows[1]["nodes"]
+    first["start"] = q(2, 2)
+    new_rows[1]["nodes"] = [third, second, first]
+    assert succession_problems(claims_table(old_rows), claims_table(new_rows)) == []
+
+
+def test_reordered_and_changed_nodes_break_the_succession() -> None:
+    """The nodes written in another order and one of them moved: a change."""
+    old_rows = _with_chunk_repeat(CLAIMS)
+    new_rows = copy.deepcopy(old_rows)
+    new_rows[1]["nodes"].reverse()
+    new_rows[1]["nodes"][0]["start"] = q(1, 4)
+    assert found(
+        succession_problems(claims_table(old_rows), claims_table(new_rows))
+    ) == [("succession_changed", 1, ("nodes",))]
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -2265,8 +2324,16 @@ def _with_belief(rows: list[dict]) -> None:
         _with_belief,
         lambda rows: rows.reverse(),
         put(1, "nodes", 0, "start", value=q(2, 2)),
+        lambda rows: rows[1]["nodes"].reverse(),
     ],
-    ids=["same", "appended", "provenance", "reordered", "unreduced"],
+    ids=[
+        "same",
+        "appended",
+        "provenance",
+        "reordered",
+        "unreduced",
+        "nodes_reordered",
+    ],
 )
 def test_a_successor_keeps_every_claim(change: Callable[[list[dict]], None]) -> None:
     old = claims_table(CLAIMS)

@@ -927,7 +927,9 @@ def _node_null_problems(found: _Found, table: pa.Table, place: int) -> None:
         for row, index in zip(
             _at(nodes.row, flagged), _at(nodes.index, flagged), strict=True
         ):
-            column = node_column(index) if member is None else node_column(index, member)
+            column = (
+                node_column(index) if member is None else node_column(index, member)
+            )
             spelled = f"nodes[{index}]" + ("" if member is None else f".{member}")
             found.add(
                 row,
@@ -949,8 +951,8 @@ def _claim_problems(
     of the manifest's, where one is given; its event ID is an ID or a
     sentinel's string; ``NOMATCH_SENTINEL`` stands only on a MatchClaim that
     is not synchronous, at most once per timeline, without a name and
-    without coordinates; a node of a synchronous MatchClaim has a start; an
-    end needs a start; each coordinate is one, on its timeline's axis; no
+    without coordinates; a CHUNK node, on any MatchClaim, and every node of a
+    synchronous MatchClaim have a start; an end needs a start; each coordinate is one, on its timeline's axis; no
     node repeats an earlier one (same timeline, event, start and end). Then
     the whole MatchClaim: a synchronous one's nodes have an end all or none;
     one that is not synchronous holds some node that is no NOMATCH."""
@@ -1031,9 +1033,18 @@ def _claim_problems(
         pc.if_else(start, pa.scalar("start"), pa.scalar("end")),
         "a NOMATCH node has no coordinates",
     )
+    chunk = _held(pc.equal(nodes.event, CHUNK))
     nodes.add(
         found,
-        _all(synchronous, _not(start)),
+        _all(chunk, _not(start)),
+        6,
+        "claim_anchors",
+        "start",
+        lambda index, value: f"the CHUNK node nodes[{index}] has no start",
+    )
+    nodes.add(
+        found,
+        _all(synchronous, _not(chunk), _not(start)),
         6,
         "claim_anchors",
         "start",
@@ -1114,9 +1125,7 @@ def _whole_claim_problems(
     NOMATCH."""
     synchronous = _array(table, "is_synchronous")
     ends = _per_row(nodes, end)
-    partly = _all(
-        synchronous, pc.greater(ends, _ZERO), pc.less(ends, nodes.count)
-    )
+    partly = _all(synchronous, pc.greater(ends, _ZERO), pc.less(ends, nodes.count))
     lacking = _all(partly.take(nodes.row), _not(end))
     candidates = _indices(lacking)
     firsts = candidates.take(_firsts(_dense(nodes.row.take(candidates))))
@@ -1950,17 +1959,68 @@ def _differs(old: pa.Array, new: pa.Array) -> pa.Array:
 
 
 def _lists_differ(old: pa.Array, new: pa.Array) -> pa.Array:
-    """Where two lists, both stated, differ: in length, or in an item at
-    the same position."""
+    """Where two lists, both stated, differ as lists whose order carries no
+    meaning: an item of one is not matched by an equal item of the other,
+    items compared as :func:`_differs` compares values (a MatchClaim's nodes
+    in any order are the same nodes)."""
     both = _all(pc.is_valid(old), pc.is_valid(new))
-    lengths = pc.not_equal(pc.list_value_length(old), pc.list_value_length(new))
-    same = _all(both, _not(_held(lengths)))
-    rows = _indices(same)
-    before, after = old.take(rows), new.take(rows)
-    items = _differs(pc.list_flatten(before), pc.list_flatten(after))
-    parents = pc.list_parent_indices(before).cast(pa.int64())
-    changed = rows.take(parents.filter(items))
-    return _all(both, _any(_held(lengths), pc.is_in(_int_range(len(old)), value_set=changed)))
+    codes = _succession_codes(pa.concat_arrays([old, new.cast(old.type)]))
+    unequal = pc.not_equal(codes[: len(old)], codes[len(old) :])
+    return _all(both, unequal)
+
+
+def _succession_codes(values: pa.Array) -> pa.Array:
+    """A code per value, two codes equal exactly where the succession rule
+    reads the two values as the same: a coordinate cell by its unit, number
+    type and exact value, a struct member by member, a list as its items in
+    any order, null equal to null alone."""
+    kind = values.type
+    if pa.types.is_struct(kind):
+        if {field.name for field in kind} == set(COORDINATE_KEYS):
+            return _exact_codes(values)
+        valid = pc.is_valid(values)
+        return _combined(
+            [
+                pc.cast(valid, pa.int64()),
+                *(
+                    pc.if_else(valid, _succession_codes(member), _ZERO)
+                    for member in values.flatten()
+                ),
+            ]
+        )
+    if pa.types.is_list(kind):
+        lengths = pc.coalesce(pc.list_value_length(values), _ZERO32)
+        offsets = pa.concat_arrays(
+            [pa.array([0], pa.int32()), pc.cumulative_sum(lengths).cast(pa.int32())]
+        )
+        items = _succession_codes(pc.list_flatten(values))
+        parents = pc.list_parent_indices(values).cast(pa.int64())
+        order = pa.table({"list": parents, "code": items}).sort_by(
+            [("list", "ascending"), ("code", "ascending")]
+        )
+        sorted_items = pc.cast(order.column("code").combine_chunks(), pa.string())
+        joined = pc.binary_join(pa.ListArray.from_arrays(offsets, sorted_items), _COMMA)
+        return _combined([pc.cast(pc.is_valid(values), pa.int64()), _dense(joined)])
+    return _codes(values)
+
+
+def _exact_codes(cells: pa.Array) -> pa.Array:
+    """A code per coordinate cell, two codes equal exactly where the two
+    cells have the same unit, number type and exact value (``2/4`` and
+    ``1/2`` one code), a null cell one code of its own; each distinct cell
+    is read in Python once."""
+    raw = _codes(cells)
+    firsts = _firsts(raw)
+    numbered: dict[Any, int] = {}
+    exact = []
+    for cell in cells.take(firsts).to_pylist():
+        key = (
+            None
+            if cell is None
+            else (cell["unit"], cell["number_type"], coordinate_value(cell))
+        )
+        exact.append(numbered.setdefault(key, len(numbered)))
+    return pa.array(exact, pa.int64()).take(raw)
 
 
 def _coordinates_differ(old: pa.Array, new: pa.Array) -> pa.Array:
@@ -2011,8 +2071,10 @@ def succession_problems(old: pa.Table, new: pa.Table) -> list[TableProblem]:
     the type does not declare takes no part. Every MatchClaim of ``old`` is
     in ``new``, and its row has the same value in every column but
     ``provenance``; a coordinate is the same when its unit, number type and
-    exact value are, so ``2/4`` and ``1/2`` are one coordinate. The rows of
-    ``new`` are reported by their index in ``new``.
+    exact value are, so ``2/4`` and ``1/2`` are one coordinate; the order of
+    a MatchClaim's nodes carries no meaning, so its nodes written in another
+    order are the same nodes. The rows of ``new`` are reported by their
+    index in ``new``.
     """
     _readable(new, MATCH_CLAIM_SCHEMA.names)
     _readable(old, MATCH_CLAIM_SCHEMA.names)

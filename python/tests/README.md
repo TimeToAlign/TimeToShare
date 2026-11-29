@@ -3197,35 +3197,37 @@ extraction's are without fontTools. What proves them:
   problem, `duplicate_id`, and the problems equal, in order, those of the
   same package checked with table checks forced to carry their IDs and
   check them, whose `duplicate_id` the package rule reported already.
-- **The sentinels are reserved strings, read by `is_synchronous`.** An
-  event ID column holds an event's ID or one of the two strings
+- **The sentinels are reserved strings, read by `is_synchronous`.** A
+  node's `event_id` holds an event's ID or one of the two strings
   `timetoshare.tables` exports, `NOMATCH_SENTINEL` and `CHUNK_SENTINEL`
   (the test pins both values). The rows the format admits are accepted,
   each built from the inline table by one change and checked with and
-  without the manifest, with no problem: a synchronous instant and a
-  synchronous interval with `CHUNK_SENTINEL` on side A, on side B, and on
-  both sides; a CHUNK side with a name (the name of the stated position),
-  on side A, and on both sides of an interval; a NOMATCH with
-  `NOMATCH_SENTINEL` on side A as well as on side B. A CHUNK side's event ID is no ID to check (a sentinel never
-  meets the ID rules), and an event ID that is no sentinel still does. Each
-  refused row is the smallest counterexample, with its exact problems and
-  first message, in the order of the rules: `CHUNK_SENTINEL` on a row that
-  is not synchronous (`claim_events` at that side's `event_X_id`, side A
-  before side B: `CHUNK_SENTINEL stands only on a synchronous MatchClaim`,
-  once per side when both sides hold it); `NOMATCH_SENTINEL` on a
-  synchronous row (`claim_events` at that side's event ID: `NOMATCH_SENTINEL
-  stands only on a MatchClaim that is not synchronous`); `NOMATCH_SENTINEL`
-  on both sides (`claim_events` at `event_b_id`: `a NOMATCH MatchClaim
-  names an event on its other side`); a name on a NOMATCH side
-  (`claim_events` at that side's `event_X_name`: `a NOMATCH side has no
-  name`); then the anchor rules: a synchronous row with one or no
-  event and no start anchor gives `a synchronous MatchClaim has a start
-  anchor`, at `start_anchor`, as a row of two events does. The messages of
-  the former null reading, `the MatchClaim names no event` and `a NOMATCH
-  MatchClaim is not synchronous`, and of the former name rule, `a sentinel
-  side has no name`, are never given: no case and no table
-  the suites compare (fixtures, inline cases, seeded mutations, the larger
-  table) yields any of them.
+  without the manifest, with no problem (`ADMITTED_CASES` in
+  `test_tables.py`): CHUNK on either node and on both nodes of a
+  synchronous instant and interval; a CHUNK node with a name (the name of
+  the stated position, the empty name too); a NOMATCH on the first node; a
+  third node; two nodes on one timeline of a synchronous and of a
+  conceptual claim; coordinates on the event nodes of a claim that is not
+  synchronous; a node's `parse_id`. A CHUNK node's event ID is no ID to
+  check, and an event ID that is no sentinel still does. Each refused row
+  is the smallest counterexample, with its exact problems (code, row, path
+  into `nodes`) and first message, in the order of the rules
+  (`CLAIM_CASES`): `NOMATCH_SENTINEL` on a synchronous claim; a name on a
+  NOMATCH node; a second NOMATCH node on one timeline; a NOMATCH node with
+  a coordinate; a claim of NOMATCH nodes alone; a synchronous node without
+  a start; an end without a start; an end on some nodes of a synchronous
+  claim only; fewer than two nodes; two identical nodes (`the node repeats
+  nodes[0]`, at the repeating node). **A CHUNK node always has a start**:
+  a synchronous claim whose two nodes are CHUNK without a start gives
+  `claim_anchors` at `nodes[0].start` and `nodes[1].start`, first message
+  `the CHUNK node nodes[0] has no start`, never also `a node of a
+  synchronous MatchClaim has a start` (one problem per cell); a CHUNK node
+  without a start beside an event node gives exactly that problem at its
+  own `start`. On a claim that is not synchronous, the CHUNK node without
+  a start gives `the CHUNK node nodes[1] has no start` at `nodes[1].start`;
+  that test compares only the problems at that path, because whether CHUNK
+  may stand on such a claim at all is no rule yet, and no test asserts
+  either outcome of it.
 - **A fraction in any terms is its value.** No check asks a fraction
   cell for lowest terms: an unreduced fraction is read, and it is the
   same value as its reduced form wherever cells are compared. The
@@ -3281,17 +3283,26 @@ extraction's are without fontTools. What proves them:
   manifest, and never also reported as `axis_mismatch`. A test where the
   manifest is needed to refuse such a pair fails.
 - **The succession rule.** `check_succession(old, new)` accepts the same
-  table, the table with rows appended and the table with every provenance
-  changed (a belief added); it refuses a missing ID (`succession_missing`)
-  and a change to any other column, an anchor moved, an event renamed, a
-  timeline swapped (`succession_changed`, naming the column). A coordinate
-  is compared by unit, number type and exact value, so the quarter 1
-  written as `(1, 1, null)` and as `(2, 2, null)` is the same coordinate
-  and a successor respelling it changes nothing; an anchor's coordinates
-  are compared side by side, `coordinate_a` on the row's
-  `timeline_a_id`. A MatchClaim is its ID
-  alone: a column the type does not declare takes no part, so a successor
-  adding a `scope` column, or changing its values, breaks nothing.
+  table, the table with rows appended, the table with every provenance
+  changed (a belief added), its rows reversed, a coordinate respelled, and
+  a claim's nodes written in reverse order; it refuses a missing ID
+  (`succession_missing`) and a change to any other column, a coordinate
+  moved, an event renamed, a timeline swapped (`succession_changed`,
+  naming the column, `nodes` for every change inside a node). A
+  coordinate is compared by unit, number type and exact value, so the
+  quarter 1 written as `(1, 1, null)` and as `(2, 2, null)` is the same
+  coordinate. **Node order carries no meaning**: the nodes are compared as
+  a multiset (in the reference, a `Counter` of the nodes; in the package,
+  one code per node from its members, a coordinate by its exact value,
+  sorted within the claim). What proves it: a claim holding two CHUNK
+  nodes on one timeline, told apart by their start alone, with its nodes
+  permuted and one start respelled from `1` to `2/2`, is no change, so an
+  implementation that sorts the nodes by the written members of their
+  coordinates, which order `1/1`, `1/2` and `2/2` differently, fails; the
+  same nodes reversed and one start moved is `succession_changed` at
+  `nodes`. A MatchClaim is its ID alone: a column the type does not
+  declare takes no part, so a successor adding a `scope` column, or
+  changing its values, breaks nothing.
 - **A claim of many nodes gives the anchors of its pairs.** Tables
   written inline in `test_tables_anchors.py` pin the derivation over
   `nodes`: a synchronous claim of three nodes on three timelines gives
