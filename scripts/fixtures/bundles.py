@@ -684,3 +684,29 @@ def bundle_arranged_conflict() -> AlignmentBundle:
             TimelineGroup(id=f"group_{number}", name=name, timelines=[theme])
         )
     return bundle
+
+
+def bundle_metric_maps() -> AlignmentBundle:
+    """Build the bundle "Metric maps", whose roots the metric maps name.
+
+    It holds five ungrouped roots of unknown length: the score
+    ``clt_0g4k1m9p2qz7c`` ("Beethoven, Symphony No. 9, ii"), the score
+    ``clt_3g7h1j5k9lz0x`` ("Meters of one bar"), both of quarters, and the
+    recordings ``cpt_0w6b2n8v4xj3l`` ("Bass Kick"), ``cpt_1h5j9k3l7zx2c``
+    ("See Me Coming") and ``cpt_2n6m0q4w8er1t`` ("RWC C025B"), of seconds.
+    Their metric maps are added when the manifest is composed, from
+    ``metric_maps/bundle_metric_maps.yaml``.
+    """
+    bundle = AlignmentBundle(name="Metric maps")
+    for uid, name in (
+        ("clt_0g4k1m9p2qz7c", "Beethoven, Symphony No. 9, ii"),
+        ("clt_3g7h1j5k9lz0x", "Meters of one bar"),
+    ):
+        bundle.add_timeline(parts.named(ContinuousLogicalTimeline, uid, name, None))
+    for uid, name in (
+        ("cpt_0w6b2n8v4xj3l", "Bass Kick"),
+        ("cpt_1h5j9k3l7zx2c", "See Me Coming"),
+        ("cpt_2n6m0q4w8er1t", "RWC C025B"),
+    ):
+        bundle.add_timeline(parts.named(ContinuousPhysicalTimeline, uid, name, None))
+    return bundle

@@ -62,7 +62,11 @@ export type ValidationCode =
   | "iri"
   | "element_value"
   | "provenance_duplicate"
-  | "belief_actor";
+  | "belief_actor"
+  | "metric_map_timeline"
+  | "metric_definition"
+  | "metric_reading"
+  | "metric_address";
 
 /** Order paths segment by segment: indices by number, keys by code point, prefixes first. */
 export function comparePaths(left: readonly PathSegment[], right: readonly PathSegment[]): number {
@@ -187,7 +191,9 @@ export type ManifestId = readonly [id: string, path: PathSegment[], root: number
  * each root's tree (as `treeIds` walks it), the groups', the MeasureMaps',
  * the named timestamps' IDs, the elisions', the named MatchStamps', each followed by its
  * alignment anchors', the resources', the FlowMaps', the virtual timelines',
- * then the manifest's own at `["id"]`.
+ * the metric maps', each followed by its readings', each reading's by its
+ * oscillators', and then by its tempo maps', then the manifest's own at
+ * `["id"]`.
  * What holds no string `id` is passed over.
  */
 export function* manifestIds(manifest: unknown): Generator<ManifestId> {
@@ -221,8 +227,31 @@ export function* manifestIds(manifest: unknown): Generator<ManifestId> {
       if (id !== null) yield [id, [key, index, "id"], null];
     }
   }
+  for (const [index, metricMap] of entries(manifest, "metric_maps").entries()) {
+    for (const [id, path] of metricMapIds(metricMap, ["metric_maps", index]))
+      yield [id, path, null];
+  }
   const own = stringId(manifest);
   if (own !== null) yield [own, ["id"], null];
+}
+
+/** A metric map's ID, its readings' each before its oscillators', then its tempo maps'. */
+function* metricMapIds(metricMap: unknown, path: readonly PathSegment[]): Generator<FoundId> {
+  const id = stringId(metricMap);
+  if (id !== null) yield [id, [...path, "id"]];
+  for (const [index, reading] of entries(metricMap, "readings").entries()) {
+    const at = [...path, "readings", index];
+    const readingId = stringId(reading);
+    if (readingId !== null) yield [readingId, [...at, "id"]];
+    for (const [number, oscillator] of entries(reading, "oscillators").entries()) {
+      const oscillatorId = stringId(oscillator);
+      if (oscillatorId !== null) yield [oscillatorId, [...at, "oscillators", number, "id"]];
+    }
+  }
+  for (const [index, tempoMap] of entries(metricMap, "tempo_maps").entries()) {
+    const tempoId = stringId(tempoMap);
+    if (tempoId !== null) yield [tempoId, [...path, "tempo_maps", index, "id"]];
+  }
 }
 
 /** A string member of an object the schema has already checked. */

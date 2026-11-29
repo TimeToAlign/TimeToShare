@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://timetoalign.github.io/timetoshare/0.2.0/timetoshare.schema.json",
   "title": "TimeToShare manifest",
-  "description": "The TimeToShare! 0.2.0 manifest, an exchange format for the structures of musical timelines without their events: their axes, extents, nesting, groups, conversion maps, regions, flow control, MeasureMaps, FlowMaps and virtual timelines. Music-research software trades these structures in it like a currency. The format expresses the TimeToAlign! model (TISMIR, https://doi.org/10.5334/tismir.296); the Python library timetoalign is one implementation of it. Every manifest is one AlignmentBundle with an array of root timelines, possibly empty, optionally named, optionally attributing timelines to groups, optionally styled for drawing (`docs/drawing.md`). Time coordinates use the model's time units and number-type primitives: a fraction is a [numerator, denominator] pair of integers with a strictly positive denominator, an integer is a JSON integer and a float is a JSON number. Every object is open but `@context`, the `statements` container and the values within it, whose keys JSON-LD reads: elsewhere a key an object does not declare is kept and reported as unknown by the TimeToShare validators, never refused. The `discriminator` annotations follow OpenAPI: they serve validators that understand them and change nothing for the others. Every key with a default may be left out; a reader supplies the default. Provenance entries follow the schema `provenance.schema.json` beside this one, which defines the one provenance entry of statements and MatchClaims. The definitions Manifest, Timeline, Group, Graphical, ConversionMap, Coordinate, Number, Fraction, TimeUnit, NumberType, Id, MeasureMap, MeasureMapRow, Descriptor, Resource, Timestamp, MatchStamp, AlignmentAnchor, Context, Statements, StatementValue and ProvenanceEntry are public: a host may refer to this document or to `#/$defs/<name>`, and they change only by addition within 0.2.x.",
+  "description": "The TimeToShare! 0.2.0 manifest, an exchange format for the structures of musical timelines without their events: their axes, extents, nesting, groups, conversion maps, regions, flow control, MeasureMaps, FlowMaps, virtual timelines and metric maps. Music-research software trades these structures in it like a currency. The format expresses the TimeToAlign! model (TISMIR, https://doi.org/10.5334/tismir.296); the Python library timetoalign is one implementation of it. Every manifest is one AlignmentBundle with an array of root timelines, possibly empty, optionally named, optionally attributing timelines to groups, optionally styled for drawing (`docs/drawing.md`). Time coordinates use the model's time units and number-type primitives: a fraction is a [numerator, denominator] pair of integers with a strictly positive denominator, an integer is a JSON integer and a float is a JSON number. Every object is open but `@context`, the `statements` container and the values within it, whose keys JSON-LD reads: elsewhere a key an object does not declare is kept and reported as unknown by the TimeToShare validators, never refused. The `discriminator` annotations follow OpenAPI: they serve validators that understand them and change nothing for the others. Every key with a default may be left out; a reader supplies the default. Provenance entries follow the schema `provenance.schema.json` beside this one, which defines the one provenance entry of statements and MatchClaims. The definitions Manifest, Timeline, Group, Graphical, ConversionMap, Coordinate, Number, Fraction, TimeUnit, NumberType, Id, MeasureMap, MeasureMapRow, Descriptor, Resource, Timestamp, MatchStamp, AlignmentAnchor, Context, Statements, StatementValue and ProvenanceEntry are public: a host may refer to this document or to `#/$defs/<name>`, and they change only by addition within 0.2.x.",
   "$ref": "#/$defs/Manifest",
   "$defs": {
     "Manifest": {
       "type": "object",
-      "description": "A TimeToShare manifest: an array of root timelines, possibly empty, with all their descendants (child timelines) and the MeasureMaps their conversion maps read, optionally named, optionally attributing timelines to groups, and optionally styled. A single timeline is represented as a manifest of a single root; a TimelineGroup is represented as a manifest with a single group. A manifest with an ID or a name constitutes a named AlignmentBundle, one with neither is anonymous. Every ID of a manifest is unique across the manifest: the manifest's own and that of every timeline (root or descendant), group, MeasureMap, conversion map at any nesting depth, region, flow-control element, named timestamp, elision, MatchStamp, alignment anchor, resource, FlowMap and virtual timeline. Every element of the drawing is addressed by an `Address` object, never by a string composed from IDs. An element drawn more than once (a timeline drawn in a card of each group that has it as a member or as the ancestor line of several members, with its descendants, bands, conversion maps, regions and flow-control elements; an ancestor line with its marks; and the parts of each) keeps one address, which every drawing of it carries, so a rule selecting that address styles every drawing of it. Object keys carry no order and are written sorted by code point. The roots, the groups, the MeasureMaps, the resources, the FlowMaps and the virtual timelines are written sorted by ID, each group's members by code point, the named timestamps by timeline, then coordinate, then ID, and the elisions by timeline, then start, then ID; readers accept any order. The manifest, every timeline at any depth and every region may carry `statements` and `provenance`; a flow-control element and a FlowMap may carry `provenance` alone, whose entries are about the element itself and name no pair; no other element carries any. A manifest carrying either holds the inline JSON-LD context `@context`, which makes it a YAML-LD document. The values of a pair and the entries of `provenance` keep the order they are given in.",
+      "description": "A TimeToShare manifest: an array of root timelines, possibly empty, with all their descendants (child timelines) and the MeasureMaps their conversion maps read, optionally named, optionally attributing timelines to groups, and optionally styled. A single timeline is represented as a manifest of a single root; a TimelineGroup is represented as a manifest with a single group. A manifest with an ID or a name constitutes a named AlignmentBundle, one with neither is anonymous. Every ID of a manifest is unique across the manifest: the manifest's own and that of every timeline (root or descendant), group, MeasureMap, conversion map at any nesting depth, region, flow-control element, named timestamp, elision, MatchStamp, alignment anchor, resource, FlowMap, virtual timeline, metric map, reading, oscillator and tempo map. Every element of the drawing is addressed by an `Address` object, never by a string composed from IDs. An element drawn more than once (a timeline drawn in a card of each group that has it as a member or as the ancestor line of several members, with its descendants, bands, conversion maps, regions and flow-control elements; an ancestor line with its marks; and the parts of each) keeps one address, which every drawing of it carries, so a rule selecting that address styles every drawing of it. Object keys carry no order and are written sorted by code point. The roots, the groups, the MeasureMaps, the resources, the FlowMaps, the virtual timelines and the metric maps are written sorted by ID, each group's members by code point, the named timestamps by timeline, then coordinate, then ID, and the elisions by timeline, then start, then ID; readers accept any order. The manifest, every timeline at any depth and every region may carry `statements` and `provenance`; a flow-control element, a FlowMap and a metric map's readings and oscillators may carry `provenance` alone, whose entries are about the element itself and name no pair; no other element carries any. A manifest carrying either holds the inline JSON-LD context `@context`, which makes it a YAML-LD document. The values of a pair and the entries of `provenance` keep the order they are given in.",
       "properties": {
         "$schema": {
           "type": "string",
@@ -75,6 +75,13 @@
           "description": "The virtual timelines: each the statement that a map was applied to a timeline, giving a timeline of which nothing else is written. Absent where the manifest states none.",
           "items": {
             "$ref": "#/$defs/VirtualTimeline"
+          }
+        },
+        "metric_maps": {
+          "type": "array",
+          "description": "The metric maps: each the meters, hypermeters, readings and tempo maps of one timeline, on that timeline's own axis. A timeline has at most one; a metric map refers to no MeasureMap. Absent where the manifest states none.",
+          "items": {
+            "$ref": "#/$defs/MetricMap"
           }
         },
         "statements": {
@@ -1652,6 +1659,462 @@
           }
         }
       }
+    },
+    "MetricMap": {
+      "type": "object",
+      "description": "A metric map: the meters and hypermeters of one timeline as named definitions, the readings that place them on the timeline as oscillators, and the tempo maps that clock them. Every position it states lies on the timeline's own axis, in its number type, or is an address (`MetricAddress`). A beat is no element and has no ID: an address names it.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id",
+          "description": "The metric map ID."
+        },
+        "timeline": {
+          "$ref": "#/$defs/Id",
+          "description": "The ID of the timeline, at any depth, whose metric map this is. No two metric maps name one timeline (checked after the schema)."
+        },
+        "meters": {
+          "$ref": "#/$defs/MetricDefinitions",
+          "description": "The meters, by name. The roles of their layers are `beat` and `measure`."
+        },
+        "hypermeters": {
+          "$ref": "#/$defs/MetricDefinitions",
+          "description": "The hypermeters, by name, built as meters are, each with a pulse of its own in whole notes. The roles of their layers are `hyperbeat` and `hypermeasure`. Where a reading states none, every measure is its own hypermeasure."
+        },
+        "readings": {
+          "type": "array",
+          "description": "The readings, each one interpreter's array of oscillators. Their order is kept and no rule reads it.",
+          "items": {
+            "$ref": "#/$defs/MetricReading"
+          }
+        },
+        "tempo_maps": {
+          "type": "array",
+          "description": "The tempo maps: each a clock on one layer, which places the ticks of the readings in seconds. Their order is kept and no rule reads it.",
+          "items": {
+            "$ref": "#/$defs/TempoMap"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "timeline"
+      ]
+    },
+    "MetricDefinitions": {
+      "type": "object",
+      "description": "Named definitions of meters or of hypermeters. A key is the definition's name, free text that the oscillators of a reading use; the value is the definition.",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/MetricDefinition"
+      }
+    },
+    "MetricDefinition": {
+      "type": "object",
+      "description": "A meter or a hypermeter: a list of layers, bottom-up. The first layer is the pulse; every further layer groups units of the layer below. Every layer ticks where one of its units begins, and the weight of a point is the sum of the weights of the layers ticking there. One unit of the top layer is a cycle; an oscillator starts where a cycle starts unless `start_beat` says otherwise.",
+      "properties": {
+        "layers": {
+          "type": "array",
+          "description": "The layers, bottom-up: the first states `pulse`, every other `grouping` (checked after the schema).",
+          "items": {
+            "$ref": "#/$defs/MetricLayer"
+          },
+          "minItems": 1
+        },
+        "start_beat": {
+          "$ref": "#/$defs/MetricStartBeat"
+        },
+        "cycle_shift": {
+          "$ref": "#/$defs/MetricShift",
+          "description": "Moves every tick of the list later against the start of the cycle (an anacrusis); a negative value moves them earlier. Absent: no shift."
+        }
+      },
+      "required": [
+        "layers"
+      ]
+    },
+    "MetricLayer": {
+      "type": "object",
+      "description": "One layer of a meter or a hypermeter: the pulse, which ticks every pulse value, or a grouping of units of the layer below. A layer is addressed by its role, or by its name where it has none.",
+      "properties": {
+        "pulse": {
+          "description": "The note value of the lowest layer, a Fraction in whole notes, or `unknown` for a source that counts beats without stating their note value.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/FractionPositive"
+            },
+            {
+              "const": "unknown"
+            }
+          ]
+        },
+        "grouping": {
+          "description": "How many units of the layer below make one unit of this layer: a positive integer, or a list of sizes that cycles (`[3, 2]`: after 3, then after 2, then 3 again), each a positive integer or a positive Fraction, which makes the layer tick at that multiple of the period below.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "$ref": "#/$defs/FractionPositive"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "role": {
+          "description": "What the layer is counted as: one role or a list of roles, `beat` and `measure` in a meter, `hyperbeat` and `hypermeasure` in a hypermeter (checked after the schema).",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MetricRole"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/MetricRole"
+              }
+            }
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The layer's name, free text; an address names a layer without a role by it."
+        },
+        "weight": {
+          "type": "number",
+          "description": "The layer's weight where it ticks.",
+          "default": 1
+        },
+        "phase_shift": {
+          "$ref": "#/$defs/MetricShift",
+          "description": "Moves this layer's ticks only, on top of the cycle shift; the layers above still group the unshifted units. Absent: no shift."
+        }
+      }
+    },
+    "MetricRole": {
+      "description": "A role of a layer: `beat` and `measure` in a meter, `hyperbeat` and `hypermeasure` in a hypermeter.",
+      "enum": [
+        "beat",
+        "measure",
+        "hyperbeat",
+        "hypermeasure"
+      ]
+    },
+    "MetricShift": {
+      "description": "A shift of ticks: a Fraction in whole notes, so that it holds when a finer pulse is added; under a pulse of `unknown` note value, an integer count of pulses instead (checked after the schema).",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Fraction"
+        },
+        {
+          "type": "integer"
+        }
+      ]
+    },
+    "MetricStartBeat": {
+      "description": "The beat an oscillator begins on where it does not begin where a cycle starts: the beat's label, counted through the list's whole cycle from 1, or a Fraction, a share of a beat (`[5, 3]`: two thirds through beat 1). Absent: the oscillator begins where a cycle starts.",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "$ref": "#/$defs/FractionPositive"
+        }
+      ]
+    },
+    "MetricReading": {
+      "type": "object",
+      "description": "A reading: one interpreter's array of oscillators. A reading that varies another adds its oscillators to those of the other, after them.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id",
+          "description": "The reading's ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "The reading's name."
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "provenance.schema.json"
+          },
+          "minItems": 1,
+          "description": "The provenance of the whole reading: who states it, and on what basis."
+        },
+        "varies": {
+          "$ref": "#/$defs/Id",
+          "description": "The ID of the reading of the same metric map that this one varies: its oscillators come first, and an oscillator here whose meter or hypermeter `overrides` replaces theirs over its stretch. Reading by reading, no reading varies itself (checked after the schema)."
+        },
+        "oscillators": {
+          "type": "array",
+          "description": "The oscillators, in order. The first of a reading that varies none begins the reading; every later one may start at an address on an earlier one. Their order is kept.",
+          "items": {
+            "$ref": "#/$defs/MetricOscillator"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "oscillators"
+      ]
+    },
+    "MetricOscillator": {
+      "type": "object",
+      "description": "An oscillator: one use of a meter, a hypermeter or both over a stretch of the timeline. It states at least one of `meter` and `hypermeter` (checked after the schema). Without `until` it runs on, and what comes in later overlaps it.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id",
+          "description": "The oscillator's ID."
+        },
+        "meter": {
+          "$ref": "#/$defs/MetricUse",
+          "description": "The meter that ticks: the name of a meter of the metric map, or its use with changes."
+        },
+        "hypermeter": {
+          "$ref": "#/$defs/MetricUse",
+          "description": "The hypermeter that ticks: the name of a hypermeter of the metric map, or its use with changes."
+        },
+        "from": {
+          "description": "Where the oscillator starts: an address on an earlier oscillator of the reading or of a reading it varies, or a position on the timeline's own axis, in its number type. Absent: where the timeline starts. The first oscillator of a reading that varies none states no address (checked after the schema).",
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/MetricAddress"
+          },
+          "else": {
+            "$ref": "#/$defs/Number"
+          }
+        },
+        "until": {
+          "description": "Where the oscillator stops: an address, or its counts alone, which count on this oscillator; an object whose every value is an object is read as an address. Absent: it runs on.",
+          "if": {
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/MetricAddress"
+          },
+          "else": {
+            "$ref": "#/$defs/MetricCounts"
+          }
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "provenance.schema.json"
+          },
+          "minItems": 1,
+          "description": "The provenance of this oscillator: who states it, and on what basis."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "MetricUse": {
+      "description": "A use of a definition: its name, or an object naming it in `use` that changes `start_beat` or `cycle_shift` for this oscillator and, in a reading that varies another, may state `overrides` (checked after the schema).",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "use": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of the definition used, a meter's for `meter`, a hypermeter's for `hypermeter` (checked after the schema)."
+            },
+            "start_beat": {
+              "$ref": "#/$defs/MetricStartBeat"
+            },
+            "cycle_shift": {
+              "$ref": "#/$defs/MetricShift",
+              "description": "Replaces the definition's `cycle_shift` for this oscillator."
+            },
+            "overrides": {
+              "description": "In a reading that varies another: `true` switches off, over this oscillator's stretch, every meter (for `meter`) or every hypermeter (for `hypermeter`) of the readings it varies; a definition's name switches off only their oscillators using that definition (checked after the schema).",
+              "oneOf": [
+                {
+                  "const": true
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ]
+            }
+          },
+          "required": [
+            "use"
+          ]
+        }
+      ]
+    },
+    "MetricAddress": {
+      "type": "object",
+      "description": "An address: a place named by counts on an oscillator's layers, `{\"#oscillator_0k3f9a2m7xq1b\": {\"measure\": 177, \"beat\": 3}}`, never by a number on the axis. The one key is the oscillator's ID; a count may run past the oscillator's `until`. The oscillator is one of the metric map's (checked after the schema).",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/Id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/MetricCounts"
+      }
+    },
+    "MetricCounts": {
+      "type": "object",
+      "description": "Counts on an oscillator's layers, each keyed by a role or by the name of a layer the oscillator's definitions have (checked after the schema). The units of a layer are counted from 1 at its first cycle start within the oscillator, what lies before being unit 0; inside a unit, a lower layer's ticks are counted from 1 at the unit's downbeat.",
+      "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "TempoMap": {
+      "type": "object",
+      "description": "A tempo map: a clock on one layer. A map of `observed` kind states one time per tick of a layer; every other kind states entries.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id",
+          "description": "The tempo map's ID."
+        },
+        "kind": {
+          "description": "What the tempo map states: `tempo_indication` a score's marking, turned into seconds only on request; `steady` the grid of a DJ or a sequencer; `observed` the annotated times of the ticks of a layer; `modelled` a performance model, with ramps.",
+          "enum": [
+            "tempo_indication",
+            "steady",
+            "observed",
+            "modelled"
+          ]
+        },
+        "entries": {
+          "type": "array",
+          "description": "The tempo statements, in order.",
+          "items": {
+            "$ref": "#/$defs/TempoEntry"
+          },
+          "minItems": 1
+        },
+        "per": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The layer whose ticks `times` lists: `pulse`, a role or a layer's name."
+        },
+        "times": {
+          "type": "array",
+          "description": "One position on the timeline's own axis per tick of the layer `per`, in its number type, in order.",
+          "items": {
+            "$ref": "#/$defs/Number"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "observed"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "per",
+          "times"
+        ],
+        "properties": {
+          "entries": {
+            "not": {}
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "per": {
+            "not": {}
+          },
+          "times": {
+            "not": {}
+          }
+        }
+      }
+    },
+    "TempoEntry": {
+      "type": "object",
+      "description": "One tempo statement: a rate from a place on, for a note value.",
+      "properties": {
+        "at": {
+          "description": "Where the rate holds from: an address, or a position on the timeline's own axis, in its number type.",
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/MetricAddress"
+          },
+          "else": {
+            "$ref": "#/$defs/Number"
+          }
+        },
+        "bpm": {
+          "$ref": "#/$defs/NumberPositive",
+          "description": "The rate, in units of `per` per minute."
+        },
+        "per": {
+          "$ref": "#/$defs/FractionPositive",
+          "description": "The note value the rate is stated for, in whole notes."
+        },
+        "to_bpm": {
+          "$ref": "#/$defs/NumberPositive",
+          "description": "The rate a ramp reaches at the next entry."
+        },
+        "mean_at": {
+          "$ref": "#/$defs/NumberNonnegative",
+          "description": "The share of the ramp's span at which its mean rate falls, the ramp's shape."
+        },
+        "text": {
+          "type": "string",
+          "description": "The tempo as the source words it."
+        }
+      },
+      "required": [
+        "at",
+        "bpm",
+        "per"
+      ]
     },
     "Order": {
       "type": "array",

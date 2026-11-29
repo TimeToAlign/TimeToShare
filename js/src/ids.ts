@@ -8,14 +8,18 @@
  * selector's `within`, a declaration's `flow`, the `to` of a jump's destination, the `jump` and `to`
  * of an `after`, a FlowMap's `timeline` and the IDs among its `chunks`, a
  * virtual timeline's `map`, `timeline` and `through`, a measure view's
- * `measure_map`). The IDs of MatchClaims a MatchStamp lists name rows of a
+ * `measure_map`, a metric map's `timeline`, a reading's `varies`, and the key
+ * of every address: an oscillator's `from` and `until`, a tempo entry's
+ * `at`). The IDs of MatchClaims a MatchStamp lists name rows of a
  * MatchClaim table, not elements, and are no ID position. In memory an ID
  * is bare: `clt_1`. Exactly one `#`
  * is stripped, so the file text `##x` is the bare ID `#x`.
  *
  * One position holds an ID or something else: the values of a group's entry
  * in `graphical.order` are member IDs, while a timeline's entry holds band
- * words, which stay bare. The IRIs of `statements` and `provenance`, an
+ * words, which stay bare; an address's key is an oscillator's ID where its
+ * value is an object of counts, while the counts an `until` states alone are
+ * keyed by layers and stay as they are. The IRIs of `statements` and `provenance`, an
  * element named `#clt_1` among them, are IRI references, the same text in
  * the file and in memory, and are never converted.
  *
@@ -55,9 +59,12 @@ export const CHUNK_SENTINEL = "CHUNK_SENTINEL";
  * How a member holds IDs: `id` the member is one ID; `ids` a list of IDs, an
  * item that is no string (a FlowMap's gap) kept as it is;
  * `order` an object keyed by IDs whose value, where the key names a group, is
- * a list of member IDs (a timeline's value holds band words).
+ * a list of member IDs (a timeline's value holds band words); `keyed` an
+ * object (an address) whose keys are IDs where their values are objects, any
+ * other key a layer's (counts stated alone), and a value that is no object
+ * kept as it is (a position on the axis).
  */
-export type IdShape = "id" | "ids" | "order";
+export type IdShape = "id" | "ids" | "order" | "keyed";
 
 /** Every member of a schema definition that holds IDs, and how it holds them. */
 export const ID_POSITIONS: readonly (readonly [string, string, IdShape])[] = [
@@ -93,6 +100,15 @@ export const ID_POSITIONS: readonly (readonly [string, string, IdShape])[] = [
   ["Declaration", "flow", "id"],
   ["MapBase", "id", "id"],
   ["MeasureView", "measure_map", "id"],
+  ["MetricMap", "id", "id"],
+  ["MetricMap", "timeline", "id"],
+  ["MetricReading", "id", "id"],
+  ["MetricReading", "varies", "id"],
+  ["MetricOscillator", "id", "id"],
+  ["MetricOscillator", "from", "keyed"],
+  ["MetricOscillator", "until", "keyed"],
+  ["TempoMap", "id", "id"],
+  ["TempoEntry", "at", "keyed"],
 ];
 
 /** How a member holds a definition: one object, a list, or an object's values. */
@@ -107,6 +123,7 @@ export const CONTAINERS: readonly (readonly [string, string, Holding, string])[]
   ["Manifest", "graphical", "one", "Graphical"],
   ["Manifest", "flow_maps", "list", "FlowMap"],
   ["Manifest", "virtual_timelines", "list", "VirtualTimeline"],
+  ["Manifest", "metric_maps", "list", "MetricMap"],
   ["Timeline", "children", "list", "Timeline"],
   ["Timeline", "conversion_maps", "list", "ConversionMap"],
   ["Timeline", "regions", "list", "Region"],
@@ -127,6 +144,10 @@ export const CONTAINERS: readonly (readonly [string, string, Holding, string])[]
   ["ChainMap", "maps", "list", "ConversionMap"],
   ["PiecewiseMap", "maps", "list", "ConversionMap"],
   ["CombinationMap", "maps", "values", "ConversionMap"],
+  ["MetricMap", "readings", "list", "MetricReading"],
+  ["MetricMap", "tempo_maps", "list", "TempoMap"],
+  ["MetricReading", "oscillators", "list", "MetricOscillator"],
+  ["TempoMap", "entries", "list", "TempoEntry"],
 ];
 
 /** The conversion-map types built on `MeasureView`; every other one on `MapBase`. */
@@ -257,6 +278,17 @@ class Converter {
           ? this.ids(value[key], [...path, key])
           : clone(value[key]);
         return [renamed, entry] as const;
+      }),
+    );
+  }
+
+  keyed(value: unknown, path: Path): unknown {
+    if (!isJsonObject(value)) return clone(value);
+    return objectFrom(
+      keysOf(value).map((key) => {
+        const entry = value[key];
+        const renamed = isJsonObject(entry) ? (this.id(key, [...path, key]) as string) : key;
+        return [renamed, clone(entry)] as const;
       }),
     );
   }

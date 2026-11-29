@@ -244,7 +244,8 @@ function* entryProblems(
  * provenance, in subject order: its ID, then every position of its
  * statements and provenance, nested nodes where they stand, each subject's
  * entries matched after its positions. Last, the provenance of the
- * flow-control elements and of the FlowMaps, whose entries name no pair:
+ * flow-control elements, of the FlowMaps and of the readings and oscillators
+ * of the metric maps, whose entries name no pair:
  * every position of every entry, then entry by entry an actor holding two
  * beliefs.
  */

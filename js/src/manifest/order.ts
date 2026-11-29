@@ -7,9 +7,11 @@
  * `flow_control` by coordinate, then id, and the `targets` of every jump by
  * place (the destination without a place first, then those with `by`, by
  * value, then those with `to`, by id); `groups` by id and every group's `members` by
- * code point; `measure_maps` by id; `resources`, `flow_maps` and
- * `virtual_timelines` by id, a FlowMap's `chunks` keeping their order, which
- * is the order they are played in; `graphical.timestamps`
+ * code point; `measure_maps` by id; `resources`, `flow_maps`,
+ * `virtual_timelines` and `metric_maps` by id, a FlowMap's `chunks` keeping
+ * their order, which is the order they are played in, and a metric map's
+ * readings, their oscillators, its tempo maps and their entries and times
+ * keeping theirs; `graphical.timestamps`
  * by timeline, then coordinate, then id, and every timestamp's `display` in
  * the order of `TIMESTAMP_DISPLAY`; `graphical.matchstamps` by id, each one's
  * `alignment_anchors` by id, and every anchor's `display` in the order of
@@ -193,7 +195,7 @@ function orderTimeline(timeline: JsonObject, where: string): void {
  * values are respelled as their number type selects (`./spelling.ts`), every
  * timeline in it is ordered at every depth and the array itself by id, its
  * `groups` by id, each with its `members` by code point, its `measure_maps`
- * by id, its `resources`, `flow_maps` and `virtual_timelines` by id, its `graphical.timestamps` by timeline, then
+ * by id, its `resources`, `flow_maps`, `virtual_timelines` and `metric_maps` by id, its `graphical.timestamps` by timeline, then
  * coordinate, then id, each with its `display` in canonical order, and its
  * `graphical.matchstamps` by id, each with its `alignment_anchors` by id and
  * every anchor's `display` in canonical order, and its `graphical.elisions`
@@ -243,7 +245,7 @@ export function canonicalOrder<T>(value: T): T {
       text(timestamp, "id", at),
     ]);
   }
-  for (const key of ["resources", "flow_maps", "virtual_timelines"]) {
+  for (const key of ["resources", "flow_maps", "virtual_timelines", "metric_maps"]) {
     const listed = result[key];
     if (Array.isArray(listed)) sortBy(listed, key, byId);
   }

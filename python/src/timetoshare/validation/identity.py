@@ -23,6 +23,7 @@ from .flow import (
     timeline_flow_problems,
 )
 from .maps import MEASURE_VIEWS, timeline_map_problems, timeline_maps
+from .metric import metric_map_problems
 from .order import order_problems
 from .segments import timeline_segment_problems
 from .timestamps import (
@@ -153,9 +154,11 @@ def identity_problems(
     trees, the group IDs, the MeasureMap IDs, the named timestamps' IDs, the
     elisions' IDs, the named MatchStamps' IDs each followed by its alignment
     anchors' IDs, the resources', the FlowMaps' and the virtual timelines'
-    IDs, and last the manifest ID); then group members, graphical orders,
-    named timestamps, elisions, named MatchStamps, resources, FlowMaps,
-    virtual timelines and the property ``flow``.
+    IDs, the metric maps' each followed by those of its readings,
+    oscillators and tempo maps, and last the manifest ID); then group
+    members, graphical orders, named timestamps, elisions, named
+    MatchStamps, resources, FlowMaps, virtual timelines, the property
+    ``flow`` and the metric maps.
     """
     roots = entries_of(value, "timelines")
     groups = entries_of(value, "groups")
@@ -200,3 +203,4 @@ def identity_problems(
     yield from resource_problems(value)
     yield from flow_map_problems(value)
     yield from flow_rule_problems(value)
+    yield from metric_map_problems(value)

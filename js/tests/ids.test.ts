@@ -82,6 +82,27 @@ graphical:
   - {id: timestamp_1, timeline: verse, coordinate: 1}
   elisions:
   - {id: elision_1, timeline: verse, start: 0, end: 1}
+metric_maps:
+- id: metric_map_1
+  timeline: score
+  meters:
+    m: {layers: [{pulse: [1, 4], role: beat}, {grouping: 4, role: measure}]}
+  readings:
+  - id: reading_1
+    oscillators:
+    - {id: oscillator_1, meter: m}
+  - id: reading_2
+    varies: reading_1
+    oscillators:
+    - id: oscillator_2
+      meter: m
+      from: {oscillator_1: {measure: 2}}
+      until: {measure: 3}
+    - {id: oscillator_3, meter: m, from: 1.5, until: {oscillator_1: {measure: 4}}}
+  tempo_maps:
+  - id: tempo_map_1
+    kind: steady
+    entries: [{at: {oscillator_1: {measure: 1}}, bpm: 120, per: [1, 4]}]
 meta: {id: untouched}
 `;
 
@@ -145,6 +166,27 @@ graphical:
   - {id: "#timestamp_1", timeline: "#verse", coordinate: 1}
   elisions:
   - {id: "#elision_1", timeline: "#verse", start: 0, end: 1}
+metric_maps:
+- id: "#metric_map_1"
+  timeline: "#score"
+  meters:
+    m: {layers: [{pulse: [1, 4], role: beat}, {grouping: 4, role: measure}]}
+  readings:
+  - id: "#reading_1"
+    oscillators:
+    - {id: "#oscillator_1", meter: m}
+  - id: "#reading_2"
+    varies: "#reading_1"
+    oscillators:
+    - id: "#oscillator_2"
+      meter: m
+      from: {"#oscillator_1": {measure: 2}}
+      until: {measure: 3}
+    - {id: "#oscillator_3", meter: m, from: 1.5, until: {"#oscillator_1": {measure: 4}}}
+  tempo_maps:
+  - id: "#tempo_map_1"
+    kind: steady
+    entries: [{at: {"#oscillator_1": {measure: 1}}, bpm: 120, per: [1, 4]}]
 meta: {id: untouched}
 `;
 
@@ -304,6 +346,7 @@ const HOW: Record<string, string> = {
   id: "value",
   ids: "items",
   order: "propertyNames",
+  keyed: "keys",
 };
 
 type Node = Record<string, unknown>;
@@ -314,7 +357,9 @@ const refOf = (node: unknown) => (isJsonObject(node) ? node.$ref : undefined);
 /**
  * Where the schema types a value as `$defs/Id`, and how. The items of a list
  * count where each is an ID or one of several shapes of which one is an ID,
- * as a FlowMap's chunks are an ID or a gap.
+ * as a FlowMap's chunks are an ID or a gap; the keys of an object count where
+ * the member is, or may be (a branch of `oneOf`, `then` or `else`), an object
+ * whose property names are IDs, as an address is.
  */
 function schemaIdPositions(): string[] {
   const found: string[] = [];
@@ -329,6 +374,15 @@ function schemaIdPositions(): string[] {
       if (refOf(at.propertyNames) === ID) found.push(`${definition}.${member}.propertyNames`);
       if (((at.anyOf ?? []) as Node[]).some((branch) => branch.$ref === ID)) {
         found.push(`${definition}.${member}.anyOf`);
+      }
+      const shapes = [
+        at,
+        ...((at.oneOf ?? []) as Node[]),
+        (at.then ?? {}) as Node,
+        (at.else ?? {}) as Node,
+      ];
+      if (shapes.some((shape) => refOf(definitions[nameOf(shape.$ref)]?.propertyNames) === ID)) {
+        found.push(`${definition}.${member}.keys`);
       }
     }
   }

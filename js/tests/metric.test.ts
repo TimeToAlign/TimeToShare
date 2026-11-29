@@ -1,0 +1,270 @@
+import { describe, expect, it } from "vitest";
+import {
+  canonicalOrder,
+  complete,
+  dumps,
+  isJsonObject,
+  JsonFloat,
+  loads,
+  minimal,
+  SchemaValidationError,
+  validate,
+  withBareIds,
+  withFileIds,
+} from "../src/index.js";
+import type { JsonObject } from "../src/json/value.js";
+import { fixtureText } from "./fixtures.js";
+
+/** The base manifest of the shared rejection cases `metric_*`, as Python's `test_metric.py` holds it. */
+const BASE = `
+timetoshare: "0.2.0"
+timelines:
+  - {id: "#score", name: Score, unit: quarters, length: [48, 1]}
+  - {id: "#take", name: Take, unit: seconds, length: 20.0}
+metric_maps:
+  - id: "#metric_map_1"
+    timeline: "#score"
+    meters:
+      four_four: {layers: [{pulse: [1, 4], role: beat}, {grouping: 4, role: measure}]}
+      three_four: {layers: [{pulse: [1, 4], role: beat}, {grouping: 3, role: measure}]}
+    hypermeters:
+      four_bars: {layers: [{pulse: [1, 1], role: hyperbeat}, {grouping: 4, role: hypermeasure}]}
+    readings:
+      - id: "#reading_1"
+        oscillators:
+          - {id: "#oscillator_1", meter: four_four, until: {measure: 3}}
+          - {id: "#oscillator_2", meter: three_four, from: {"#oscillator_1": {measure: 3}}}
+      - id: "#reading_2"
+        varies: "#reading_1"
+        oscillators:
+          - id: "#oscillator_3"
+            hypermeter: {use: four_bars, overrides: true}
+            from: {"#oscillator_1": {measure: 1}}
+    tempo_maps:
+      - id: "#tempo_map_1"
+        kind: tempo_indication
+        entries:
+          - {at: {"#oscillator_1": {measure: 1}}, bpm: 120, per: [1, 4]}
+`;
+
+type Path = readonly (string | number)[];
+const MAP: Path = ["metric_maps", 0];
+const FOUR: Path = [...MAP, "meters", "four_four"];
+const O1: Path = [...MAP, "readings", 0, "oscillators", 0];
+const O2: Path = [...MAP, "readings", 0, "oscillators", 1];
+const O3: Path = [...MAP, "readings", 1, "oscillators", 0];
+
+const base = (): JsonObject => loads(BASE) as JsonObject;
+
+function at(value: unknown, path: Path): unknown {
+  let cursor = value;
+  for (const step of path) cursor = (cursor as Record<string | number, unknown>)[step];
+  return cursor;
+}
+
+function set(value: unknown, path: Path, member: unknown): void {
+  (at(value, path.slice(0, -1)) as Record<string | number, unknown>)[path.at(-1) as string] =
+    member;
+}
+
+const parsed = (text: string): JsonObject => loads(text) as JsonObject;
+const fixture = (): JsonObject => parsed(fixtureText("bundles/bundle_metric_maps"));
+const twin = (): JsonObject => parsed(fixtureText("bundles/bundle_metric_maps.minimal"));
+
+function layersOf(manifest: JsonObject): JsonObject[] {
+  const found: JsonObject[] = [];
+  for (const metricMap of manifest.metric_maps as JsonObject[]) {
+    for (const member of ["meters", "hypermeters"]) {
+      const definitions = metricMap[member];
+      if (!isJsonObject(definitions)) continue;
+      for (const definition of Object.values(definitions)) {
+        found.push(...((definition as JsonObject).layers as JsonObject[]));
+      }
+    }
+  }
+  return found;
+}
+
+describe("what the rules admit", () => {
+  const changes: [string, (value: JsonObject) => void][] = [
+    ["without_from", (value) => delete (at(value, O2) as JsonObject).from],
+    ["until_itself", (value) => set(value, [...O2, "until"], { "#oscillator_2": { measure: 2 } })],
+    ["override_by_name", (value) => set(value, [...O3, "hypermeter", "overrides"], "four_bars")],
+    [
+      "count_past_until",
+      (value) => set(value, [...O3, "from"], { "#oscillator_1": { measure: 40 } }),
+    ],
+    [
+      "unknown_pulse_counts",
+      (value) => {
+        set(value, [...FOUR, "layers", 0, "pulse"], "unknown");
+        set(value, [...FOUR, "cycle_shift"], 1);
+        set(value, [...FOUR, "layers", 1, "phase_shift"], -2);
+      },
+    ],
+    [
+      "start_beat_share",
+      (value) => set(value, [...O2, "meter"], { use: "three_four", start_beat: [5, 3] }),
+    ],
+    [
+      "one_layer_two_roles",
+      (value) =>
+        set(value, [...MAP, "meters", "fast_three_eight"], {
+          layers: [{ pulse: [1, 8] }, { grouping: 3, role: ["beat", "measure"] }],
+        }),
+    ],
+    [
+      "fractional_grouping",
+      (value) =>
+        set(value, [...MAP, "meters", "dotted"], {
+          layers: [
+            { pulse: [1, 8] },
+            { grouping: 2, name: "quarter" },
+            { grouping: [[3, 2]], role: "beat", name: "dotted quarter" },
+            { grouping: 2, role: "measure" },
+          ],
+        }),
+    ],
+  ];
+
+  it.each(changes)("admits %s", (_, change) => {
+    const value = base();
+    validate(value);
+    change(value);
+    validate(value);
+  });
+
+  it("admits the fixture and its twin", () => {
+    validate(fixture());
+    validate(twin());
+  });
+
+  it("admits the first oscillator of a varying reading at an address", () => {
+    const value = base();
+    expect(at(value, [...O3, "from"])).toEqual({ "#oscillator_1": { measure: 1 } });
+    validate(value);
+  });
+
+  it("reads the timeline before the definitions", () => {
+    const value = base();
+    set(value, [...MAP, "timeline"], "#recording");
+    set(value, [...FOUR, "layers", 0], { role: "beat" });
+    let caught: unknown;
+    try {
+      validate(value);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SchemaValidationError);
+    const problem = caught as SchemaValidationError;
+    expect([problem.code, problem.path]).toEqual(["metric_map_timeline", [...MAP, "timeline"]]);
+  });
+});
+
+describe("the default", () => {
+  it("weighs a layer one unless it states another weight", () => {
+    const layers = layersOf(fixture());
+    expect(layers).toHaveLength(76);
+    expect(layers.filter((layer) => layer.weight === 1)).toHaveLength(75);
+    expect(layersOf(twin()).filter((layer) => Object.hasOwn(layer, "weight"))).toEqual([
+      { grouping: 2, name: "backbeat", phase_shift: [1, 4], weight: 2 },
+    ]);
+    expect(dumps(complete(twin()))).toBe(dumps(fixture()));
+    expect(dumps(minimal(fixture()))).toBe(dumps(twin()));
+  });
+});
+
+describe("IDs in a file", () => {
+  it("reads an address key as an ID and counts stated alone as layers", () => {
+    const filed = fixture();
+    const bare = withBareIds(filed);
+    const maps = new Map(
+      (bare.metric_maps as JsonObject[]).map((entry) => [entry.timeline as string, entry]),
+    );
+    const beethoven = maps.get("clt_0g4k1m9p2qz7c") as JsonObject;
+    const examples = maps.get("clt_3g7h1j5k9lz0x") as JsonObject;
+    expect(beethoven.id).toBe("metric_map_0e1r5t8y2ui4o");
+    expect(at(beethoven, ["readings", 1, "varies"])).toBe("reading_1p7j3e9y5wb0d");
+    expect(at(beethoven, ["readings", 0, "oscillators", 1, "from"])).toEqual({
+      oscillator_0k3f9a2m7xq1b: { measure: 177 },
+    });
+    expect(at(beethoven, ["tempo_maps", 0, "entries", 0, "at"])).toEqual({
+      oscillator_0k3f9a2m7xq1b: { measure: 1 },
+    });
+    expect(at(examples, ["readings", 0, "oscillators", 0, "until"])).toEqual({ measure: 3 });
+    expect(dumps(withFileIds(bare))).toBe(dumps(filed));
+  });
+});
+
+describe("order and spelling", () => {
+  it("sorts the metric maps by ID and keeps their inner order", () => {
+    const value = base();
+    (value.metric_maps as JsonObject[]).unshift({
+      id: "#metric_map_2",
+      timeline: "#take",
+      readings: [],
+    });
+    const readings = at(value, ["metric_maps", 1, "readings"]) as JsonObject[];
+    readings.reverse();
+    ((readings[1] as JsonObject).oscillators as JsonObject[]).reverse();
+    const ordered = canonicalOrder(value) as JsonObject;
+    expect((ordered.metric_maps as JsonObject[]).map((entry) => entry.id)).toEqual([
+      "#metric_map_1",
+      "#metric_map_2",
+    ]);
+    const kept = at(ordered, [...MAP, "readings"]) as JsonObject[];
+    expect(kept.map((reading) => reading.id)).toEqual(["#reading_2", "#reading_1"]);
+    expect(((kept[1] as JsonObject).oscillators as JsonObject[]).map((entry) => entry.id)).toEqual([
+      "#oscillator_2",
+      "#oscillator_1",
+    ]);
+  });
+
+  it("respells the positions on the axis and keeps the addresses", () => {
+    const value = base();
+    set(value, [...O3, "from"], [2, 4]);
+    (value.metric_maps as JsonObject[]).push({
+      id: "#metric_map_2",
+      timeline: "#take",
+      tempo_maps: [
+        { id: "#tempo_map_2", kind: "observed", per: "pulse", times: [1, 2] },
+        { id: "#tempo_map_3", kind: "steady", entries: [{ at: 3, bpm: 160, per: [1, 4] }] },
+      ],
+    });
+    validate(value);
+    const ordered = canonicalOrder(value) as JsonObject;
+    expect(at(ordered, [...O3, "from"])).toEqual([1, 2]);
+    expect(at(ordered, [...O2, "from"])).toEqual({ "#oscillator_1": { measure: 3 } });
+    expect(at(ordered, ["metric_maps", 1, "tempo_maps", 0, "times"])).toEqual([
+      new JsonFloat(1),
+      new JsonFloat(2),
+    ]);
+    expect(at(ordered, ["metric_maps", 1, "tempo_maps", 1, "entries", 0, "at"])).toEqual(
+      new JsonFloat(3),
+    );
+    expect(at(ordered, [...MAP, "tempo_maps", 0, "entries", 0, "at"])).toEqual({
+      "#oscillator_1": { measure: 1 },
+    });
+    expect(dumps(canonicalOrder(ordered))).toBe(dumps(ordered));
+  });
+});
+
+describe("provenance", () => {
+  it("reads an oscillator's provenance as an element's", () => {
+    const value = base();
+    set(value, [...O1, "provenance"], [{ method: "imported", basis: ["ex:source"] }]);
+    let caught: unknown;
+    try {
+      validate(value);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SchemaValidationError);
+    const problem = caught as SchemaValidationError;
+    expect([problem.code, problem.path, problem.detail]).toEqual([
+      "iri",
+      [...O1, "provenance", 0, "basis", 0],
+      "'ex:source': the prefix 'ex' is not declared in @context",
+    ]);
+  });
+});

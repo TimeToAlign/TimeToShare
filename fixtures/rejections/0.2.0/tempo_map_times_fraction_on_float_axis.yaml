@@ -1,0 +1,123 @@
+code: representation
+manifest:
+  groups: []
+  measure_maps: []
+  meta: {}
+  metric_maps:
+    -
+      hypermeters:
+        four_bars:
+          layers:
+            -
+              pulse: [1, 1]
+              role: hyperbeat
+              weight: 1
+            -
+              grouping: 4
+              role: hypermeasure
+              weight: 1
+      id: "#metric_map_1"
+      meters:
+        four_four:
+          layers:
+            -
+              pulse: [1, 4]
+              role: beat
+              weight: 1
+            -
+              grouping: 4
+              role: measure
+              weight: 1
+        three_four:
+          layers:
+            -
+              pulse: [1, 4]
+              role: beat
+              weight: 1
+            -
+              grouping: 3
+              role: measure
+              weight: 1
+      readings:
+        -
+          id: "#reading_1"
+          oscillators:
+            -
+              id: "#oscillator_1"
+              meter: four_four
+              until:
+                measure: 3
+            -
+              from:
+                "#oscillator_1":
+                  measure: 3
+              id: "#oscillator_2"
+              meter: three_four
+        -
+          id: "#reading_2"
+          oscillators:
+            -
+              from:
+                "#oscillator_1":
+                  measure: 1
+              hypermeter:
+                overrides: true
+                use: four_bars
+              id: "#oscillator_3"
+          varies: "#reading_1"
+      tempo_maps:
+        -
+          entries:
+            -
+              at:
+                "#oscillator_1":
+                  measure: 1
+              bpm: 120
+              per: [1, 4]
+          id: "#tempo_map_1"
+          kind: tempo_indication
+      timeline: "#score"
+    -
+      id: "#metric_map_2"
+      tempo_maps:
+        -
+          id: "#tempo_map_2"
+          kind: observed
+          per: pulse
+          times:
+            - 0.5
+            - [3, 2]
+      timeline: "#take"
+  name: null
+  resources: []
+  timelines:
+    -
+      children: []
+      conversion_maps: []
+      flow_control: []
+      id: "#score"
+      is_segment_line: false
+      length: [48, 1]
+      locked: false
+      meta: {}
+      name: Score
+      number_type: fraction
+      regions: []
+      unit: quarters
+    -
+      children: []
+      conversion_maps: []
+      flow_control: []
+      id: "#take"
+      is_segment_line: false
+      length: 20.0
+      locked: false
+      meta: {}
+      name: Take
+      number_type: float
+      regions: []
+      unit: seconds
+  timetoshare: "0.2.0"
+message: "times[1] [3, 2] of 'tempo_map_2' is a fraction on a float axis: write 1.5"
+path: [metric_maps, 1, tempo_maps, 0, times, 1]
+reason: "The times of a tempo map are positions on its timeline's axis, of number type float."

@@ -103,8 +103,10 @@ function respellTimeline(timeline: JsonObject, offsetAxis: Axis | undefined): vo
  * named timestamp's `coordinate`, every elision's `start`, `end` and width
  * `span` and every gap of a FlowMap, on the axis of the one timeline or
  * virtual timeline its `timeline` names (as given where it names none or
- * several), and a virtual timeline's `length` on the virtual timeline's own
- * axis. Anything else is left as it is, so any value may be given.
+ * several), a virtual timeline's `length` on the virtual timeline's own
+ * axis, and every position a metric map states on the axis of its
+ * `timeline` (an oscillator's `from`, a tempo entry's `at`, a tempo map's
+ * `times`; an address kept as it is). Anything else is left as it is, so any value may be given.
  */
 export function respell(manifest: unknown): void {
   if (!isJsonObject(manifest)) return;
@@ -142,5 +144,23 @@ export function respell(manifest: unknown): void {
   }
   for (const virtual of objects(manifest.virtual_timelines)) {
     respellMembers(virtual, ["length"], axisOf(virtual));
+  }
+  for (const metricMap of objects(manifest.metric_maps)) {
+    const axis = axisNamed(metricMap.timeline);
+    if (axis !== undefined) respellMetricMap(metricMap, axis);
+  }
+}
+
+/** Respell the positions a metric map states on its timeline's axis. */
+function respellMetricMap(metricMap: JsonObject, axis: Axis): void {
+  for (const reading of objects(metricMap.readings)) {
+    for (const oscillator of objects(reading.oscillators))
+      respellMembers(oscillator, ["from"], axis);
+  }
+  for (const tempoMap of objects(metricMap.tempo_maps)) {
+    for (const entry of objects(tempoMap.entries)) respellMembers(entry, ["at"], axis);
+    if (Array.isArray(tempoMap.times)) {
+      tempoMap.times = tempoMap.times.map((time) => onAxis(time, axis));
+    }
   }
 }

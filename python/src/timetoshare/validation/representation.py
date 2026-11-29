@@ -65,17 +65,63 @@ def _representation_problem(
 
     The message names the element ``of``, by default the owner's ``id``.
     """
-    value = owner.get(key)
-    if value is None or _represents(value, number_type):
+    yield from _value_problem(
+        owner.get(key),
+        (*path, key),
+        key,
+        owner["id"] if of is None else of,
+        number_type,
+    )
+
+
+def _value_problem(
+    value: Any, path: InstancePath, label: str, of: str, number_type: str
+) -> Iterator[SchemaValidationError]:
+    """Yield the representation problem of a value at ``path``, if any.
+
+    An address stands where a position may, and is no own-axis value.
+    """
+    if value is None or isinstance(value, Mapping) or _represents(value, number_type):
         return
     fix = rewritten(value, number_type) or _ARTICLES[number_type]
     yield SchemaValidationError(
         "representation",
-        (*path, key),
-        f"{key} {spell(value)} of '{owner['id'] if of is None else of}' is "
-        f"{_ARTICLES[_written_as(value)]} "
+        path,
+        f"{label} {spell(value)} of '{of}' is {_ARTICLES[_written_as(value)]} "
         f"on {_ARTICLES[number_type]} axis: write {fix}",
     )
+
+
+def _metric_map_representation(
+    metric_map: Mapping[str, Any], path: InstancePath, number_type: str
+) -> Iterator[SchemaValidationError]:
+    """Yield the representation problems of a metric map's positions on its axis.
+
+    Reading by reading, each oscillator's ``from``; then tempo map by tempo
+    map, each entry's ``at`` and each of its ``times``.
+    """
+    for index, reading in enumerate(entries_of(metric_map, "readings")):
+        for number, oscillator in enumerate(reading["oscillators"]):
+            yield from _representation_problem(
+                "from",
+                oscillator,
+                (*path, "readings", index, "oscillators", number),
+                number_type,
+            )
+    for index, tempo_map in enumerate(entries_of(metric_map, "tempo_maps")):
+        at = (*path, "tempo_maps", index)
+        for number, entry in enumerate(entries_of(tempo_map, "entries")):
+            yield from _representation_problem(
+                "at", entry, (*at, "entries", number), number_type, tempo_map["id"]
+            )
+        for number, time in enumerate(tempo_map.get("times", [])):
+            yield from _value_problem(
+                time,
+                (*at, "times", number),
+                f"times[{number}]",
+                tempo_map["id"],
+                number_type,
+            )
 
 
 def _timeline_representation(
@@ -121,7 +167,9 @@ def representation_problems(
     or a virtual timeline, then the ``start``, ``end`` and width ``span`` of
     every elision on one, then the gaps of every FlowMap of a timeline of
     the manifest, each read as that timeline's number type, then the
-    ``length`` of every virtual timeline, read as its own.
+    ``length`` of every virtual timeline, read as its own, then the
+    positions of every metric map of a timeline of the manifest, read as
+    that timeline's number type.
     """
     for index, root in enumerate(entries_of(manifest, "timelines")):
         yield from _timeline_representation(root, ("timelines", index), None)
@@ -165,6 +213,12 @@ def representation_problems(
         yield from _representation_problem(
             "length", virtual, ("virtual_timelines", index), virtual["number_type"]
         )
+    for index, metric_map in enumerate(entries_of(manifest, "metric_maps")):
+        timeline = timelines.get(metric_map["timeline"])
+        if timeline is not None:
+            yield from _metric_map_representation(
+                metric_map, ("metric_maps", index), number_type_of(timeline)
+            )
 
 
 _PLAIN = frozenset({str, int, bool, type(None)})

@@ -62,6 +62,10 @@ describe("generated files", () => {
       "MatchStamp",
       "AlignmentAnchor",
       "Elision",
+      "MetricMap",
+      "MetricDefinitions",
+      "MetricDefinition",
+      "MetricLayer",
     ];
     expect(exportsOf(committed("types.ts"))).toEqual(
       [...definitions, ...completed.map((name) => `Complete${name}`), "LosslessManifest"].sort(),

@@ -10,8 +10,10 @@ order (the README's "Canonical order"):
   coordinate, then ID, and the ``targets`` of every jump by place: the
   destination without a place first, then those with ``by``, by value, then
   those with ``to``, by ID;
-* ``resources``, ``flow_maps`` and ``virtual_timelines`` by ID; a FlowMap's
-  ``chunks`` keep their order, which is the order they are played in;
+* ``resources``, ``flow_maps``, ``virtual_timelines`` and ``metric_maps`` by
+  ID; a FlowMap's ``chunks`` keep their order, which is the order they are
+  played in, and a metric map's readings, their oscillators, its tempo maps
+  and their entries and times keep theirs;
 * ``graphical.timestamps`` by timeline, then coordinate, then ID, and every
   timestamp's ``display`` in the order of :data:`TIMESTAMP_DISPLAY`, other
   strings after them by code point and other values last in their given
@@ -384,9 +386,11 @@ def respell(manifest: Any) -> None:
     width ``span`` of every elision on it, the gaps of every FlowMap of it,
     and a virtual timeline's ``length``, the coordinates of the named
     timestamps and the values of the elisions on it, on the virtual
-    timeline's own axis.
-    A timestamp, an elision or a FlowMap whose ``timeline`` names no
-    timeline, or more than one, keeps its values.
+    timeline's own axis, and every position a metric map states on its
+    timeline: an oscillator's ``from``, a tempo entry's ``at`` and the
+    ``times`` of a tempo map, an address kept as it is.
+    A timestamp, an elision, a FlowMap or a metric map whose ``timeline``
+    names no timeline, or more than one, keeps its values.
     """
     if not isinstance(manifest, dict):
         return
@@ -412,6 +416,23 @@ def respell(manifest: Any) -> None:
                 _respell_axis(chunk, ("gap",), axis_types.get(timeline))
     for virtual in _dicts(manifest.get("virtual_timelines")):
         _respell_axis(virtual, ("length",), _axis_type(virtual))
+    for metric_map in _dicts(manifest.get("metric_maps")):
+        timeline = metric_map.get("timeline")
+        if isinstance(timeline, str):
+            _respell_metric_map(metric_map, axis_types.get(timeline))
+
+
+def _respell_metric_map(metric_map: dict[str, Any], number_type: str | None) -> None:
+    """Respell the positions a metric map states on its timeline's axis."""
+    for reading in _dicts(metric_map.get("readings")):
+        for oscillator in _dicts(reading.get("oscillators")):
+            _respell_axis(oscillator, ("from",), number_type)
+    for tempo_map in _dicts(metric_map.get("tempo_maps")):
+        for entry in _dicts(tempo_map.get("entries")):
+            _respell_axis(entry, ("at",), number_type)
+        times = tempo_map.get("times")
+        if isinstance(times, list):
+            tempo_map["times"] = [_on_axis(time, number_type) for time in times]
 
 
 def is_manifest(value: Any) -> bool:
@@ -460,7 +481,7 @@ def canonical_order(value: Any) -> Any:
             ),
             "timestamps",
         )
-    for key in ("resources", "flow_maps", "virtual_timelines"):
+    for key in ("resources", "flow_maps", "virtual_timelines", "metric_maps"):
         if isinstance(result.get(key), list):
             result[key] = _sorted(result[key], _by_id, key)
     matchstamps = _matchstamps(result)

@@ -223,7 +223,7 @@ rejection cases that use them (`test_schema.py`):
 - **Defaults agree with the table.** For every kind of `DEFAULTS` the
   schema's corresponding definitions (`Manifest`, `Timeline`,
   `Region`, `FlowControlElement`, `JumpDestination`, `FlowMap`,
-  `VirtualTimeline`, `MeasureMap`, `Group`, `Graphical`,
+  `VirtualTimeline`, `MetricLayer`, `MeasureMap`, `Group`, `Graphical`,
   `Timestamp`, `AlignmentAnchor`, `Elision`, every conversion map) declare `default` on exactly the keys
   of that kind's table, each equal to the table's value, and on no other
   key; a conversion map's kind is `conversion_map`, joined by `linear_map`
@@ -232,10 +232,11 @@ rejection cases that use them (`test_schema.py`):
   element's kind is `flow_control_element`, a jump's destination's
   `jump_destination` (`determined` true, `reset` true, `label` null), a
   FlowMap's `flow_map` (`canonical` false, `name` null) and a virtual
-  timeline's `virtual_timeline` (`name` null). A destination's
+  timeline's `virtual_timeline` (`name` null), a layer of a metric map's
+  meter or hypermeter `metric_layer` (`weight` 1). A destination's
   `repeat_count` has no default, its absence meaning no limit, and the
-  manifest's `flow_maps` and `virtual_timelines` have none either: they are
-  never added. A key's default is
+  manifest's `flow_maps`, `virtual_timelines` and `metric_maps` have none
+  either: they are never added. A key's default is
   stated on its property or on the definition the property refers to
   (`Name`, `Meta`), and a conversion map's keys include those of its bases,
   at any depth. `number_type`
@@ -600,7 +601,7 @@ package words it as this package does.
 | `child_offset` | a child starts within the parent's known length | its `offset` | `offset 75.0 of 'take' is beyond the length 60.0 of its parent 'recording'` |
 | `child_end` | else, it ends within it | its `length` | `child 'coda' ends at [12, 1], beyond the length [10, 1] of its parent 'score'` |
 | `segment_line` | segments contiguous from 0 to the length | the segment's offset, the line's `length` | `segment 'b' of segment line 'line' does not start where the one before it ends` |
-| `duplicate_id` | every ID unique across the manifest: each root's tree, in the order above, against the earlier roots' (an ID repeated inside one root counts once), then each group ID, then each MeasureMap ID, then each named timestamp's ID, then each elision's ID, then each MatchStamp's and its anchors', each resource's, each FlowMap's and each virtual timeline's, against every ID before it | the later ID | as above |
+| `duplicate_id` | every ID unique across the manifest: each root's tree, in the order above, against the earlier roots' (an ID repeated inside one root counts once), then each group ID, then each MeasureMap ID, then each named timestamp's ID, then each elision's ID, then each MatchStamp's and its anchors', each resource's, each FlowMap's and each virtual timeline's, then each metric map's, followed by its readings' (each by its oscillators') and its tempo maps', against every ID before it | the later ID | as above |
 | `manifest_id` | the manifest ID is no other ID of the manifest | `id` | `'g2' is not unique in the manifest, first at #/groups/1/id` |
 | `group_member` | a member names a timeline or a virtual timeline, and neither contains nor lies inside another member of its group (a virtual timeline does neither) | the member | `'ghost' names no timeline or virtual timeline of this manifest`, `member 'b' lies inside member 'a' of the same group` |
 | `order_key` | a `graphical.order` key names a group, a timeline or a virtual timeline | the key | `'g9' names no group, timeline or virtual timeline of this manifest` |
@@ -613,6 +614,9 @@ package words it as this package does.
 | `flow_map_timeline`, `flow_map_chunk`, `flow_map_canonical` | after the MatchStamps and resources (section "MatchStamps and resources"), FlowMap by FlowMap: its `timeline` names a root; each ID among its chunks a region, a child or a virtual timeline inside that root's tree; at most one FlowMap of a timeline is canonical | its `timeline`, the chunk, its `canonical` | `'coda' is a child timeline; a FlowMap names a root timeline`, `'jump_target_1' names no region, child timeline or virtual timeline in the tree of 'score'`, `'flow_map_2' is a second canonical FlowMap of 'score', after 'flow_map_1'` |
 | `dangling_target`, `virtual_timeline` | then virtual timeline by virtual timeline: its `map` names a FlowMap or a conversion map, its `timeline` a timeline or another virtual timeline, never itself (`dangling_target`); it comes from no ring of virtual timelines, reported at each member of the ring; without `through`, a FlowMap it applies is one of the root its timeline comes from, else its `length` is the sum of the FlowMap's chunks and gaps, compared where every chunk has a known length on its axis and the axis is not `float` (`virtual_timeline`) | its `map`, its `timeline`, its `timeline`, its `map`, its `length` | `'virtual_1' comes from itself through 'virtual_2': a virtual timeline comes, virtual timeline by virtual timeline, from a timeline of this manifest`, `'flow_map_1' is a FlowMap of 'score', and 'sketch' comes from the tree of 'sketch': without through, a virtual timeline applies a FlowMap within the tree of the FlowMap's root timeline`, `length [30, 1] of 'virtual_1' is not the sum of the chunks and gaps of 'flow_map_1', [22, 1]` |
 | `flow_rule` | last, the property `flow`: no style of `graphical.styles` sets it (style by style, in code-point order of their names); then rule by rule a rule setting it selects by `addresses` alone, each `{id, part: [card]}`, and its value names a FlowMap or a virtual timeline, and, address by address, a FlowMap of that timeline or a virtual timeline applying one to that timeline without `through` | the style's `flow`, the rule's `select`, its `set.flow` | `style 'switched' sets flow; only a rule addressed to the cards of a timeline sets it`, `a rule setting flow selects the cards of timelines by their addresses alone, each {id, part: [card]}`, `'region_1' names no FlowMap or virtual timeline of this manifest`, `'flow_map_1' is a FlowMap of 'score', not of 'recording'`, `'virtual_2' does not apply a FlowMap of 'score' to 'score' without through` |
+| `metric_map_timeline` | then metric map by metric map (section "Metric maps"): its `timeline` names a timeline of the manifest, at any depth, that no earlier metric map names | its `timeline` | `'recording' names no timeline of this manifest`, `'score' has the metric map 'metric_map_1' already: a timeline has at most one metric map` |
+| `metric_definition` | its meters, then its hypermeters, by name in code-point order, layer by layer: the first layer states `pulse` and no `grouping`, every later one `grouping` and no `pulse`; a layer's roles are its kind's; a `phase_shift`, then the definition's `cycle_shift`, is a Fraction under a pulse that is a note value and an integer under a pulse of `unknown`; so is the `cycle_shift` an oscillator's use states (with the row below) | the layer, its `grouping`, its `pulse`, its `role` (or the role's index), the shift | `the first layer of the meter 'four_four' has no pulse: the layers begin with the pulse`, `layer 1 of the meter 'four_four' has a pulse: only the first layer is the pulse`, `layer 1 of the meter 'four_four' has no grouping: every layer but the first groups units of the layer below`, `'hypermeasure' is no role of a meter: the layers of a meter take 'beat' and 'measure'`, `cycle_shift 1 of the meter 'four_four' is a count of pulses, but its pulse is a note value: write a Fraction in whole notes`, `phase_shift [1, 4] of the meter 'four_four' is a note value, but its pulse is unknown: write a count of pulses` |
+| `metric_reading`, `metric_address` | then reading by reading: its `varies` names a reading of the metric map, and no reading varies itself through others, reported at each member of the ring; oscillator by oscillator, it states a meter or a hypermeter, each use names a definition of its kind, an `overrides` stands in a reading that varies another and, as a name, names a definition of its kind, the first oscillator of a reading that varies none starts at no address (`metric_reading`); an address of `from` names an earlier oscillator of the reading or of a reading it varies, reading by reading (the varied reading's oscillators first), one of `until` that oscillator or the oscillator itself, and its counts, like the counts an `until` states alone, are keyed by roles and layer names of that oscillator's definitions, in code-point order; then tempo map by tempo map, entry by entry, the address of `at` names an oscillator of the metric map and counts on its layers (`metric_address`) | its `varies`, the oscillator, the `meter`/`hypermeter` (or its `use`), the `overrides`, the `from`; the address's key (bare), the count's key | `'reading_9' names no reading of the metric map 'metric_map_1'`, `'reading_1' varies itself through 'reading_2': no reading varies itself, reading by reading`, `oscillator 'oscillator_3' states no meter and no hypermeter: an oscillator states at least one`, `'four_four' names no hypermeter of the metric map 'metric_map_1'`, `oscillator 'oscillator_2' overrides, but the reading 'reading_1' varies no reading`, `oscillator 'oscillator_1' begins the reading 'reading_1' and starts at an address: …`, `'oscillator_3' names no oscillator of the reading 'reading_1' or of a reading it varies`, `oscillator 'oscillator_2' starts at an address on itself: an address names an earlier oscillator`, `'oscillator_2' comes after oscillator 'oscillator_1' in the reading 'reading_1': an address names an earlier oscillator or the oscillator itself`, `'bar' is no role or layer name of oscillator 'oscillator_1'`, `'oscillator_9' names no oscillator of the metric map 'metric_map_1'` |
 | `context` | a manifest whose manifest, timeline or region carries `statements` or `provenance` holds `@context` | the first such key in subject order, `provenance` before `statements` | `statements and provenance need the manifest's @context` |
 | `reserved_key` | no key of the manifest, a timeline, a region or a group begins with `@` (but the manifest's `@context`), holds a `:`, is a term of the context the element may not use or names a prefix of `@context` | the key | `'label' is reserved on a timeline` |
 | `iri` | subject by subject: the ID of an element with statements is an IRI fragment; every compact IRI names a prefix of `@context`, unless it is `//`-absolute or of the schemes `info`, `mailto`, `tag`, `urn`; last, after the provenance of the elements, rule by rule, a selector's `class` written as a compact IRI does too, its prefix `tts` excepted (`iri_prefix_undeclared_selector_class`) | the `id`, the key or value, the `class` | `the ID 'Bass Kick' of an element with statements is no IRI fragment`, `'wdtt:P175': the prefix 'wdtt' is not declared in @context` |
@@ -667,12 +671,12 @@ section "Statements").
 ## What proves the rules
 
 **The shared rejection cases are the oracle the two packages share.** Each of
-the 258 cases of `fixtures/rejections/0.2.0/` breaks one rule and stores the
+the 292 cases of `fixtures/rejections/0.2.0/` breaks one rule and stores the
 path, the code and the message (`test_validate.py`); `validate` raises
 `SchemaValidationError` with exactly all three, and the JavaScript suite
 holds its validator to the same three, so the two packages refuse every
 case at one path with one code and one message. The codes of the cases are
-exactly the forty-one of `ValidationCode`, the thirty-five of the table and
+exactly the forty-five of `ValidationCode`, the thirty-nine of the table and
 the six of the sections "MatchStamps and resources" and "Groupstamps"
 (`groupstamp`, `alignment_anchor`, `matchstamp`, `match_timestamp`,
 `resource_timeline`, `resource_type`), so every code is reached by a case
@@ -1456,6 +1460,71 @@ Not proven here: that the expected flows are the flows the stated behaviour
 gives. They are derived by hand; an implementation computing flows is run
 against them.
 
+## Metric maps
+
+A metric map holds one timeline's meters and hypermeters (named
+definitions, each a list of layers from the pulse up), its readings (each
+an array of oscillators placing them on the timeline) and its tempo maps.
+The schema states the shapes; `timetoshare.validation.metric` holds the
+rules beyond it (the codes of the table above); the shared rejection cases
+`metric_*` and `tempo_map_*` are the oracle of both packages, and the
+fixture `bundles/bundle_metric_maps` carries the metric maps of the
+format's worked examples: Beethoven's Symphony No. 9, second movement
+(three readings, the second varying the first and the third the second,
+an override, a tempo indication on an address), the meters of one bar as
+definitions with a change of meter and an overlap, a modelled tempo with a
+ramp, Bass Kick (four oscillators of hypermeter on a recording, a steady
+tempo), the Rekordbox grid of *See Me Coming* (a start beat) and the RWC
+beat file C025B (a pulse of unknown note value, an observed tempo map of
+five times).
+
+**What would prove it wrong.** A layer list that does not begin with the
+pulse, or holds a second one, read without complaint; a role of the other
+kind accepted; a shift whose form contradicts its pulse accepted; an
+address resolved against an oscillator of a reading the oscillator's own
+reading does not vary, or against a later one; a key of an address read as
+an ID where it names a layer, or an ID left with its `#`; the score's
+marking accepted under the bare word `indication`; a default other than a
+layer's `weight` written or dropped; a position on the axis read in
+another number type than the timeline's.
+
+- **The rules** (`test_validate.py`, the shared cases, one rule per case):
+  each case is refused at its path with its code and message, by both
+  packages. A map whose timeline names nothing and whose first layer has no
+  pulse is refused for its timeline: the rules run in the order of the
+  table (`test_metric.py`).
+- **What the rules admit** (`test_metric.py`): the fixture validates; so do,
+  each a change of the base manifest of the shared cases, a later
+  oscillator without `from` (it starts where the timeline starts), an
+  `until` naming its own oscillator, an override by the name of a
+  hypermeter, the first oscillator of a varying reading starting at an
+  address on the varied reading, a count past the addressed oscillator's
+  `until` (`{measure: 40}` on an oscillator stopping at measure 3), a pulse
+  of `unknown` note value with an integer `cycle_shift`, `start_beat:
+  [5, 3]`, `role: [beat, measure]` on one layer and a fractional grouping
+  `[[3, 2]]`.
+- **The default** (`test_metric.py`): the fixture's 76 layers carry
+  `weight` in the complete form and one in the minimal form, the backbeat
+  layer's `weight: 2`; `complete` of the twin gives the fixture back.
+- **IDs in a file** (`test_metric.py`, and the every-position manifest of
+  `test_ids.py`): `with_bare_ids` of the fixture writes the key of every
+  address bare (`{oscillator_0k3f9a2m7xq1b: {measure: 177}}`) and keeps the
+  counts an `until` states alone as written (`{measure: 3}`);
+  `with_file_ids` gives the fixture back.
+- **Order and spelling** (`test_metric.py`): `canonical_order` sorts the
+  metric maps by ID and keeps the order of their readings, of each
+  reading's oscillators and of the tempo maps; on a fraction axis an
+  oscillator's `from: [2, 4]` is written `[1, 2]`, on a float axis a tempo
+  map's `times: [1, 2]` are written `[1.0, 2.0]` and an entry's `at: 3`
+  `3.0`, and an address stays as it is. The positions on the axis are read
+  in its number type (`representation`): `from 0.5 of 'oscillator_1' is a
+  float on a fraction axis: write [1, 2]` and `times[1] [3, 2] of
+  'tempo_map_2' is a fraction on a float axis: write 1.5` (shared cases).
+- **Provenance** (`test_metric.py`): the provenance of a reading and of an
+  oscillator is read with that of the flow-control elements and FlowMaps:
+  a compact IRI in an oscillator's `basis` whose prefix `@context` does not
+  declare is refused as `iri` at that IRI.
+
 ## Elisions
 
 An elision `{id, timeline, start, end, name?, width?, display?}` of
@@ -2009,7 +2078,10 @@ members included; the JavaScript package spells those messages as
 schema with one of the three shapes, and a census of the schema fails when
 a place is added without a case: the time unit; the four forbidden members
 of a flow-control element (`manifestation` and `ends` on a jump, `targets`
-on every other role, `ends` on every role but a break, seven cases);
+on every other role, `ends` on every role but a break, seven cases); the
+three forbidden members of a tempo map (`entries` on an observed one, `per`
+and `times` on every other kind, `tempo_map_observed_with_entries` among
+the shared cases);
 and the thirteen `not` places (an ID with each of its two branches, an order entry, a paint, a dash array,
 the elision depths and display of a declaration, a resource's media type and its digest, an IRI, an IRI reference with each
 of its three branches, a prefix's IRI, a language tag, a prefix name with
@@ -2278,7 +2350,12 @@ definition is held (`CONTAINERS`). What proves them:
   (kept as it is), a virtual timeline with its `map`, `timeline` and
   `through`, a group, a MeasureMap, a
   timeline's and a group's `graphical.order` entry, a rule with an address
-  and `within`, a named timestamp, an elision), plus the unknown key `extra: score` on
+  and `within`, a named timestamp, an elision, a metric map with its
+  `timeline`, two readings, the second `varies` the first, three
+  oscillators, one starting at an address on the first and stopping at
+  counts stated alone (`until: {measure: 3}`, whose key stays as written),
+  one starting at a position (kept as it is) and stopping at an address,
+  and a tempo map whose entry's `at` is an address), plus the unknown key `extra: score` on
   the root, a `meta` holding `id: untouched`, the bundle's statement
   naming `#score` and the region's statement naming `#verse` with its
   provenance's `basis` `#intro` and `other.yaml#score`; `with_file_ids`
@@ -2459,7 +2536,7 @@ included (section "Flow"; `test_fixtures.py`). For every fixture: `validate` acc
 it, `unknown_keys` and `manifest_warnings` list nothing (every fixture
 states the format's `@context`), `dumps` reproduces it, and the two round
 trips of `complete` and `minimal` hold. The folders are `.`, `bundles`,
-`flow`, `groups` and `statements`, 218 files (`test_files.py`); the four statement
+`flow`, `groups` and `statements`, 220 files (`test_files.py`); the four statement
 fixtures `op106_work`, `layerit_recording`, `djset_segment` and
 `nielsen_record` with their twins are read to RDF as the section "The RDF
 of the statements" says. `fixture_paths()` lists every

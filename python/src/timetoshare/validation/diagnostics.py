@@ -66,6 +66,10 @@ ValidationCode: TypeAlias = Literal[
     "element_value",
     "provenance_duplicate",
     "belief_actor",
+    "metric_map_timeline",
+    "metric_definition",
+    "metric_reading",
+    "metric_address",
 ]
 
 WarningCode: TypeAlias = Literal[
@@ -215,9 +219,11 @@ def listed_ids(manifest: Any) -> Iterator[tuple[str, InstancePath]]:
 
     The groups, the MeasureMaps, the named timestamps, the elisions, the
     named MatchStamps, each followed by its alignment anchors, the
-    resources, the FlowMaps and the virtual timelines, in that order, each
-    with its path. An entry that is no object or holds
-    no string ``id`` is passed over, so the walk reads any value.
+    resources, the FlowMaps, the virtual timelines and the metric maps, each
+    followed by its readings, each reading by its oscillators, and then by
+    its tempo maps, in that order, each with its path. An entry that is no
+    object or holds no string ``id`` is passed over, so the walk reads any
+    value.
     """
     for key, entries in (
         (("groups",), entries_of(manifest, "groups")),
@@ -243,6 +249,31 @@ def listed_ids(manifest: Any) -> Iterator[tuple[str, InstancePath]]:
             identifier = string_id(entry)
             if identifier is not None:
                 yield identifier, (key, index, "id")
+    for index, metric_map in enumerate(entries_of(manifest, "metric_maps")):
+        yield from _metric_map_ids(metric_map, ("metric_maps", index))
+
+
+def _metric_map_ids(
+    metric_map: Any, path: InstancePath
+) -> Iterator[tuple[str, InstancePath]]:
+    """Yield a metric map's ID, its readings' each before its oscillators',
+    then its tempo maps'."""
+    identifier = string_id(metric_map)
+    if identifier is not None:
+        yield identifier, (*path, "id")
+    for index, reading in enumerate(entries_of(metric_map, "readings")):
+        at = (*path, "readings", index)
+        identifier = string_id(reading)
+        if identifier is not None:
+            yield identifier, (*at, "id")
+        for number, oscillator in enumerate(entries_of(reading, "oscillators")):
+            identifier = string_id(oscillator)
+            if identifier is not None:
+                yield identifier, (*at, "oscillators", number, "id")
+    for index, tempo_map in enumerate(entries_of(metric_map, "tempo_maps")):
+        identifier = string_id(tempo_map)
+        if identifier is not None:
+            yield identifier, (*path, "tempo_maps", index, "id")
 
 
 def manifest_ids(manifest: Any) -> Iterator[tuple[str, InstancePath]]:

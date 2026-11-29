@@ -128,7 +128,64 @@ def every_position() -> dict:
                 {"id": "elision_1", "timeline": "verse", "start": 0, "end": 1}
             ],
         },
+        "metric_maps": [_metric_map("")],
         "meta": {"id": "untouched"},
+    }
+
+
+def _metric_map(hash: str) -> dict:
+    """A metric map naming an ID at every position of its kind, IDs led by ``hash``.
+
+    The counts an ``until`` states alone are keyed by a layer in both forms.
+    """
+    return {
+        "id": f"{hash}metric_map_1",
+        "timeline": f"{hash}score",
+        "meters": {
+            "m": {
+                "layers": [
+                    {"pulse": [1, 4], "role": "beat"},
+                    {"grouping": 4, "role": "measure"},
+                ]
+            }
+        },
+        "readings": [
+            {
+                "id": f"{hash}reading_1",
+                "oscillators": [{"id": f"{hash}oscillator_1", "meter": "m"}],
+            },
+            {
+                "id": f"{hash}reading_2",
+                "varies": f"{hash}reading_1",
+                "oscillators": [
+                    {
+                        "id": f"{hash}oscillator_2",
+                        "meter": "m",
+                        "from": {f"{hash}oscillator_1": {"measure": 2}},
+                        "until": {"measure": 3},
+                    },
+                    {
+                        "id": f"{hash}oscillator_3",
+                        "meter": "m",
+                        "from": 1.5,
+                        "until": {f"{hash}oscillator_1": {"measure": 4}},
+                    },
+                ],
+            },
+        ],
+        "tempo_maps": [
+            {
+                "id": f"{hash}tempo_map_1",
+                "kind": "steady",
+                "entries": [
+                    {
+                        "at": {f"{hash}oscillator_1": {"measure": 1}},
+                        "bpm": 120,
+                        "per": [1, 4],
+                    }
+                ],
+            }
+        ],
     }
 
 
@@ -179,6 +236,7 @@ def every_position_in_file_form() -> dict:
     graphical["timestamps"][0]["timeline"] = "#verse"
     graphical["elisions"][0]["id"] = "#elision_1"
     graphical["elisions"][0]["timeline"] = "#verse"
+    value["metric_maps"] = [_metric_map("#")]
     return value
 
 
@@ -283,14 +341,23 @@ def test_band_words_and_the_iris_of_statements_stay_as_written() -> None:
 # -- the tables against the schema ------------------------------------------------
 
 ID = "#/$defs/Id"
-HOW = {"id": "value", "ref": "value", "ids": "items", "order": "propertyNames"}
+HOW = {
+    "id": "value",
+    "ref": "value",
+    "ids": "items",
+    "order": "propertyNames",
+    "keyed": "keys",
+}
 
 
 def _schema_id_positions(defs: dict[str, Any]) -> Iterator[tuple[str, str, str]]:
     """Where the schema types a value as ``$defs/Id``, and how.
 
     The items of a list count where each is an ID or one of several shapes of
-    which one is an ID, as a FlowMap's chunks are an ID or a gap.
+    which one is an ID, as a FlowMap's chunks are an ID or a gap; the keys of
+    an object count where the member is, or may be (a branch of ``oneOf``,
+    ``then`` or ``else``), an object whose property names are IDs, as an
+    address is.
     """
     for definition, node in defs.items():
         for member, declared in node.get("properties", {}).items():
@@ -301,6 +368,20 @@ def _schema_id_positions(defs: dict[str, Any]) -> Iterator[tuple[str, str, str]]
                 yield definition, member, "items"
             if declared.get("propertyNames", {}).get("$ref") == ID:
                 yield definition, member, "propertyNames"
+            shapes = [
+                declared,
+                *declared.get("oneOf", ()),
+                declared.get("then", {}),
+                declared.get("else", {}),
+            ]
+            if any(
+                defs.get(_name(shape.get("$ref", "")), {})
+                .get("propertyNames", {})
+                .get("$ref")
+                == ID
+                for shape in shapes
+            ):
+                yield definition, member, "keys"
 
 
 def _name(reference: str) -> str:

@@ -700,6 +700,7 @@ describe("the schema document", () => {
       jump_destination: ["JumpDestination"],
       flow_map: ["FlowMap"],
       virtual_timeline: ["VirtualTimeline"],
+      metric_layer: ["MetricLayer"],
     };
     const own: Readonly<Record<string, Kind>> = { LinearMap: "linear_map", TableMap: "table_map" };
     expect(
@@ -714,7 +715,7 @@ describe("the schema document", () => {
     expect(matched.else).toEqual({ required: ["name"] });
     const covered = new Set<string>(["MapBase", "MeasureView"]);
     expect(properties("JumpDestination").repeat_count).not.toHaveProperty("default");
-    for (const member of ["flow_maps", "virtual_timelines"]) {
+    for (const member of ["flow_maps", "virtual_timelines", "metric_maps"]) {
       expect(properties("Manifest")[member], member).not.toHaveProperty("default");
     }
     for (const [kind, names] of Object.entries(kinds)) {

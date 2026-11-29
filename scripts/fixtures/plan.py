@@ -21,6 +21,9 @@ from .graphical import GRAPHICAL
 DESCRIPTIONS = Path(__file__).resolve().parent / "descriptions"
 """The statements and provenance of the ``statements`` fixtures, one file each."""
 
+METRIC_MAPS = Path(__file__).resolve().parent / "metric_maps"
+"""The metric maps of the fixtures that carry them, one file each, ``<name>.yaml``."""
+
 
 @dataclass(frozen=True)
 class FixtureCase:
@@ -258,6 +261,7 @@ CATALOGUE = (
     _bundle("bundle_elided_layerit", bundles.bundle_elided_layerit),
     _bundle("bundle_arranged_roots", bundles.bundle_arranged_roots),
     _bundle("bundle_arranged_conflict", bundles.bundle_arranged_conflict),
+    _bundle("bundle_metric_maps", bundles.bundle_metric_maps, origin_and_length=False),
     _described("op106_work", statements.op106_work),
     _described("layerit_recording", statements.layerit_recording),
     _described("djset_segment", statements.djset_segment),
@@ -324,14 +328,15 @@ def _describe(manifest: dict[str, Any], name: str) -> dict[str, str]:
 
 def _compose(data: dict[str, Any], generator: str, case: FixtureCase) -> dict[str, Any]:
     """Add the provenance, any ``graphical`` entry, any resources, the origin
-    and length timestamps, any statements and the inline context to a
-    manifest the library wrote.
+    and length timestamps, any metric maps, any statements and the inline
+    context to a manifest the library wrote.
 
     The library writes a manifest in the file form, every ID written ``#`` +
     the ID; the entries are written with bare IDs, so the manifest is composed
     with bare IDs and returned in the file form. Statements are IRI
-    references, identical in both forms, and are attached to the file form;
-    the context then declares the format's terms and every prefix the
+    references, identical in both forms, and are attached to the file form,
+    as are the metric maps of ``metric_maps/<name>.yaml``, written there in
+    it; the context then declares the format's terms and every prefix the
     statements use, from the catalogue and the description's own prefixes.
     """
     result = with_bare_ids(data)
@@ -345,6 +350,10 @@ def _compose(data: dict[str, Any], generator: str, case: FixtureCase) -> dict[st
         written = result.setdefault("graphical", {})
         written["timestamps"] = [*written.get("timestamps", []), *drawn]
     result = with_file_ids(result)
+    metric_maps = METRIC_MAPS / f"{case.name}.yaml"
+    if metric_maps.exists():
+        held = loads(metric_maps.read_text(encoding="utf-8"))
+        result["metric_maps"] = held["metric_maps"]
     prefixes = dict(load_catalogue().prefixes)
     if case.described:
         prefixes |= _describe(result, case.name)
