@@ -967,12 +967,11 @@ def stale_problems(
     (``stale_non_event_row``), one problem per row.
 
     ``held`` is the registry's non-event rows in its order, with their
-    ``row`` in their file (int64) and, for a registry of several parts, the
-    ``file`` holding each (its path from the package root) beside the columns
-    of :func:`non_event_rows_of`; ``expected`` the non-event rows the sources
-    give; ``file`` the registry's path from the package root, a file's or a
-    folder's, where a held row lies without a ``file`` and where a missing
-    row is reported; ``unread`` the
+    ``row`` in their file (int64) and the ``file`` holding each (its path
+    from the package root) beside the columns of :func:`non_event_rows_of`;
+    ``expected`` the non-event rows the sources give; ``file`` the
+    registry's path from the package root, a file's or a folder's, where a
+    missing row is reported; ``unread`` the
     paths from the root of the manifests and tables that could not be read,
     whose rows are not compared. Rows are matched by ``id`` and by
     ``location`` resolved against the package root, so that
@@ -1036,7 +1035,7 @@ def stale_problems(
             problems.append(
                 PackageProblem(
                     "stale_non_event_row",
-                    row.get("file") or file,
+                    row["file"],
                     row["row"],
                     ("id",),
                     f"the registry holds the non-event row of the ID '{row['id']}' "
@@ -1048,7 +1047,7 @@ def stale_problems(
         problems.append(
             PackageProblem(
                 "stale_non_event_row",
-                row.get("file") or file,
+                row["file"],
                 row["row"],
                 (column,),
                 f"the non-event row of the ID '{row['id']}' at '{row['location']}' "

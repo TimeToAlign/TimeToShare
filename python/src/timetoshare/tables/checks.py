@@ -406,9 +406,9 @@ def _first_rows(keys: pa.Array, lookup: pa.Array) -> pa.Array:
 class _Found:
     """The problems found, listed as a reading row by row lists them.
 
-    Each problem is added with the row it is read at (``-1`` for the
-    table's own) and the place of its rule in the reading of a row; the
-    list is ordered by row, then place, then the order of adding.
+    Each problem is added with the row it is read at and the place of its
+    rule in the reading of a row; the list is ordered by row, then place,
+    then the order of adding.
     """
 
     def __init__(self) -> None:
