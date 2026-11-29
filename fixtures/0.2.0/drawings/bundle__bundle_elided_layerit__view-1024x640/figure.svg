@@ -1,387 +1,237 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1206.1591" height="890.3906" viewBox="0 0 1206.1591 890.3906" font-family="DejaVu Sans, Noto Music" text-rendering="geometricPrecision" style="font-kerning:none;font-variant-ligatures:none">
+<svg xmlns="http://www.w3.org/2000/svg" width="2859.1123" height="240.3672" viewBox="0 0 2859.1123 240.3672" font-family="DejaVu Sans, Noto Music" text-rendering="geometricPrecision" style="font-kerning:none;font-variant-ligatures:none">
 <g transform="translate(16 16)">
-<rect x="0" y="0" width="1174.1591" height="858.3906" rx="10" fill="#F3F4F6"/>
+<rect x="0" y="0" width="2827.1123" height="208.3672" rx="10" fill="#F3F4F6"/>
 <text data-part="name" x="8" y="18.2104" text-anchor="start" font-size="11" fill="#000000">Suite bergamasque</text>
-<rect data-id="clt_1" data-part="card" x="10" y="59.0117" width="1020.8867" height="97.3555" rx="5" fill="#B8BEC8"/>
-<rect data-id="clt_1" data-part="card" x="8" y="57.0117" width="1020.8867" height="97.3555" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="clt_1" x1="270.0381" y1="139.9648" x2="892.8419" y2="139.9648" stroke="#00CC00" stroke-width="3"/>
-<line data-id="clt_1" x1="931.1409" y1="139.9648" x2="945.9557" y2="139.9648" stroke="#00CC00" stroke-width="3"/>
-<line data-id="clt_1" x1="996.7929" y1="139.9648" x2="1011.6077" y2="139.9648" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_1" cx="183.8975" cy="139.9648" r="3" fill="#00CC00"/>
-<polygon data-id="clt_1" points="1020.6077,139.9648 1011.6077,135.4648 1011.6077,144.4648" fill="#00CC00"/>
-<circle data-id="clt_2" cx="183.8975" cy="105.9883" r="3" fill="#00CC00"/>
-<polygon data-id="clt_2" points="225.3048,105.9883 229.8048,102.3883 234.3048,105.9883 229.8048,109.5883" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_3" x1="270.0381" y1="105.9883" x2="448.3419" y2="105.9883" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_3" cx="229.8048" cy="105.9883" r="3" fill="#00CC00"/>
-<polygon data-id="clt_3" points="448.3419,105.9883 452.8419,102.3883 457.3419,105.9883 452.8419,109.5883" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_4" x1="452.8419" y1="105.9883" x2="892.8419" y2="105.9883" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_4" cx="452.8419" cy="105.9883" r="3" fill="#00CC00"/>
-<polygon data-id="clt_4" points="926.6409,105.9883 931.1409,102.3883 935.6409,105.9883 931.1409,109.5883" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_8" x1="452.8419" y1="72.0117" x2="848.3419" y2="72.0117" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_8" cx="452.8419" cy="72.0117" r="3" fill="#00CC00"/>
-<polygon data-id="clt_8" points="848.3419,72.0117 852.8419,68.4117 857.3419,72.0117 852.8419,75.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_5" x1="931.1409" y1="105.9883" x2="945.9557" y2="105.9883" stroke="#00CC00" stroke-width="3"/>
-<line data-id="clt_5" x1="996.7929" y1="105.9883" x2="1007.1077" y2="105.9883" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_5" cx="931.1409" cy="105.9883" r="3" fill="#00CC00"/>
-<polygon data-id="clt_5" points="1007.1077,105.9883 1011.6077,102.3883 1016.1077,105.9883 1011.6077,109.5883" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_9" x1="996.7929" y1="72.0117" x2="1007.1077" y2="72.0117" stroke="#00CC00" stroke-width="3"/>
-<polygon data-id="clt_9" points="1007.1077,72.0117 1011.6077,68.4117 1016.1077,72.0117 1011.6077,75.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<polygon data-id="timestamp_1" points="183.8975,73.5117 180.8975,86.5117 186.8975,86.5117" fill="#000000"/>
-<polygon data-id="timestamp_5" points="452.8419,73.5117 449.8419,86.5117 455.8419,86.5117" fill="#000000"/>
-<polygon data-id="timestamp_6" points="852.8419,73.5117 849.8419,86.5117 855.8419,86.5117" fill="#000000"/>
-<polygon data-id="timestamp_8" points="1011.6077,73.5117 1008.6077,86.5117 1014.6077,86.5117" fill="#000000"/>
+<rect data-id="clt_1" data-part="card" x="10" y="59.0117" width="2788.3914" height="97.9531" rx="5" fill="#B8BEC8"/>
+<rect data-id="clt_1" data-part="card" x="8" y="57.0117" width="2788.3914" height="97.9531" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="clt_1" x1="366.7012" y1="119.9883" x2="791.7012" y2="119.9883" stroke="#00CC00" stroke-width="3"/>
+<line data-id="clt_1" x1="870.8382" y1="119.9883" x2="1470.8382" y2="119.9883" stroke="#00CC00" stroke-width="3"/>
+<line data-id="clt_1" x1="1530.5308" y1="119.9883" x2="2152.753" y2="119.9883" stroke="#00CC00" stroke-width="3"/>
+<line data-id="clt_1" x1="2204.1123" y1="119.9883" x2="2779.1123" y2="119.9883" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_1" cx="366.7012" cy="119.9883" r="3" fill="#00CC00"/>
+<polygon data-id="clt_1" points="2788.1123,119.9883 2779.1123,115.4883 2779.1123,124.4883" fill="#00CC00"/>
+<line data-id="clt_2" x1="366.7012" y1="105.9883" x2="791.7012" y2="105.9883" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_2" cx="366.7012" cy="105.9883" r="3" fill="#00CC00"/>
+<line data-id="clt_6" x1="366.7012" y1="72.0117" x2="762.2012" y2="72.0117" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_6" cx="366.7012" cy="72.0117" r="3" fill="#00CC00"/>
+<polygon data-id="clt_6" points="762.2012,72.0117 766.7012,68.4117 771.2012,72.0117 766.7012,75.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="clt_3" x1="870.8382" y1="105.9883" x2="1470.8382" y2="105.9883" stroke="#00CC00" stroke-width="3"/>
+<line data-id="clt_3" x1="1530.5308" y1="105.9883" x2="1703.8086" y2="105.9883" stroke="#00CC00" stroke-width="3"/>
+<polygon data-id="clt_3" points="1703.8086,105.9883 1708.3086,102.3883 1712.8086,105.9883 1708.3086,109.5883" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="clt_7" x1="1037.5049" y1="72.0117" x2="1433.0049" y2="72.0117" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_7" cx="1037.5049" cy="72.0117" r="3" fill="#00CC00"/>
+<polygon data-id="clt_7" points="1433.0049,72.0117 1437.5049,68.4117 1442.0049,72.0117 1437.5049,75.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="clt_4" x1="1708.3086" y1="105.9883" x2="2152.753" y2="105.9883" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_4" cx="1708.3086" cy="105.9883" r="3" fill="#00CC00"/>
+<line data-id="clt_8" x1="1708.3086" y1="72.0117" x2="2103.8086" y2="72.0117" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_8" cx="1708.3086" cy="72.0117" r="3" fill="#00CC00"/>
+<polygon data-id="clt_8" points="2103.8086,72.0117 2108.3086,68.4117 2112.8086,72.0117 2108.3086,75.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="clt_5" x1="2204.1123" y1="105.9883" x2="2774.6123" y2="105.9883" stroke="#00CC00" stroke-width="3"/>
+<polygon data-id="clt_5" points="2774.6123,105.9883 2779.1123,102.3883 2783.6123,105.9883 2779.1123,109.5883" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<line data-id="clt_9" x1="2379.1123" y1="72.0117" x2="2774.6123" y2="72.0117" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_9" cx="2379.1123" cy="72.0117" r="3" fill="#00CC00"/>
+<polygon data-id="clt_9" points="2774.6123,72.0117 2779.1123,68.4117 2783.6123,72.0117 2779.1123,75.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<polygon data-id="timestamp_1" points="366.7012,73.5117 363.7012,86.5117 369.7012,86.5117" fill="#000000"/>
+<polygon data-id="timestamp_2" points="766.7012,73.5117 763.7012,86.5117 769.7012,86.5117" fill="#000000"/>
+<polygon data-id="timestamp_3" points="1037.5049,73.5117 1034.5049,86.5117 1040.5049,86.5117" fill="#000000"/>
+<polygon data-id="timestamp_4" points="1437.5049,73.5117 1434.5049,86.5117 1440.5049,86.5117" fill="#000000"/>
+<polygon data-id="timestamp_5" points="1708.3086,73.5117 1705.3086,86.5117 1711.3086,86.5117" fill="#000000"/>
+<polygon data-id="timestamp_6" points="2108.3086,73.5117 2105.3086,86.5117 2111.3086,86.5117" fill="#000000"/>
+<polygon data-id="timestamp_7" points="2379.1123,73.5117 2376.1123,86.5117 2382.1123,86.5117" fill="#000000"/>
+<polygon data-id="timestamp_8" points="2779.1123,73.5117 2776.1123,86.5117 2782.1123,86.5117" fill="#000000"/>
 <text data-id="clt_6" data-part="name" x="16" y="75.8198" text-anchor="start" font-size="11" fill="#000000">Prelude mm. 1–4, Menuet …</text>
 <text data-id="clt_2" data-part="name" x="16" y="109.7964" text-anchor="start" font-size="11" fill="#000000">Prelude, Menuet, Clair de L…</text>
-<text data-id="clt_1" data-part="name" x="16" y="143.7729" text-anchor="start" font-size="11" fill="#000000">Suite bergamasque</text>
-<text data-id="timestamp_1" data-part="coordinate" x="183.8975" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_5" data-part="coordinate" x="452.8419" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_6" data-part="coordinate" x="852.8419" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">27 ♩</text>
-<text data-id="timestamp_8" data-part="coordinate" x="1011.6077" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
-<line data-id="timestamp_1" data-part="line" x1="183.8975" y1="57.0117" x2="183.8975" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_1" data-part="line" x1="183.8975" y1="98.9883" x2="183.8975" y2="154.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="452.8419" y1="57.0117" x2="452.8419" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="452.8419" y1="98.9883" x2="452.8419" y2="154.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_6" data-part="line" x1="852.8419" y1="57.0117" x2="852.8419" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_6" data-part="line" x1="852.8419" y1="98.9883" x2="852.8419" y2="154.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="1011.6077" y1="57.0117" x2="1011.6077" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="1011.6077" y1="98.9883" x2="1011.6077" y2="154.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<circle data-id="clt_2" data-part="elision ellipsis" cx="200.8511" cy="105.6895" r="2" fill="#000000"/>
-<circle data-id="clt_2" data-part="elision ellipsis" cx="206.8511" cy="105.6895" r="2" fill="#000000"/>
-<circle data-id="clt_2" data-part="elision ellipsis" cx="212.8511" cy="105.6895" r="2" fill="#000000"/>
-<text data-id="clt_2" data-part="elision name" x="206.8511" y="118.0435" text-anchor="middle" font-size="9" fill="#6B7280">Prelude</text>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="243.9215" cy="105.6895" r="2" fill="#000000"/>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="249.9215" cy="105.6895" r="2" fill="#000000"/>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="255.9215" cy="105.6895" r="2" fill="#000000"/>
-<text data-id="clt_3" data-part="elision name" x="249.9215" y="118.0435" text-anchor="middle" font-size="9" fill="#6B7280">Menuet</text>
-<circle data-id="clt_4" data-part="elision ellipsis" cx="905.9914" cy="105.6895" r="2" fill="#000000"/>
-<circle data-id="clt_4" data-part="elision ellipsis" cx="911.9914" cy="105.6895" r="2" fill="#000000"/>
-<circle data-id="clt_4" data-part="elision ellipsis" cx="917.9914" cy="105.6895" r="2" fill="#000000"/>
-<text data-id="clt_4" data-part="elision name" x="911.9914" y="118.0435" text-anchor="middle" font-size="9" fill="#6B7280">Clair de Lune</text>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="965.3743" cy="105.6895" r="2" fill="#000000"/>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="971.3743" cy="105.6895" r="2" fill="#000000"/>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="977.3743" cy="105.6895" r="2" fill="#000000"/>
-<text data-id="clt_5" data-part="elision name" x="971.3743" y="118.0435" text-anchor="middle" font-size="9" fill="#6B7280">Passepied</text>
-<rect data-id="clt_1" data-part="card" x="10" y="258.5508" width="1106.2526" height="107.832" rx="5" fill="#B8BEC8"/>
-<rect data-id="clt_1" data-part="card" x="8" y="256.5508" width="1106.2526" height="107.832" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="clt_1" x1="270.0381" y1="349.9805" x2="892.8419" y2="349.9805" stroke="#00CC00" stroke-width="3"/>
-<line data-id="clt_1" x1="984.0496" y1="349.9805" x2="1017.383" y2="349.9805" stroke="#00CC00" stroke-width="3"/>
-<line data-id="clt_1" x1="1063.6402" y1="349.9805" x2="1096.9736" y2="349.9805" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_1" cx="183.8975" cy="349.9805" r="3" fill="#00CC00"/>
-<polygon data-id="clt_1" points="1105.9736,349.9805 1096.9736,345.4805 1096.9736,354.4805" fill="#00CC00"/>
-<circle data-id="clt_2" cx="183.8975" cy="305.5273" r="3" fill="#00CC00"/>
-<polygon data-id="clt_2" points="243.822,305.5273 248.322,301.9273 252.822,305.5273 248.322,309.1273" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_3" x1="270.0381" y1="305.5273" x2="892.8419" y2="305.5273" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_3" cx="248.322" cy="305.5273" r="3" fill="#00CC00"/>
-<polygon data-id="clt_3" points="920.9161,305.5273 925.4161,301.9273 929.9161,305.5273 925.4161,309.1273" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_7" x1="452.8419" y1="271.5508" x2="848.3419" y2="271.5508" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_7" cx="452.8419" cy="271.5508" r="3" fill="#00CC00"/>
-<polygon data-id="clt_7" points="848.3419,271.5508 852.8419,267.9508 857.3419,271.5508 852.8419,275.1508" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<circle data-id="clt_4" cx="925.4161" cy="305.5273" r="3" fill="#00CC00"/>
-<polygon data-id="clt_4" points="979.5496,305.5273 984.0496,301.9273 988.5496,305.5273 984.0496,309.1273" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_5" x1="984.0496" y1="305.5273" x2="1017.383" y2="305.5273" stroke="#00CC00" stroke-width="3"/>
-<line data-id="clt_5" x1="1063.6402" y1="305.5273" x2="1092.4736" y2="305.5273" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_5" cx="984.0496" cy="305.5273" r="3" fill="#00CC00"/>
-<polygon data-id="clt_5" points="1092.4736,305.5273 1096.9736,301.9273 1101.4736,305.5273 1096.9736,309.1273" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_9" x1="1063.6402" y1="271.5508" x2="1092.4736" y2="271.5508" stroke="#00CC00" stroke-width="3"/>
-<polygon data-id="clt_9" points="1092.4736,271.5508 1096.9736,267.9508 1101.4736,271.5508 1096.9736,275.1508" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<polygon data-id="timestamp_1" points="183.8975,273.0508 180.8975,286.0508 186.8975,286.0508" fill="#000000"/>
-<polygon data-id="timestamp_3" points="452.8419,273.0508 449.8419,286.0508 455.8419,286.0508" fill="#000000"/>
-<polygon data-id="timestamp_4" points="852.8419,273.0508 849.8419,286.0508 855.8419,286.0508" fill="#000000"/>
-<polygon data-id="timestamp_5" points="925.4161,273.0508 922.4161,286.0508 928.4161,286.0508" fill="#000000"/>
-<polygon data-id="timestamp_8" points="1096.9736,273.0508 1093.9736,286.0508 1099.9736,286.0508" fill="#000000"/>
-<text data-id="clt_6" data-part="name" x="16" y="275.3589" text-anchor="start" font-size="11" fill="#000000">Prelude mm. 1–4, Menuet …</text>
-<text data-id="clt_2" data-part="name" x="16" y="309.3354" text-anchor="start" font-size="11" fill="#000000">Prelude, Menuet, Clair de L…</text>
-<text data-id="clt_1" data-part="name" x="16" y="353.7886" text-anchor="start" font-size="11" fill="#000000">Suite bergamasque</text>
-<text data-id="timestamp_1" data-part="coordinate" x="183.8975" y="296.4048" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_3" data-part="coordinate" x="452.8419" y="296.4048" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_4" data-part="coordinate" x="852.8419" y="296.4048" text-anchor="middle" font-size="9" fill="#000000">12 ♩</text>
-<text data-id="timestamp_5" data-part="coordinate" x="925.4161" y="296.4048" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_8" data-part="coordinate" x="1096.9736" y="296.4048" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
-<line data-id="timestamp_1" data-part="line" x1="183.8975" y1="256.5508" x2="183.8975" y2="273.0508" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_1" data-part="line" x1="183.8975" y1="298.5273" x2="183.8975" y2="364.3828" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_3" data-part="line" x1="452.8419" y1="256.5508" x2="452.8419" y2="273.0508" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_3" data-part="line" x1="452.8419" y1="298.5273" x2="452.8419" y2="364.3828" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_4" data-part="line" x1="852.8419" y1="256.5508" x2="852.8419" y2="273.0508" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_4" data-part="line" x1="852.8419" y1="298.5273" x2="852.8419" y2="364.3828" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="925.4161" y1="256.5508" x2="925.4161" y2="273.0508" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="925.4161" y1="298.5273" x2="925.4161" y2="364.3828" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="1096.9736" y1="256.5508" x2="1096.9736" y2="273.0508" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="1096.9736" y1="298.5273" x2="1096.9736" y2="364.3828" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<circle data-id="clt_2" data-part="elision ellipsis" cx="210.1097" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_2" data-part="elision ellipsis" cx="216.1097" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_2" data-part="elision ellipsis" cx="222.1097" cy="310.4668" r="2" fill="#000000"/>
-<text data-id="clt_2" data-part="elision name" x="216.1097" y="322.8208" text-anchor="middle" font-size="9" fill="#6B7280">Prelude</text>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="253.1801" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="259.1801" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="265.1801" cy="310.4668" r="2" fill="#000000"/>
-<text data-id="clt_3" data-part="elision name" x="259.1801" y="322.8208" text-anchor="middle" font-size="9" fill="#6B7280">Menuet</text>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="903.129" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="909.129" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="915.129" cy="310.4668" r="2" fill="#000000"/>
-<text data-id="clt_3" data-part="elision name" x="909.129" y="322.8208" text-anchor="middle" font-size="9" fill="#6B7280">Menuet</text>
-<circle data-id="clt_4" data-part="elision ellipsis" cx="948.7329" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_4" data-part="elision ellipsis" cx="954.7329" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_4" data-part="elision ellipsis" cx="960.7329" cy="310.4668" r="2" fill="#000000"/>
-<text data-id="clt_4" data-part="elision name" x="954.7329" y="333.2974" text-anchor="middle" font-size="9" fill="#6B7280">Clair de Lune</text>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="1034.5116" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="1040.5116" cy="310.4668" r="2" fill="#000000"/>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="1046.5116" cy="310.4668" r="2" fill="#000000"/>
-<text data-id="clt_5" data-part="elision name" x="1040.5116" y="322.8208" text-anchor="middle" font-size="9" fill="#6B7280">Passepied</text>
-<rect data-id="clt_1" data-part="card" x="10" y="468.5664" width="862.1209" height="118.3086" rx="5" fill="#B8BEC8"/>
-<rect data-id="clt_1" data-part="card" x="8" y="466.5664" width="862.1209" height="118.3086" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="clt_1" x1="270.0381" y1="570.4727" x2="852.8419" y2="570.4727" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_1" cx="183.8975" cy="570.4727" r="3" fill="#00CC00"/>
-<polygon data-id="clt_1" points="861.8419,570.4727 852.8419,565.9727 852.8419,574.9727" fill="#00CC00"/>
-<circle data-id="clt_2" cx="183.8975" cy="515.543" r="3" fill="#00CC00"/>
-<polygon data-id="clt_2" points="198.5638,515.543 203.0638,511.943 207.5638,515.543 203.0638,519.143" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<circle data-id="clt_3" cx="203.0638" cy="515.543" r="3" fill="#00CC00"/>
-<polygon data-id="clt_3" points="215.3612,515.543 219.8612,511.943 224.3612,515.543 219.8612,519.143" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<circle data-id="clt_4" cx="219.8612" cy="515.543" r="3" fill="#00CC00"/>
-<polygon data-id="clt_4" points="232.8047,515.543 237.3047,511.943 241.8047,515.543 237.3047,519.143" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_5" x1="270.0381" y1="515.543" x2="848.3419" y2="515.543" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_5" cx="237.3047" cy="515.543" r="3" fill="#00CC00"/>
-<polygon data-id="clt_5" points="848.3419,515.543 852.8419,511.943 857.3419,515.543 852.8419,519.143" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_9" x1="452.8419" y1="481.5664" x2="848.3419" y2="481.5664" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_9" cx="452.8419" cy="481.5664" r="3" fill="#00CC00"/>
-<polygon data-id="clt_9" points="848.3419,481.5664 852.8419,477.9664 857.3419,481.5664 852.8419,485.1664" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<polygon data-id="timestamp_1" points="183.8975,483.0664 180.8975,496.0664 186.8975,496.0664" fill="#000000"/>
-<polygon data-id="timestamp_5" points="219.8612,483.0664 216.8612,496.0664 222.8612,496.0664" fill="#000000"/>
-<polygon data-id="timestamp_7" points="452.8419,483.0664 449.8419,496.0664 455.8419,496.0664" fill="#000000"/>
-<polygon data-id="timestamp_8" points="852.8419,483.0664 849.8419,496.0664 855.8419,496.0664" fill="#000000"/>
-<text data-id="clt_6" data-part="name" x="16" y="485.3745" text-anchor="start" font-size="11" fill="#000000">Prelude mm. 1–4, Menuet …</text>
-<text data-id="clt_2" data-part="name" x="16" y="519.3511" text-anchor="start" font-size="11" fill="#000000">Prelude, Menuet, Clair de L…</text>
-<text data-id="clt_1" data-part="name" x="16" y="574.2808" text-anchor="start" font-size="11" fill="#000000">Suite bergamasque</text>
-<text data-id="timestamp_1" data-part="coordinate" x="183.8975" y="506.4204" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_5" data-part="coordinate" x="219.8612" y="506.4204" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_7" data-part="coordinate" x="452.8419" y="506.4204" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_8" data-part="coordinate" x="852.8419" y="506.4204" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
-<line data-id="timestamp_1" data-part="line" x1="183.8975" y1="466.5664" x2="183.8975" y2="483.0664" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_1" data-part="line" x1="183.8975" y1="508.543" x2="183.8975" y2="584.875" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="219.8612" y1="466.5664" x2="219.8612" y2="483.0664" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="219.8612" y1="508.543" x2="219.8612" y2="584.875" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_7" data-part="line" x1="452.8419" y1="466.5664" x2="452.8419" y2="483.0664" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_7" data-part="line" x1="452.8419" y1="508.543" x2="452.8419" y2="584.875" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="852.8419" y1="466.5664" x2="852.8419" y2="483.0664" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="852.8419" y1="508.543" x2="852.8419" y2="584.875" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<text data-id="clt_2" data-part="elision name" x="193.4806" y="538.0747" text-anchor="middle" font-size="9" fill="#6B7280">Prelude</text>
-<text data-id="clt_3" data-part="elision name" x="211.4625" y="548.5513" text-anchor="middle" font-size="9" fill="#6B7280">Menuet</text>
-<text data-id="clt_4" data-part="elision name" x="228.5829" y="559.0278" text-anchor="middle" font-size="9" fill="#6B7280">Clair de Lune</text>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="247.6714" cy="525.7207" r="2" fill="#000000"/>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="253.6714" cy="525.7207" r="2" fill="#000000"/>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="259.6714" cy="525.7207" r="2" fill="#000000"/>
-<text data-id="clt_5" data-part="elision name" x="253.6714" y="538.0747" text-anchor="middle" font-size="9" fill="#6B7280">Passepied</text>
-<rect data-id="clt_1" data-part="card" x="96.1407" y="689.0586" width="1070.0184" height="97.3555" rx="5" fill="#B8BEC8"/>
-<rect data-id="clt_1" data-part="card" x="94.1407" y="687.0586" width="1070.0184" height="97.3555" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="clt_1" x1="452.8419" y1="770.0117" x2="892.8419" y2="770.0117" stroke="#00CC00" stroke-width="3"/>
-<line data-id="clt_1" x1="1047.8051" y1="770.0117" x2="1072.8051" y2="770.0117" stroke="#00CC00" stroke-width="3"/>
-<line data-id="clt_1" x1="1121.88" y1="770.0117" x2="1146.88" y2="770.0117" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_1" cx="452.8419" cy="770.0117" r="3" fill="#00CC00"/>
-<polygon data-id="clt_1" points="1155.88,770.0117 1146.88,765.5117 1146.88,774.5117" fill="#00CC00"/>
-<line data-id="clt_2" x1="452.8419" y1="736.0352" x2="892.8419" y2="736.0352" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_2" cx="452.8419" cy="736.0352" r="3" fill="#00CC00"/>
-<polygon data-id="clt_2" points="942.325,736.0352 946.825,732.4352 951.325,736.0352 946.825,739.6352" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_6" x1="452.8419" y1="702.0586" x2="848.3419" y2="702.0586" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_6" cx="452.8419" cy="702.0586" r="3" fill="#00CC00"/>
-<polygon data-id="clt_6" points="848.3419,702.0586 852.8419,698.4586 857.3419,702.0586 852.8419,705.6586" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<circle data-id="clt_3" cx="946.825" cy="736.0352" r="3" fill="#00CC00"/>
-<polygon data-id="clt_3" points="991.8624,736.0352 996.3624,732.4352 1000.8624,736.0352 996.3624,739.6352" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<circle data-id="clt_4" cx="996.3624" cy="736.0352" r="3" fill="#00CC00"/>
-<polygon data-id="clt_4" points="1043.3051,736.0352 1047.8051,732.4352 1052.3051,736.0352 1047.8051,739.6352" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_5" x1="1047.8051" y1="736.0352" x2="1072.8051" y2="736.0352" stroke="#00CC00" stroke-width="3"/>
-<line data-id="clt_5" x1="1121.88" y1="736.0352" x2="1142.38" y2="736.0352" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_5" cx="1047.8051" cy="736.0352" r="3" fill="#00CC00"/>
-<polygon data-id="clt_5" points="1142.38,736.0352 1146.88,732.4352 1151.38,736.0352 1146.88,739.6352" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="clt_9" x1="1121.88" y1="702.0586" x2="1142.38" y2="702.0586" stroke="#00CC00" stroke-width="3"/>
-<polygon data-id="clt_9" points="1142.38,702.0586 1146.88,698.4586 1151.38,702.0586 1146.88,705.6586" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<polygon data-id="timestamp_1" points="452.8419,703.5586 449.8419,716.5586 455.8419,716.5586" fill="#000000"/>
-<polygon data-id="timestamp_2" points="852.8419,703.5586 849.8419,716.5586 855.8419,716.5586" fill="#000000"/>
-<polygon data-id="timestamp_5" points="996.3624,703.5586 993.3624,716.5586 999.3624,716.5586" fill="#000000"/>
-<polygon data-id="timestamp_8" points="1146.88,703.5586 1143.88,716.5586 1149.88,716.5586" fill="#000000"/>
-<text data-id="clt_6" data-part="name" x="102.1407" y="705.8667" text-anchor="start" font-size="11" fill="#000000">Prelude mm. 1–4, Menuet …</text>
-<text data-id="clt_2" data-part="name" x="102.1407" y="739.8433" text-anchor="start" font-size="11" fill="#000000">Prelude, Menuet, Clair de L…</text>
-<text data-id="clt_1" data-part="name" x="102.1407" y="773.8198" text-anchor="start" font-size="11" fill="#000000">Suite bergamasque</text>
-<text data-id="timestamp_1" data-part="coordinate" x="452.8419" y="726.9126" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_2" data-part="coordinate" x="852.8419" y="726.9126" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
-<text data-id="timestamp_5" data-part="coordinate" x="996.3624" y="726.9126" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_8" data-part="coordinate" x="1146.88" y="726.9126" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
-<line data-id="timestamp_1" data-part="line" x1="452.8419" y1="687.0586" x2="452.8419" y2="703.5586" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_1" data-part="line" x1="452.8419" y1="729.0352" x2="452.8419" y2="784.4141" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_2" data-part="line" x1="852.8419" y1="687.0586" x2="852.8419" y2="703.5586" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_2" data-part="line" x1="852.8419" y1="729.0352" x2="852.8419" y2="784.4141" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="996.3624" y1="687.0586" x2="996.3624" y2="703.5586" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="996.3624" y1="729.0352" x2="996.3624" y2="784.4141" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="1146.88" y1="687.0586" x2="1146.88" y2="703.5586" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="1146.88" y1="729.0352" x2="1146.88" y2="784.4141" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<circle data-id="clt_2" data-part="elision ellipsis" cx="913.8334" cy="735.7363" r="2" fill="#000000"/>
-<circle data-id="clt_2" data-part="elision ellipsis" cx="919.8334" cy="735.7363" r="2" fill="#000000"/>
-<circle data-id="clt_2" data-part="elision ellipsis" cx="925.8334" cy="735.7363" r="2" fill="#000000"/>
-<text data-id="clt_2" data-part="elision name" x="919.8334" y="748.0903" text-anchor="middle" font-size="9" fill="#6B7280">Prelude</text>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="965.5937" cy="735.7363" r="2" fill="#000000"/>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="971.5937" cy="735.7363" r="2" fill="#000000"/>
-<circle data-id="clt_3" data-part="elision ellipsis" cx="977.5937" cy="735.7363" r="2" fill="#000000"/>
-<text data-id="clt_3" data-part="elision name" x="971.5937" y="748.0903" text-anchor="middle" font-size="9" fill="#6B7280">Menuet</text>
-<circle data-id="clt_4" data-part="elision ellipsis" cx="1016.0838" cy="735.7363" r="2" fill="#000000"/>
-<circle data-id="clt_4" data-part="elision ellipsis" cx="1022.0838" cy="735.7363" r="2" fill="#000000"/>
-<circle data-id="clt_4" data-part="elision ellipsis" cx="1028.0838" cy="735.7363" r="2" fill="#000000"/>
-<text data-id="clt_4" data-part="elision name" x="1022.0838" y="748.0903" text-anchor="middle" font-size="9" fill="#6B7280">Clair de Lune</text>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="1091.3426" cy="735.7363" r="2" fill="#000000"/>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="1097.3426" cy="735.7363" r="2" fill="#000000"/>
-<circle data-id="clt_5" data-part="elision ellipsis" cx="1103.3426" cy="735.7363" r="2" fill="#000000"/>
-<text data-id="clt_5" data-part="elision name" x="1097.3426" y="748.0903" text-anchor="middle" font-size="9" fill="#6B7280">Passepied</text>
-<rect data-id="group_3" x="270.0381" y="28.8047" width="622.8037" height="191.5391" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
-<text data-id="group_3" data-part="name" x="278.0381" y="47.0151" text-anchor="start" font-size="11" fill="#000000">Clair de Lune mm. 1–6</text>
-<rect data-id="clt_8" data-part="card" x="280.0381" y="55.6094" width="606.8037" height="101.3555" rx="5" fill="#B8BEC8"/>
-<rect data-id="clt_8" data-part="card" x="278.0381" y="53.6094" width="606.8037" height="101.3555" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="clt_1" x1="440.8419" y1="139.9648" x2="864.8419" y2="139.9648" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
-<polyline data-id="clt_1" points="437.8419,135.4648 433.3419,139.9648 437.8419,144.4648" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_1" points="433.3419,135.4648 428.8419,139.9648 433.3419,144.4648" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_1" points="867.8419,135.4648 872.3419,139.9648 867.8419,144.4648" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_1" points="872.3419,135.4648 876.8419,139.9648 872.3419,144.4648" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<line data-id="clt_4" x1="452.8419" y1="105.9883" x2="864.8419" y2="105.9883" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
-<circle data-id="clt_4" cx="452.8419" cy="105.9883" r="3" fill="#00CC00" opacity="0.35"/>
-<polyline data-id="clt_4" points="867.8419,101.4883 872.3419,105.9883 867.8419,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_4" points="872.3419,101.4883 876.8419,105.9883 872.3419,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<line data-id="clt_8" x1="452.8419" y1="68.0117" x2="848.3419" y2="68.0117" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_8" cx="452.8419" cy="68.0117" r="3" fill="#00CC00"/>
-<polygon data-id="clt_8" points="848.3419,68.0117 852.8419,64.4117 857.3419,68.0117 852.8419,71.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<polygon data-id="timestamp_5" points="452.8419,69.5117 449.8419,82.5117 455.8419,82.5117" fill="#000000"/>
-<polygon data-id="timestamp_6" points="852.8419,69.5117 849.8419,82.5117 855.8419,82.5117" fill="#000000"/>
-<text data-id="clt_1" data-part="name" x="286.0381" y="143.0806" text-anchor="start" font-size="9" fill="#6B7280">Suite bergamasque</text>
-<text data-id="clt_4" data-part="name" x="286.0381" y="109.104" text-anchor="start" font-size="9" fill="#6B7280">Clair de Lune</text>
-<text data-id="clt_8" data-part="name" x="286.0381" y="71.8198" text-anchor="start" font-size="11" fill="#000000">Clair de Lune mm. 1–6</text>
-<text data-id="timestamp_5" data-part="coordinate" x="452.8419" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_6" data-part="coordinate" x="852.8419" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">27 ♩</text>
-<line data-id="timestamp_5" data-part="line" x1="452.8419" y1="53.6094" x2="452.8419" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="452.8419" y1="94.9883" x2="452.8419" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_6" data-part="line" x1="852.8419" y1="53.6094" x2="852.8419" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_6" data-part="line" x1="852.8419" y1="94.9883" x2="852.8419" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<rect data-id="cpt_3" data-part="card" x="280.0381" y="164.9648" width="606.8037" height="49.3789" rx="5" fill="#B8BEC8"/>
-<rect data-id="cpt_3" data-part="card" x="278.0381" y="162.9648" width="606.8037" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="cpt_3" x1="452.8419" y1="177.3672" x2="852.8419" y2="177.3672" stroke="#0050EF" stroke-width="3"/>
-<circle data-id="cpt_3" cx="452.8419" cy="177.3672" r="3" fill="#0050EF"/>
-<polygon data-id="cpt_3" points="861.8419,177.3672 852.8419,172.8672 852.8419,181.8672" fill="#0050EF"/>
-<polygon data-id="timestamp_13" points="452.8419,178.8672 449.8419,191.8672 455.8419,191.8672" fill="#000000"/>
-<polygon data-id="timestamp_14" points="852.8419,178.8672 849.8419,191.8672 855.8419,191.8672" fill="#000000"/>
-<text data-id="cpt_3" data-part="name" x="286.0381" y="181.1753" text-anchor="start" font-size="11" fill="#000000">Clair de Lune recording</text>
-<text data-id="timestamp_13" data-part="coordinate" x="452.8419" y="202.2212" text-anchor="middle" font-size="9" fill="#000000">0″</text>
-<text data-id="timestamp_14" data-part="coordinate" x="852.8419" y="202.2212" text-anchor="middle" font-size="9" fill="#000000">33.35″</text>
-<rect data-id="group_2" x="270.0381" y="228.3438" width="622.8037" height="202.0156" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
-<text data-id="group_2" data-part="name" x="278.0381" y="246.5542" text-anchor="start" font-size="11" fill="#000000">Menuet mm. 41–44</text>
-<rect data-id="clt_7" data-part="card" x="280.0381" y="255.1484" width="606.8037" height="111.832" rx="5" fill="#B8BEC8"/>
-<rect data-id="clt_7" data-part="card" x="278.0381" y="253.1484" width="606.8037" height="111.832" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="clt_1" x1="440.8419" y1="349.9805" x2="864.8419" y2="349.9805" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
-<polyline data-id="clt_1" points="437.8419,345.4805 433.3419,349.9805 437.8419,354.4805" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_1" points="433.3419,345.4805 428.8419,349.9805 433.3419,354.4805" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_1" points="867.8419,345.4805 872.3419,349.9805 867.8419,354.4805" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_1" points="872.3419,345.4805 876.8419,349.9805 872.3419,354.4805" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<line data-id="clt_3" x1="440.8419" y1="305.5273" x2="864.8419" y2="305.5273" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
-<polyline data-id="clt_3" points="437.8419,301.0273 433.3419,305.5273 437.8419,310.0273" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_3" points="433.3419,301.0273 428.8419,305.5273 433.3419,310.0273" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_3" points="867.8419,301.0273 872.3419,305.5273 867.8419,310.0273" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_3" points="872.3419,301.0273 876.8419,305.5273 872.3419,310.0273" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<line data-id="clt_7" x1="452.8419" y1="267.5508" x2="848.3419" y2="267.5508" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_7" cx="452.8419" cy="267.5508" r="3" fill="#00CC00"/>
-<polygon data-id="clt_7" points="848.3419,267.5508 852.8419,263.9508 857.3419,267.5508 852.8419,271.1508" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<polygon data-id="timestamp_3" points="452.8419,269.0508 449.8419,282.0508 455.8419,282.0508" fill="#000000"/>
-<polygon data-id="timestamp_4" points="852.8419,269.0508 849.8419,282.0508 855.8419,282.0508" fill="#000000"/>
-<text data-id="clt_1" data-part="name" x="286.0381" y="353.0962" text-anchor="start" font-size="9" fill="#6B7280">Suite bergamasque</text>
-<text data-id="clt_3" data-part="name" x="286.0381" y="308.6431" text-anchor="start" font-size="9" fill="#6B7280">Menuet</text>
-<text data-id="clt_7" data-part="name" x="286.0381" y="271.3589" text-anchor="start" font-size="11" fill="#000000">Menuet mm. 41–44</text>
-<text data-id="timestamp_3" data-part="coordinate" x="452.8419" y="292.4048" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_4" data-part="coordinate" x="852.8419" y="292.4048" text-anchor="middle" font-size="9" fill="#000000">12 ♩</text>
-<line data-id="timestamp_3" data-part="line" x1="452.8419" y1="253.1484" x2="452.8419" y2="269.0508" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_3" data-part="line" x1="452.8419" y1="294.5273" x2="452.8419" y2="364.9805" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_4" data-part="line" x1="852.8419" y1="253.1484" x2="852.8419" y2="269.0508" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_4" data-part="line" x1="852.8419" y1="294.5273" x2="852.8419" y2="364.9805" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<rect data-id="cpt_2" data-part="card" x="280.0381" y="374.9805" width="606.8037" height="49.3789" rx="5" fill="#B8BEC8"/>
-<rect data-id="cpt_2" data-part="card" x="278.0381" y="372.9805" width="606.8037" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="cpt_2" x1="452.8419" y1="387.3828" x2="852.8419" y2="387.3828" stroke="#0050EF" stroke-width="3"/>
-<circle data-id="cpt_2" cx="452.8419" cy="387.3828" r="3" fill="#0050EF"/>
-<polygon data-id="cpt_2" points="861.8419,387.3828 852.8419,382.8828 852.8419,391.8828" fill="#0050EF"/>
-<polygon data-id="timestamp_11" points="452.8419,388.8828 449.8419,401.8828 455.8419,401.8828" fill="#000000"/>
-<polygon data-id="timestamp_12" points="852.8419,388.8828 849.8419,401.8828 855.8419,401.8828" fill="#000000"/>
-<text data-id="cpt_2" data-part="name" x="286.0381" y="391.1909" text-anchor="start" font-size="11" fill="#000000">Menuet recording</text>
-<text data-id="timestamp_11" data-part="coordinate" x="452.8419" y="412.2368" text-anchor="middle" font-size="9" fill="#000000">0″</text>
-<text data-id="timestamp_12" data-part="coordinate" x="852.8419" y="412.2368" text-anchor="middle" font-size="9" fill="#000000">6.5″</text>
-<rect data-id="group_4" x="270.0381" y="438.3594" width="622.8037" height="212.4922" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
-<text data-id="group_4" data-part="name" x="278.0381" y="456.5698" text-anchor="start" font-size="11" fill="#000000">Passepied mm. 153–156</text>
-<rect data-id="clt_9" data-part="card" x="280.0381" y="465.1641" width="606.8037" height="122.3086" rx="5" fill="#B8BEC8"/>
-<rect data-id="clt_9" data-part="card" x="278.0381" y="463.1641" width="606.8037" height="122.3086" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="clt_1" x1="440.8419" y1="570.4727" x2="852.8419" y2="570.4727" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
-<polyline data-id="clt_1" points="437.8419,565.9727 433.3419,570.4727 437.8419,574.9727" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_1" points="433.3419,565.9727 428.8419,570.4727 433.3419,574.9727" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polygon data-id="clt_1" points="861.8419,570.4727 852.8419,565.9727 852.8419,574.9727" fill="#00CC00" opacity="0.35"/>
-<line data-id="clt_5" x1="440.8419" y1="515.543" x2="848.3419" y2="515.543" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
-<polyline data-id="clt_5" points="437.8419,511.043 433.3419,515.543 437.8419,520.043" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_5" points="433.3419,511.043 428.8419,515.543 433.3419,520.043" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polygon data-id="clt_5" points="848.3419,515.543 852.8419,511.943 857.3419,515.543 852.8419,519.143" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<line data-id="clt_9" x1="452.8419" y1="477.5664" x2="848.3419" y2="477.5664" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_9" cx="452.8419" cy="477.5664" r="3" fill="#00CC00"/>
-<polygon data-id="clt_9" points="848.3419,477.5664 852.8419,473.9664 857.3419,477.5664 852.8419,481.1664" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<polygon data-id="timestamp_7" points="452.8419,479.0664 449.8419,492.0664 455.8419,492.0664" fill="#000000"/>
-<polygon data-id="timestamp_8" points="852.8419,479.0664 849.8419,492.0664 855.8419,492.0664" fill="#000000"/>
-<text data-id="clt_1" data-part="name" x="286.0381" y="573.5884" text-anchor="start" font-size="9" fill="#6B7280">Suite bergamasque</text>
-<text data-id="clt_5" data-part="name" x="286.0381" y="518.6587" text-anchor="start" font-size="9" fill="#6B7280">Passepied</text>
-<text data-id="clt_9" data-part="name" x="286.0381" y="481.3745" text-anchor="start" font-size="11" fill="#000000">Passepied mm. 153–156</text>
-<text data-id="timestamp_7" data-part="coordinate" x="452.8419" y="502.4204" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_8" data-part="coordinate" x="852.8419" y="502.4204" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
-<line data-id="timestamp_7" data-part="line" x1="452.8419" y1="463.1641" x2="452.8419" y2="479.0664" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_7" data-part="line" x1="452.8419" y1="504.543" x2="452.8419" y2="585.4727" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="852.8419" y1="463.1641" x2="852.8419" y2="479.0664" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="852.8419" y1="504.543" x2="852.8419" y2="585.4727" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<rect data-id="cpt_4" data-part="card" x="280.0381" y="595.4727" width="606.8037" height="49.3789" rx="5" fill="#B8BEC8"/>
-<rect data-id="cpt_4" data-part="card" x="278.0381" y="593.4727" width="606.8037" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="cpt_4" x1="452.8419" y1="607.875" x2="852.8419" y2="607.875" stroke="#0050EF" stroke-width="3"/>
-<circle data-id="cpt_4" cx="452.8419" cy="607.875" r="3" fill="#0050EF"/>
-<polygon data-id="cpt_4" points="861.8419,607.875 852.8419,603.375 852.8419,612.375" fill="#0050EF"/>
-<polygon data-id="timestamp_15" points="452.8419,609.375 449.8419,622.375 455.8419,622.375" fill="#000000"/>
-<polygon data-id="timestamp_16" points="852.8419,609.375 849.8419,622.375 855.8419,622.375" fill="#000000"/>
-<text data-id="cpt_4" data-part="name" x="286.0381" y="611.6831" text-anchor="start" font-size="11" fill="#000000">Passepied recording</text>
-<text data-id="timestamp_15" data-part="coordinate" x="452.8419" y="632.729" text-anchor="middle" font-size="9" fill="#000000">0″</text>
-<text data-id="timestamp_16" data-part="coordinate" x="852.8419" y="632.729" text-anchor="middle" font-size="9" fill="#000000">5.5″</text>
-<rect data-id="group_1" x="270.0381" y="658.8516" width="622.8037" height="191.5391" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
-<text data-id="group_1" data-part="name" x="278.0381" y="677.062" text-anchor="start" font-size="11" fill="#000000">Prelude mm. 1–4</text>
-<rect data-id="clt_6" data-part="card" x="280.0381" y="685.6562" width="606.8037" height="101.3555" rx="5" fill="#B8BEC8"/>
-<rect data-id="clt_6" data-part="card" x="278.0381" y="683.6562" width="606.8037" height="101.3555" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="clt_1" x1="452.8419" y1="770.0117" x2="864.8419" y2="770.0117" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
-<circle data-id="clt_1" cx="452.8419" cy="770.0117" r="3" fill="#00CC00" opacity="0.35"/>
-<polyline data-id="clt_1" points="867.8419,765.5117 872.3419,770.0117 867.8419,774.5117" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_1" points="872.3419,765.5117 876.8419,770.0117 872.3419,774.5117" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<line data-id="clt_2" x1="452.8419" y1="736.0352" x2="864.8419" y2="736.0352" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
-<circle data-id="clt_2" cx="452.8419" cy="736.0352" r="3" fill="#00CC00" opacity="0.35"/>
-<polyline data-id="clt_2" points="867.8419,731.5352 872.3419,736.0352 867.8419,740.5352" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<polyline data-id="clt_2" points="872.3419,731.5352 876.8419,736.0352 872.3419,740.5352" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
-<line data-id="clt_6" x1="452.8419" y1="698.0586" x2="848.3419" y2="698.0586" stroke="#00CC00" stroke-width="3"/>
-<circle data-id="clt_6" cx="452.8419" cy="698.0586" r="3" fill="#00CC00"/>
-<polygon data-id="clt_6" points="848.3419,698.0586 852.8419,694.4586 857.3419,698.0586 852.8419,701.6586" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<polygon data-id="timestamp_1" points="452.8419,699.5586 449.8419,712.5586 455.8419,712.5586" fill="#000000"/>
-<polygon data-id="timestamp_2" points="852.8419,699.5586 849.8419,712.5586 855.8419,712.5586" fill="#000000"/>
-<text data-id="clt_1" data-part="name" x="286.0381" y="773.1274" text-anchor="start" font-size="9" fill="#6B7280">Suite bergamasque</text>
-<text data-id="clt_2" data-part="name" x="286.0381" y="739.1509" text-anchor="start" font-size="9" fill="#6B7280">Prelude</text>
-<text data-id="clt_6" data-part="name" x="286.0381" y="701.8667" text-anchor="start" font-size="11" fill="#000000">Prelude mm. 1–4</text>
-<text data-id="timestamp_1" data-part="coordinate" x="452.8419" y="722.9126" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
-<text data-id="timestamp_2" data-part="coordinate" x="852.8419" y="722.9126" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
-<line data-id="timestamp_1" data-part="line" x1="452.8419" y1="683.6562" x2="452.8419" y2="699.5586" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_1" data-part="line" x1="452.8419" y1="725.0352" x2="452.8419" y2="785.0117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_2" data-part="line" x1="852.8419" y1="683.6562" x2="852.8419" y2="699.5586" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_2" data-part="line" x1="852.8419" y1="725.0352" x2="852.8419" y2="785.0117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<rect data-id="cpt_1" data-part="card" x="280.0381" y="795.0117" width="606.8037" height="49.3789" rx="5" fill="#B8BEC8"/>
-<rect data-id="cpt_1" data-part="card" x="278.0381" y="793.0117" width="606.8037" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="cpt_1" x1="452.8419" y1="807.4141" x2="852.8419" y2="807.4141" stroke="#0050EF" stroke-width="3"/>
-<circle data-id="cpt_1" cx="452.8419" cy="807.4141" r="3" fill="#0050EF"/>
-<polygon data-id="cpt_1" points="861.8419,807.4141 852.8419,802.9141 852.8419,811.9141" fill="#0050EF"/>
-<polygon data-id="timestamp_9" points="452.8419,808.9141 449.8419,821.9141 455.8419,821.9141" fill="#000000"/>
-<polygon data-id="timestamp_10" points="852.8419,808.9141 849.8419,821.9141 855.8419,821.9141" fill="#000000"/>
-<text data-id="cpt_1" data-part="name" x="286.0381" y="811.2222" text-anchor="start" font-size="11" fill="#000000">Prelude recording</text>
-<text data-id="timestamp_9" data-part="coordinate" x="452.8419" y="832.2681" text-anchor="middle" font-size="9" fill="#000000">0″</text>
-<text data-id="timestamp_10" data-part="coordinate" x="852.8419" y="832.2681" text-anchor="middle" font-size="9" fill="#000000">14″</text>
-<line data-id="timestamp_1" data-part="line" x1="452.8419" y1="785.0117" x2="452.8419" y2="842.3906" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_2" data-part="line" x1="852.8419" y1="785.0117" x2="852.8419" y2="842.3906" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_3" data-part="line" x1="452.8419" y1="364.9805" x2="452.8419" y2="422.3594" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_4" data-part="line" x1="852.8419" y1="364.9805" x2="852.8419" y2="422.3594" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_5" data-part="line" x1="452.8419" y1="154.9648" x2="452.8419" y2="212.3438" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_6" data-part="line" x1="852.8419" y1="154.9648" x2="852.8419" y2="212.3438" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_7" data-part="line" x1="452.8419" y1="585.4727" x2="452.8419" y2="642.8516" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_8" data-part="line" x1="852.8419" y1="585.4727" x2="852.8419" y2="642.8516" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<text data-id="clt_1" data-part="name" x="16" y="123.7964" text-anchor="start" font-size="11" fill="#000000">Suite bergamasque</text>
+<text data-id="timestamp_1" data-part="coordinate" x="366.7012" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
+<text data-id="timestamp_2" data-part="coordinate" x="766.7012" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
+<text data-id="timestamp_3" data-part="coordinate" x="1037.5049" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
+<text data-id="timestamp_4" data-part="coordinate" x="1437.5049" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">12 ♩</text>
+<text data-id="timestamp_5" data-part="coordinate" x="1708.3086" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
+<text data-id="timestamp_6" data-part="coordinate" x="2108.3086" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">27 ♩</text>
+<text data-id="timestamp_7" data-part="coordinate" x="2379.1123" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
+<text data-id="timestamp_8" data-part="coordinate" x="2779.1123" y="96.8657" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
+<line data-id="timestamp_1" data-part="line" x1="366.7012" y1="57.0117" x2="366.7012" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_1" data-part="line" x1="366.7012" y1="98.9883" x2="366.7012" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_2" data-part="line" x1="766.7012" y1="57.0117" x2="766.7012" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_2" data-part="line" x1="766.7012" y1="98.9883" x2="766.7012" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_3" data-part="line" x1="1037.5049" y1="57.0117" x2="1037.5049" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_3" data-part="line" x1="1037.5049" y1="98.9883" x2="1037.5049" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_4" data-part="line" x1="1437.5049" y1="57.0117" x2="1437.5049" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_4" data-part="line" x1="1437.5049" y1="98.9883" x2="1437.5049" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_5" data-part="line" x1="1708.3086" y1="57.0117" x2="1708.3086" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_5" data-part="line" x1="1708.3086" y1="98.9883" x2="1708.3086" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_6" data-part="line" x1="2108.3086" y1="57.0117" x2="2108.3086" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_6" data-part="line" x1="2108.3086" y1="98.9883" x2="2108.3086" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_7" data-part="line" x1="2379.1123" y1="57.0117" x2="2379.1123" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_7" data-part="line" x1="2379.1123" y1="98.9883" x2="2379.1123" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_8" data-part="line" x1="2779.1123" y1="57.0117" x2="2779.1123" y2="73.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_8" data-part="line" x1="2779.1123" y1="98.9883" x2="2779.1123" y2="154.9648" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<circle data-id="clt_1" data-part="elision ellipsis" cx="825.2697" cy="105.9883" r="2" fill="#000000"/>
+<circle data-id="clt_1" data-part="elision ellipsis" cx="831.2697" cy="105.9883" r="2" fill="#000000"/>
+<circle data-id="clt_1" data-part="elision ellipsis" cx="837.2697" cy="105.9883" r="2" fill="#000000"/>
+<text data-id="clt_1" data-part="elision name" x="831.2697" y="118.3423" text-anchor="middle" font-size="9" fill="#6B7280">Suite bergamasque</text>
+<circle data-id="clt_1" data-part="elision ellipsis" cx="1494.6845" cy="105.9883" r="2" fill="#000000"/>
+<circle data-id="clt_1" data-part="elision ellipsis" cx="1500.6845" cy="105.9883" r="2" fill="#000000"/>
+<circle data-id="clt_1" data-part="elision ellipsis" cx="1506.6845" cy="105.9883" r="2" fill="#000000"/>
+<text data-id="clt_1" data-part="elision name" x="1500.6845" y="118.3423" text-anchor="middle" font-size="9" fill="#6B7280">Suite bergamasque</text>
+<circle data-id="clt_1" data-part="elision ellipsis" cx="2172.4327" cy="105.9883" r="2" fill="#000000"/>
+<circle data-id="clt_1" data-part="elision ellipsis" cx="2178.4327" cy="105.9883" r="2" fill="#000000"/>
+<circle data-id="clt_1" data-part="elision ellipsis" cx="2184.4327" cy="105.9883" r="2" fill="#000000"/>
+<text data-id="clt_1" data-part="elision name" x="2178.4327" y="118.3423" text-anchor="middle" font-size="9" fill="#6B7280">Suite bergamasque</text>
+<rect data-id="group_1" x="183.8975" y="28.8047" width="622.8037" height="171.5625" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
+<text data-id="group_1" data-part="name" x="191.8975" y="47.0151" text-anchor="start" font-size="11" fill="#000000">Prelude mm. 1–4</text>
+<rect data-id="clt_6" data-part="card" x="193.8975" y="55.6094" width="606.8037" height="81.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="clt_6" data-part="card" x="191.8975" y="53.6094" width="606.8037" height="81.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="clt_1" x1="366.7012" y1="119.9883" x2="778.7012" y2="119.9883" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
+<circle data-id="clt_1" cx="366.7012" cy="119.9883" r="3" fill="#00CC00" opacity="0.35"/>
+<polyline data-id="clt_1" points="781.7012,115.4883 786.2012,119.9883 781.7012,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_1" points="786.2012,115.4883 790.7012,119.9883 786.2012,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<line data-id="clt_2" x1="366.7012" y1="105.9883" x2="778.7012" y2="105.9883" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
+<circle data-id="clt_2" cx="366.7012" cy="105.9883" r="3" fill="#00CC00" opacity="0.35"/>
+<polyline data-id="clt_2" points="781.7012,101.4883 786.2012,105.9883 781.7012,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_2" points="786.2012,101.4883 790.7012,105.9883 786.2012,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<line data-id="clt_6" x1="366.7012" y1="68.0117" x2="762.2012" y2="68.0117" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_6" cx="366.7012" cy="68.0117" r="3" fill="#00CC00"/>
+<polygon data-id="clt_6" points="762.2012,68.0117 766.7012,64.4117 771.2012,68.0117 766.7012,71.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<polygon data-id="timestamp_1" points="366.7012,69.5117 363.7012,82.5117 369.7012,82.5117" fill="#000000"/>
+<polygon data-id="timestamp_2" points="766.7012,69.5117 763.7012,82.5117 769.7012,82.5117" fill="#000000"/>
+<text data-id="clt_1" data-part="name" x="199.8975" y="123.104" text-anchor="start" font-size="9" fill="#6B7280">Suite bergamasque</text>
+<text data-id="clt_2" data-part="name" x="199.8975" y="109.104" text-anchor="start" font-size="9" fill="#6B7280">Prelude</text>
+<text data-id="clt_6" data-part="name" x="199.8975" y="71.8198" text-anchor="start" font-size="11" fill="#000000">Prelude mm. 1–4</text>
+<text data-id="timestamp_1" data-part="coordinate" x="366.7012" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
+<text data-id="timestamp_2" data-part="coordinate" x="766.7012" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
+<line data-id="timestamp_1" data-part="line" x1="366.7012" y1="53.6094" x2="366.7012" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_1" data-part="line" x1="366.7012" y1="94.9883" x2="366.7012" y2="134.9883" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_2" data-part="line" x1="766.7012" y1="53.6094" x2="766.7012" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_2" data-part="line" x1="766.7012" y1="94.9883" x2="766.7012" y2="134.9883" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<rect data-id="cpt_1" data-part="card" x="193.8975" y="144.9883" width="606.8037" height="49.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="cpt_1" data-part="card" x="191.8975" y="142.9883" width="606.8037" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="cpt_1" x1="366.7012" y1="157.3906" x2="766.7012" y2="157.3906" stroke="#0050EF" stroke-width="3"/>
+<circle data-id="cpt_1" cx="366.7012" cy="157.3906" r="3" fill="#0050EF"/>
+<polygon data-id="cpt_1" points="775.7012,157.3906 766.7012,152.8906 766.7012,161.8906" fill="#0050EF"/>
+<polygon data-id="timestamp_9" points="366.7012,158.8906 363.7012,171.8906 369.7012,171.8906" fill="#000000"/>
+<polygon data-id="timestamp_10" points="766.7012,158.8906 763.7012,171.8906 769.7012,171.8906" fill="#000000"/>
+<text data-id="cpt_1" data-part="name" x="199.8975" y="161.1987" text-anchor="start" font-size="11" fill="#000000">Prelude recording</text>
+<text data-id="timestamp_9" data-part="coordinate" x="366.7012" y="182.2446" text-anchor="middle" font-size="9" fill="#000000">0″</text>
+<text data-id="timestamp_10" data-part="coordinate" x="766.7012" y="182.2446" text-anchor="middle" font-size="9" fill="#000000">14″</text>
+<rect data-id="group_2" x="854.7012" y="28.8047" width="622.8037" height="171.5625" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
+<text data-id="group_2" data-part="name" x="862.7012" y="47.0151" text-anchor="start" font-size="11" fill="#000000">Menuet mm. 41–44</text>
+<rect data-id="clt_7" data-part="card" x="864.7012" y="55.6094" width="606.8037" height="81.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="clt_7" data-part="card" x="862.7012" y="53.6094" width="606.8037" height="81.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="clt_1" x1="1025.5049" y1="119.9883" x2="1449.5049" y2="119.9883" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
+<polyline data-id="clt_1" points="1022.5049,115.4883 1018.0049,119.9883 1022.5049,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_1" points="1018.0049,115.4883 1013.5049,119.9883 1018.0049,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_1" points="1452.5049,115.4883 1457.0049,119.9883 1452.5049,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_1" points="1457.0049,115.4883 1461.5049,119.9883 1457.0049,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<line data-id="clt_3" x1="1025.5049" y1="105.9883" x2="1449.5049" y2="105.9883" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
+<polyline data-id="clt_3" points="1022.5049,101.4883 1018.0049,105.9883 1022.5049,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_3" points="1018.0049,101.4883 1013.5049,105.9883 1018.0049,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_3" points="1452.5049,101.4883 1457.0049,105.9883 1452.5049,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_3" points="1457.0049,101.4883 1461.5049,105.9883 1457.0049,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<line data-id="clt_7" x1="1037.5049" y1="68.0117" x2="1433.0049" y2="68.0117" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_7" cx="1037.5049" cy="68.0117" r="3" fill="#00CC00"/>
+<polygon data-id="clt_7" points="1433.0049,68.0117 1437.5049,64.4117 1442.0049,68.0117 1437.5049,71.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<polygon data-id="timestamp_3" points="1037.5049,69.5117 1034.5049,82.5117 1040.5049,82.5117" fill="#000000"/>
+<polygon data-id="timestamp_4" points="1437.5049,69.5117 1434.5049,82.5117 1440.5049,82.5117" fill="#000000"/>
+<text data-id="clt_1" data-part="name" x="870.7012" y="123.104" text-anchor="start" font-size="9" fill="#6B7280">Suite bergamasque</text>
+<text data-id="clt_3" data-part="name" x="870.7012" y="109.104" text-anchor="start" font-size="9" fill="#6B7280">Menuet</text>
+<text data-id="clt_7" data-part="name" x="870.7012" y="71.8198" text-anchor="start" font-size="11" fill="#000000">Menuet mm. 41–44</text>
+<text data-id="timestamp_3" data-part="coordinate" x="1037.5049" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
+<text data-id="timestamp_4" data-part="coordinate" x="1437.5049" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">12 ♩</text>
+<line data-id="timestamp_3" data-part="line" x1="1037.5049" y1="53.6094" x2="1037.5049" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_3" data-part="line" x1="1037.5049" y1="94.9883" x2="1037.5049" y2="134.9883" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_4" data-part="line" x1="1437.5049" y1="53.6094" x2="1437.5049" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_4" data-part="line" x1="1437.5049" y1="94.9883" x2="1437.5049" y2="134.9883" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<rect data-id="cpt_2" data-part="card" x="864.7012" y="144.9883" width="606.8037" height="49.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="cpt_2" data-part="card" x="862.7012" y="142.9883" width="606.8037" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="cpt_2" x1="1037.5049" y1="157.3906" x2="1437.5049" y2="157.3906" stroke="#0050EF" stroke-width="3"/>
+<circle data-id="cpt_2" cx="1037.5049" cy="157.3906" r="3" fill="#0050EF"/>
+<polygon data-id="cpt_2" points="1446.5049,157.3906 1437.5049,152.8906 1437.5049,161.8906" fill="#0050EF"/>
+<polygon data-id="timestamp_11" points="1037.5049,158.8906 1034.5049,171.8906 1040.5049,171.8906" fill="#000000"/>
+<polygon data-id="timestamp_12" points="1437.5049,158.8906 1434.5049,171.8906 1440.5049,171.8906" fill="#000000"/>
+<text data-id="cpt_2" data-part="name" x="870.7012" y="161.1987" text-anchor="start" font-size="11" fill="#000000">Menuet recording</text>
+<text data-id="timestamp_11" data-part="coordinate" x="1037.5049" y="182.2446" text-anchor="middle" font-size="9" fill="#000000">0″</text>
+<text data-id="timestamp_12" data-part="coordinate" x="1437.5049" y="182.2446" text-anchor="middle" font-size="9" fill="#000000">6.5″</text>
+<rect data-id="group_3" x="1525.5049" y="28.8047" width="622.8037" height="171.5625" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
+<text data-id="group_3" data-part="name" x="1533.5049" y="47.0151" text-anchor="start" font-size="11" fill="#000000">Clair de Lune mm. 1–6</text>
+<rect data-id="clt_8" data-part="card" x="1535.5049" y="55.6094" width="606.8037" height="81.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="clt_8" data-part="card" x="1533.5049" y="53.6094" width="606.8037" height="81.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="clt_1" x1="1696.3086" y1="119.9883" x2="2120.3086" y2="119.9883" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
+<polyline data-id="clt_1" points="1693.3086,115.4883 1688.8086,119.9883 1693.3086,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_1" points="1688.8086,115.4883 1684.3086,119.9883 1688.8086,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_1" points="2123.3086,115.4883 2127.8086,119.9883 2123.3086,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_1" points="2127.8086,115.4883 2132.3086,119.9883 2127.8086,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<line data-id="clt_4" x1="1708.3086" y1="105.9883" x2="2120.3086" y2="105.9883" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
+<circle data-id="clt_4" cx="1708.3086" cy="105.9883" r="3" fill="#00CC00" opacity="0.35"/>
+<polyline data-id="clt_4" points="2123.3086,101.4883 2127.8086,105.9883 2123.3086,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_4" points="2127.8086,101.4883 2132.3086,105.9883 2127.8086,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<line data-id="clt_8" x1="1708.3086" y1="68.0117" x2="2103.8086" y2="68.0117" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_8" cx="1708.3086" cy="68.0117" r="3" fill="#00CC00"/>
+<polygon data-id="clt_8" points="2103.8086,68.0117 2108.3086,64.4117 2112.8086,68.0117 2108.3086,71.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<polygon data-id="timestamp_5" points="1708.3086,69.5117 1705.3086,82.5117 1711.3086,82.5117" fill="#000000"/>
+<polygon data-id="timestamp_6" points="2108.3086,69.5117 2105.3086,82.5117 2111.3086,82.5117" fill="#000000"/>
+<text data-id="clt_1" data-part="name" x="1541.5049" y="123.104" text-anchor="start" font-size="9" fill="#6B7280">Suite bergamasque</text>
+<text data-id="clt_4" data-part="name" x="1541.5049" y="109.104" text-anchor="start" font-size="9" fill="#6B7280">Clair de Lune</text>
+<text data-id="clt_8" data-part="name" x="1541.5049" y="71.8198" text-anchor="start" font-size="11" fill="#000000">Clair de Lune mm. 1–6</text>
+<text data-id="timestamp_5" data-part="coordinate" x="1708.3086" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
+<text data-id="timestamp_6" data-part="coordinate" x="2108.3086" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">27 ♩</text>
+<line data-id="timestamp_5" data-part="line" x1="1708.3086" y1="53.6094" x2="1708.3086" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_5" data-part="line" x1="1708.3086" y1="94.9883" x2="1708.3086" y2="134.9883" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_6" data-part="line" x1="2108.3086" y1="53.6094" x2="2108.3086" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_6" data-part="line" x1="2108.3086" y1="94.9883" x2="2108.3086" y2="134.9883" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<rect data-id="cpt_3" data-part="card" x="1535.5049" y="144.9883" width="606.8037" height="49.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="cpt_3" data-part="card" x="1533.5049" y="142.9883" width="606.8037" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="cpt_3" x1="1708.3086" y1="157.3906" x2="2108.3086" y2="157.3906" stroke="#0050EF" stroke-width="3"/>
+<circle data-id="cpt_3" cx="1708.3086" cy="157.3906" r="3" fill="#0050EF"/>
+<polygon data-id="cpt_3" points="2117.3086,157.3906 2108.3086,152.8906 2108.3086,161.8906" fill="#0050EF"/>
+<polygon data-id="timestamp_13" points="1708.3086,158.8906 1705.3086,171.8906 1711.3086,171.8906" fill="#000000"/>
+<polygon data-id="timestamp_14" points="2108.3086,158.8906 2105.3086,171.8906 2111.3086,171.8906" fill="#000000"/>
+<text data-id="cpt_3" data-part="name" x="1541.5049" y="161.1987" text-anchor="start" font-size="11" fill="#000000">Clair de Lune recording</text>
+<text data-id="timestamp_13" data-part="coordinate" x="1708.3086" y="182.2446" text-anchor="middle" font-size="9" fill="#000000">0″</text>
+<text data-id="timestamp_14" data-part="coordinate" x="2108.3086" y="182.2446" text-anchor="middle" font-size="9" fill="#000000">33.35″</text>
+<rect data-id="group_4" x="2196.3086" y="28.8047" width="622.8037" height="171.5625" rx="6" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
+<text data-id="group_4" data-part="name" x="2204.3086" y="47.0151" text-anchor="start" font-size="11" fill="#000000">Passepied mm. 153–156</text>
+<rect data-id="clt_9" data-part="card" x="2206.3086" y="55.6094" width="606.8037" height="81.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="clt_9" data-part="card" x="2204.3086" y="53.6094" width="606.8037" height="81.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="clt_1" x1="2367.1123" y1="119.9883" x2="2779.1123" y2="119.9883" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
+<polyline data-id="clt_1" points="2364.1123,115.4883 2359.6123,119.9883 2364.1123,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_1" points="2359.6123,115.4883 2355.1123,119.9883 2359.6123,124.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polygon data-id="clt_1" points="2788.1123,119.9883 2779.1123,115.4883 2779.1123,124.4883" fill="#00CC00" opacity="0.35"/>
+<line data-id="clt_5" x1="2367.1123" y1="105.9883" x2="2774.6123" y2="105.9883" stroke="#00CC00" stroke-width="3" opacity="0.35"/>
+<polyline data-id="clt_5" points="2364.1123,101.4883 2359.6123,105.9883 2364.1123,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polyline data-id="clt_5" points="2359.6123,101.4883 2355.1123,105.9883 2359.6123,110.4883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<polygon data-id="clt_5" points="2774.6123,105.9883 2779.1123,102.3883 2783.6123,105.9883 2779.1123,109.5883" fill="none" stroke="#00CC00" stroke-width="1.5" opacity="0.35"/>
+<line data-id="clt_9" x1="2379.1123" y1="68.0117" x2="2774.6123" y2="68.0117" stroke="#00CC00" stroke-width="3"/>
+<circle data-id="clt_9" cx="2379.1123" cy="68.0117" r="3" fill="#00CC00"/>
+<polygon data-id="clt_9" points="2774.6123,68.0117 2779.1123,64.4117 2783.6123,68.0117 2779.1123,71.6117" fill="none" stroke="#00CC00" stroke-width="1.5"/>
+<polygon data-id="timestamp_7" points="2379.1123,69.5117 2376.1123,82.5117 2382.1123,82.5117" fill="#000000"/>
+<polygon data-id="timestamp_8" points="2779.1123,69.5117 2776.1123,82.5117 2782.1123,82.5117" fill="#000000"/>
+<text data-id="clt_1" data-part="name" x="2212.3086" y="123.104" text-anchor="start" font-size="9" fill="#6B7280">Suite bergamasque</text>
+<text data-id="clt_5" data-part="name" x="2212.3086" y="109.104" text-anchor="start" font-size="9" fill="#6B7280">Passepied</text>
+<text data-id="clt_9" data-part="name" x="2212.3086" y="71.8198" text-anchor="start" font-size="11" fill="#000000">Passepied mm. 153–156</text>
+<text data-id="timestamp_7" data-part="coordinate" x="2379.1123" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">0 ♩</text>
+<text data-id="timestamp_8" data-part="coordinate" x="2779.1123" y="92.8657" text-anchor="middle" font-size="9" fill="#000000">16 ♩</text>
+<line data-id="timestamp_7" data-part="line" x1="2379.1123" y1="53.6094" x2="2379.1123" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_7" data-part="line" x1="2379.1123" y1="94.9883" x2="2379.1123" y2="134.9883" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_8" data-part="line" x1="2779.1123" y1="53.6094" x2="2779.1123" y2="69.5117" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_8" data-part="line" x1="2779.1123" y1="94.9883" x2="2779.1123" y2="134.9883" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<rect data-id="cpt_4" data-part="card" x="2206.3086" y="144.9883" width="606.8037" height="49.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="cpt_4" data-part="card" x="2204.3086" y="142.9883" width="606.8037" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="cpt_4" x1="2379.1123" y1="157.3906" x2="2779.1123" y2="157.3906" stroke="#0050EF" stroke-width="3"/>
+<circle data-id="cpt_4" cx="2379.1123" cy="157.3906" r="3" fill="#0050EF"/>
+<polygon data-id="cpt_4" points="2788.1123,157.3906 2779.1123,152.8906 2779.1123,161.8906" fill="#0050EF"/>
+<polygon data-id="timestamp_15" points="2379.1123,158.8906 2376.1123,171.8906 2382.1123,171.8906" fill="#000000"/>
+<polygon data-id="timestamp_16" points="2779.1123,158.8906 2776.1123,171.8906 2782.1123,171.8906" fill="#000000"/>
+<text data-id="cpt_4" data-part="name" x="2212.3086" y="161.1987" text-anchor="start" font-size="11" fill="#000000">Passepied recording</text>
+<text data-id="timestamp_15" data-part="coordinate" x="2379.1123" y="182.2446" text-anchor="middle" font-size="9" fill="#000000">0″</text>
+<text data-id="timestamp_16" data-part="coordinate" x="2779.1123" y="182.2446" text-anchor="middle" font-size="9" fill="#000000">5.5″</text>
+<line data-id="timestamp_1" data-part="line" x1="366.7012" y1="134.9883" x2="366.7012" y2="192.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_2" data-part="line" x1="766.7012" y1="134.9883" x2="766.7012" y2="192.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_3" data-part="line" x1="1037.5049" y1="134.9883" x2="1037.5049" y2="192.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_4" data-part="line" x1="1437.5049" y1="134.9883" x2="1437.5049" y2="192.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_5" data-part="line" x1="1708.3086" y1="134.9883" x2="1708.3086" y2="192.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_6" data-part="line" x1="2108.3086" y1="134.9883" x2="2108.3086" y2="192.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_7" data-part="line" x1="2379.1123" y1="134.9883" x2="2379.1123" y2="192.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
+<line data-id="timestamp_8" data-part="line" x1="2779.1123" y1="134.9883" x2="2779.1123" y2="192.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 </g>
 </svg>
