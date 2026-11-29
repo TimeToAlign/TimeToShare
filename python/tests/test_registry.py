@@ -544,13 +544,28 @@ def _many_events(count: int) -> pa.Table:
 
 
 def _no_whole_reads(monkeypatch: pytest.MonkeyPatch) -> None:
-    from timetoshare.tables import registry
+    from timetoshare.tables import package as package_module
 
-    def refuse(*_: Any, **__: Any) -> Any:
-        raise AssertionError("the registry was read whole")
+    whole = package_module._read
 
-    monkeypatch.setattr(registry, "_held_rows", refuse)
-    monkeypatch.setattr(registry, "_read", refuse)
+    def refuse(files: Any, schemas: Any, kind: str, *args: Any, **kwargs: Any) -> Any:
+        if kind == "Registry":
+            raise AssertionError("the registry was read whole")
+        return whole(files, schemas, kind, *args, **kwargs)
+
+    monkeypatch.setattr(package_module, "_read", refuse)
+
+
+def _gone(file: str) -> PackageProblem:
+    """The extra non-event row ``gone`` of :func:`_stale_and_many`, at its row."""
+    return PackageProblem(
+        "stale_non_event_row",
+        file,
+        70_000,
+        ("id",),
+        "the registry holds the non-event row of the ID 'gone' at "
+        "'bach.tts.yaml', which no manifest or table holds there",
+    )
 
 
 def _stale_and_many(count: int) -> pa.Table:
@@ -573,7 +588,20 @@ def test_writing_streams_a_registry_file(
         root / REGISTRY_FILE,
     )
     _no_whole_reads(monkeypatch)
+    lacking = [
+        PackageProblem(
+            "stale_non_event_row",
+            REGISTRY_FILE,
+            None,
+            ("id",),
+            f"the registry lacks the non-event row of the ID '{row['id']}' at "
+            f"'{row['location']}'",
+        )
+        for row in sorted(NON_EVENTS, key=lambda row: (row["location"], row["id"]))
+    ]
+    assert stale_non_event_rows(root) == [_gone(REGISTRY_FILE), *lacking]
     write_non_event_rows(root)
+    assert stale_non_event_rows(root) == []
     table = pq.read_table(root / REGISTRY_FILE)
     assert table.slice(0, len(NON_EVENTS)).to_pylist() == NON_EVENTS
     events = table.slice(len(NON_EVENTS))
@@ -594,7 +622,9 @@ def test_writing_streams_a_registry_in_parts(
         root / "registry/part_b.parquet",
     )
     _no_whole_reads(monkeypatch)
+    assert stale_non_event_rows(root) == [_gone("registry/part_b.parquet")]
     write_non_event_rows(root)
+    assert stale_non_event_rows(root) == []
     assert pq.read_table(root / "registry/part_a.parquet").to_pylist() == NON_EVENTS
     events = pq.read_table(root / "registry/part_b.parquet")
     many = _many_events(count)

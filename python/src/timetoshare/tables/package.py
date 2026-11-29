@@ -1012,97 +1012,156 @@ def stale_problems(
     location and ID held again; path ``["id"]``) or a differing one (path
     its first differing column), then each expected row the part lacks, by
     resolved location and ID (row ``None``, path ``["id"]``)."""
-    held = held.append_column("order", _arange(len(held)))
-    held = held.append_column("resolved", _resolved_locations(_array(held, "location")))
-    gone = pa.array(sorted(unread), pa.string())
-    held = held.filter(pc.invert(_held(pc.is_in(held["resolved"], value_set=gone))))
-    expected = pa.table(
-        {
-            "id": _array(expected, "id"),
-            "resolved": _resolved_locations(_array(expected, "location")),
-            **{f"expected_{name}": _array(expected, name) for name in _COMPARED},
-            "position": _arange(len(expected)),
+    stale = _StaleRows(held, file, unread)
+    stale.feed(expected)
+    return stale.problems()
+
+
+class _StaleRows:
+    """:func:`stale_problems` with the expected rows fed batch by batch, in
+    their order.
+
+    The held rows are held; of each batch of expected rows only the first
+    row of each held key not met before is kept, and the keys no held row
+    has, so that the expected rows are never held whole.
+    """
+
+    def __init__(self, held: pa.Table, file: str, unread: Collection[str]) -> None:
+        held = held.append_column(
+            "resolved", _resolved_locations(_array(held, "location"))
+        )
+        gone = pa.array(sorted(unread), pa.string())
+        self._rows = held.filter(
+            pc.invert(_held(pc.is_in(held["resolved"], value_set=gone)))
+        )
+        keys = _row_key(self._rows)
+        self._keys = pc.drop_null(pc.unique(keys))
+        self._codes = pc.index_in(keys, value_set=self._keys)
+        self._file = file
+        self._firsts: list[pa.Table] = []
+        self._missing: list[pa.Table] = []
+
+    def feed(self, expected: pa.Table) -> None:
+        """Compare a batch of the expected rows, the next in their order."""
+        ids = _array(expected, "id")
+        resolved = _resolved_locations(_array(expected, "location"))
+        codes = pc.index_in(
+            _row_key(pa.table({"id": ids, "resolved": resolved})),
+            value_set=self._keys,
+        )
+        matched = pc.is_valid(codes)
+        missing = pa.table({"id": ids, "resolved": resolved}).filter(
+            pc.and_(pc.invert(matched), pc.is_valid(ids))
+        )
+        if len(missing):
+            self._missing.append(missing)
+        found = pa.table(
+            {
+                "code": codes,
+                **{f"expected_{name}": _array(expected, name) for name in _COMPARED},
+            }
+        ).filter(matched)
+        if len(found):
+            self._firsts.append(found.take(_firsts(_dense(_array(found, "code")))))
+
+    def problems(self) -> list[PackageProblem]:
+        """The problems, the held rows' in their order, then the missing rows'."""
+        firsts = (
+            pa.concat_tables(self._firsts)
+            if self._firsts
+            else pa.table(
+                {
+                    "code": pa.array([], pa.int32()),
+                    **{
+                        f"expected_{name}": pa.array([], pa.string())
+                        for name in _COMPARED
+                    },
+                }
+            )
+        )
+        firsts = firsts.take(_firsts(_dense(_array(firsts, "code"))))
+        at = pc.index_in(self._codes, value_set=_array(firsts, "code"))
+        joined = self._rows
+        for name in _COMPARED:
+            joined = joined.append_column(
+                f"expected_{name}", _array(firsts, f"expected_{name}").take(at)
+            )
+        keys = _dense(
+            pc.binary_join_element_wise(
+                _array(joined, "id"),
+                pc.coalesce(_array(joined, "resolved"), _EMPTY_TEXT),
+                _SEPARATOR,
+            )
+        )
+        again = pc.invert(pc.is_in(_arange(len(joined)), value_set=_firsts(keys)))
+        extra = pc.or_(pc.is_null(at), again)
+        differs = {
+            name: pc.and_(
+                pc.invert(extra),
+                _differ(_array(joined, name), _array(joined, f"expected_{name}")),
+            )
+            for name in _COMPARED
         }
-    )
-    unique = expected.group_by(["id", "resolved"], use_threads=False).aggregate(
-        [
-            ("position", "min"),
-            *((f"expected_{name}", "first") for name in _COMPARED),
-        ]
-    )
-    unique = unique.rename_columns(
-        [
-            name.removesuffix("_min").removesuffix("_first")
-            for name in unique.column_names
-        ]
-    )
-    joined = held.join(unique, keys=["id", "resolved"], join_type="left outer").sort_by(
-        "order"
-    )
-    keys = _dense(
-        pc.binary_join_element_wise(
-            _array(joined, "id"),
-            pc.coalesce(_array(joined, "resolved"), _EMPTY_TEXT),
-            _SEPARATOR,
-        )
-    )
-    again = pc.invert(pc.is_in(_arange(len(joined)), value_set=_firsts(keys)))
-    extra = pc.or_(pc.is_null(joined["position"]), again)
-    differs = {
-        name: pc.and_(
-            pc.invert(extra),
-            _differ(_array(joined, name), _array(joined, f"expected_{name}")),
-        )
-        for name in _COMPARED
-    }
-    flagged = joined.append_column("extra", extra)
-    for name, mask in differs.items():
-        flagged = flagged.append_column(f"differs_{name}", mask)
-    # Only the rows found stale are read in Python, to word their problems.
-    flagged = flagged.filter(_any_of(extra, *differs.values()))
-    problems = []
-    for row in flagged.to_pylist():
-        if row["extra"]:
+        flagged = joined.append_column("extra", extra)
+        for name, mask in differs.items():
+            flagged = flagged.append_column(f"differs_{name}", mask)
+        # Only the rows found stale are read in Python, to word their problems.
+        flagged = flagged.filter(_any_of(extra, *differs.values()))
+        problems = []
+        for row in flagged.to_pylist():
+            if row["extra"]:
+                problems.append(
+                    PackageProblem(
+                        "stale_non_event_row",
+                        row["file"],
+                        row["row"],
+                        ("id",),
+                        "the registry holds the non-event row of the ID "
+                        f"'{row['id']}' at '{row['location']}', which no manifest "
+                        "or table holds there",
+                    )
+                )
+                continue
+            column = next(name for name in _COMPARED if row[f"differs_{name}"])
             problems.append(
                 PackageProblem(
                     "stale_non_event_row",
                     row["file"],
                     row["row"],
-                    ("id",),
-                    f"the registry holds the non-event row of the ID '{row['id']}' "
-                    f"at '{row['location']}', which no manifest or table holds there",
+                    (column,),
+                    f"the non-event row of the ID '{row['id']}' at "
+                    f"'{row['location']}' has the {column} {row[column]!r}, not "
+                    f"{row[f'expected_{column}']!r}",
                 )
             )
-            continue
-        column = next(name for name in _COMPARED if row[f"differs_{name}"])
-        problems.append(
-            PackageProblem(
-                "stale_non_event_row",
-                row["file"],
-                row["row"],
-                (column,),
-                f"the non-event row of the ID '{row['id']}' at '{row['location']}' "
-                f"has the {column} {row[column]!r}, not {row[f'expected_{column}']!r}",
-            )
+        missing = (
+            pa.concat_tables(self._missing)
+            .group_by(["id", "resolved"], use_threads=False)
+            .aggregate([])
+            .sort_by([("resolved", "ascending"), ("id", "ascending")])
+            if self._missing
+            else pa.table({"id": [], "resolved": []})
         )
-    missing = unique.join(
-        held.select(["id", "resolved"]), keys=["id", "resolved"], join_type="left anti"
-    )
-    missing = missing.filter(pc.is_valid(missing["id"])).sort_by(
-        [("resolved", "ascending"), ("id", "ascending")]
-    )
-    for row in missing.select(["id", "resolved"]).to_pylist():
-        problems.append(
-            PackageProblem(
-                "stale_non_event_row",
-                file,
-                None,
-                ("id",),
-                f"the registry lacks the non-event row of the ID '{row['id']}' at "
-                f"'{row['resolved']}'",
+        for row in missing.select(["id", "resolved"]).to_pylist():
+            problems.append(
+                PackageProblem(
+                    "stale_non_event_row",
+                    self._file,
+                    None,
+                    ("id",),
+                    f"the registry lacks the non-event row of the ID '{row['id']}' "
+                    f"at '{row['resolved']}'",
+                )
             )
-        )
-    return problems
+        return problems
+
+
+def _row_key(rows: pa.Table) -> pa.Array:
+    """A key per row from its ``id`` and its ``resolved`` location; null
+    where either is, so that it matches no other row's."""
+    return pc.binary_join_element_wise(
+        _array(rows, "id"), _array(rows, "resolved"), _SEPARATOR
+    )
 
 
 def _differ(old: pa.Array, new: pa.Array) -> pa.Array:

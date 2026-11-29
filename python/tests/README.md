@@ -4621,14 +4621,21 @@ or alters a row it does not own. A package whose `package.yaml` lists no
 Registry table is refused with `package.yaml lists no table of the type
 Registry`, and the command prints it after `timetoshare: ` and exits 1.
 
-**Writing streams the registry.** `write_non_event_rows` reads the
-registry batch by batch and never as one table: with the module's whole
-readers (`_held_rows`, `_read`) replaced by functions that fail, the test
-package's registry holding a stale non-event row `gone` between 140,000
-event rows (more than two batches of 65,536) is rewritten to exactly the
-rows of `non_event_rows`, then the 140,000 event rows with their IDs and
-starts in their order, `gone` removed; the same holds for the registry in
-parts below, `gone` and the event rows in `part_b.parquet`.
+**Writing and the stale check stream the registry.** `write_non_event_rows`
+and `stale_non_event_rows` read the registry batch by batch and never as
+one table: with the whole-table reader behind `read_table` and the
+package check (`_read`) failing for a registry, the test package's
+registry holding a stale non-event row `gone` at row 70,000 between
+140,000 event rows (more than two batches of 65,536, so `gone` lies in the
+second batch) is stale by exactly `gone` at row 70,000 of
+`registry.parquet` (extra, path `["id"]`), then every row of
+`non_event_rows` missing, by location and ID: a row of a later batch keeps
+its row in the file. It is rewritten to exactly the rows of
+`non_event_rows`, then the 140,000 event rows with their IDs and starts in
+their order, `gone` removed, and is then not stale. The same holds for the
+registry in parts below, `gone` and the event rows in `part_b.parquet`:
+stale by `gone` alone, at row 70,000 of `registry/part_b.parquet`, and
+not stale once rewritten.
 
 **A registry in parts.** The written test package with its registry moved
 into the folder `registry/`, the non-event rows in `part_a.parquet` and the

@@ -65,17 +65,19 @@ from .package import (
     PackageProblem,
     _at_path,
     _is_lfs_pointer,
-    _origins,
-    _read,
     _resolved_locations,
+    _StaleRows,
     _strings,
+    _table_schema,
     _table_type,
     _unified,
     non_event_rows_of,
     read_table,
-    stale_problems,
     table_files,
     table_non_event_rows,
+)
+from .package import (
+    _batches as _table_batches,
 )
 
 __all__ = [
@@ -299,21 +301,14 @@ def non_event_rows(package_root: str | os.PathLike[str]) -> pa.Table:
 # Writing the registry.
 
 
-@dataclass(frozen=True)
-class _Held:
-    """A registry's rows as written, with each row's file (its path from the
-    package root) and its row in that file."""
-
-    table: pa.Table
-    files: pa.Array
-    rows: pa.Array
-
-
-def _held_rows(path: Path, at: str) -> _Held | None:
-    """The rows of a registry as written, a file or the parts of a folder
-    (``at``, its path from the package root, ending in ``/``) read as one
-    table, as :func:`~timetoshare.tables.read_table` reads it; ``None`` where
-    nothing lies at ``path``.
+def _held_non_events(path: Path, at: str) -> pa.Table:
+    """The non-event rows of a registry as written, a file or the parts of a
+    folder (``at``, its path from the package root, ending in ``/``), in the
+    columns of :func:`~timetoshare.tables.package.non_event_rows_of`, with
+    each row's ``row`` in its file and the ``file`` holding it (its path from
+    the package root). The registry is read batch by batch, only those
+    columns; none where nothing lies at ``path`` or its columns are not the
+    registry's, which its table check reports.
 
     Raises:
         ValueError: If a file of the registry is a Git LFS pointer, its
@@ -321,18 +316,40 @@ def _held_rows(path: Path, at: str) -> _Held | None:
         TableError: If the files cannot be read as one registry
             (``table_type``, ``column_type_mismatch``).
     """
+    parts = [
+        _NON_EVENT_ROW.empty_table()
+        .append_column("row", pa.array([], pa.int64()))
+        .append_column("file", pa.array([], pa.string()))
+    ]
     folder = at.endswith("/")
     if not (path.is_dir() if folder else path.is_file()):
-        return None
+        return parts[0]
     _fetched(path, at)
     files = table_files(path)
     schemas = [pq.read_schema(file) for file in files]
-    read = _read(files, schemas, _table_type(files, schemas, "Registry"))
-    names = pa.array(
-        [f"{at}{file.name}" if folder else at for file in files], pa.string()
-    )
-    indices, rows = _origins(0, read.lengths)
-    return _Held(read.table, names.take(indices), rows)
+    schema = _table_schema(files, schemas, _table_type(files, schemas, "Registry"))
+    if _schema_problems(schema.empty_table(), REGISTRY_SCHEMA):
+        return parts[0]
+    for file in files:
+        held_at = f"{at}{file.name}" if folder else at
+        offset = 0
+        for batch in _table_batches([file], schema, _NON_EVENT_ROW.names):
+            rows = pa.Table.from_batches([batch])
+            kept = pc.indices_nonzero(is_non_event(_strings(rows, "kind")))
+            parts.append(
+                pa.table(
+                    {
+                        **{
+                            name: _strings(rows, name).take(kept)
+                            for name in _NON_EVENT_ROW.names
+                        },
+                        "row": pc.add(kept.cast(pa.int64()), offset),
+                        "file": pa.repeat(pa.scalar(held_at), len(kept)),
+                    }
+                )
+            )
+            offset += len(rows)
+    return pa.concat_tables(parts)
 
 
 _ROW_GROUP_SIZE = 65_536
@@ -911,22 +928,9 @@ def stale_non_event_rows(
     package = _Package.at(package_root)
     file, at = package.registry_file()
     sources = package.sources()
-    found = _held_rows(file, at)
-    empty = REGISTRY_SCHEMA.empty_table()
-    if found is None or _schema_problems(
-        found.table.schema.empty_table(), REGISTRY_SCHEMA
-    ):
-        found = _Held(empty, pa.array([], pa.string()), pa.array([], pa.int64()))
-    held = found.table
-    rows = pc.indices_nonzero(is_non_event(_strings(held, "kind")))
-    non_events = pa.table(
-        {
-            **{name: _strings(held, name).take(rows) for name in _NON_EVENT_ROW.names},
-            "row": found.rows.take(rows),
-            "file": found.files.take(rows),
-        }
-    )
-    return stale_problems(non_events, sources.rows, at, sources.unread)
+    stale = _StaleRows(_held_non_events(file, at), at, sources.unread)
+    stale.feed(sources.rows)
+    return stale.problems()
 
 
 # Resolving.
