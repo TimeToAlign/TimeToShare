@@ -1026,19 +1026,25 @@ def test_resolving_reads_filtered(
         ["ids", "type"],
         ["ids", "type"],
         ["ids", "type"],
+        ["ids", "type"],
         ["columns", "timelines", "type"],
         ["ids", "type"],
         ["ids", "type"],
+        ["ids", "type"],
+        ["ids", "type"],
     ]
-    assert [call.get("ids") for call in calls] == [
-        ["note_1"],
-        ["claim_2"],
-        ["ext_1"],
-        None,
-        ["claim_2"],
-        ["note_2"],
+    assert [(call["type"], call.get("ids")) for call in calls] == [
+        ("Registry", ["note_1"]),
+        ("Registry", ["claim_2"]),
+        ("MatchClaim", ["claim_2"]),
+        ("Registry", ["ext_1"]),
+        ("Registry", None),
+        ("Parse", ["ext_1"]),
+        ("Registry", ["claim_2"]),
+        ("MatchClaim", ["claim_2"]),
+        ("Registry", ["note_2"]),
     ]
-    assert calls[3]["columns"] == ["parse_id"]
+    assert calls[4]["columns"] == ["parse_id"]
 
 
 def test_a_written_id_is_read_bare(written: Path) -> None:

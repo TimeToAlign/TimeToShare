@@ -14,7 +14,7 @@ rewrites them inside a registry file, and :func:`stale_non_event_rows`
 lists where the registry disagrees with them, as the package check does.
 :func:`write_registry` writes a registry file in the order of the format.
 :func:`resolve` finds every row of an ID, through a package or through one
-of its manifests.
+of its manifests, each with the content the package holds about the ID.
 
 A ``location`` is a URI reference resolved against the package root, the
 folder of ``package.yaml`` (a manifest alone: its folder).
@@ -22,6 +22,7 @@ folder of ``package.yaml`` (a manifest alone: its folder).
 
 from __future__ import annotations
 
+import dataclasses
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -35,22 +36,30 @@ import pyarrow.parquet as pq
 
 from .._urls import PACKAGE_FILE, package_path
 from ..ids import HASH, from_file_id, with_bare_ids
-from ..serialization import loads
+from ..serialization import dumps, loads
 from ..validate import (
     SCHEMA_VERSION,
     SchemaValidationError,
     UnsupportedVersionError,
     validate,
 )
-from ..validation.diagnostics import entries_of
+from ..validation.diagnostics import entries_of, manifest_ids
 from .checks import TableError, _schema_problems, is_non_event
-from .columns import ELEMENT_KINDS, NUMBER_TYPE, REGISTRY_SCHEMA
+from .columns import (
+    COORDINATE_TYPE,
+    ELEMENT_KINDS,
+    NUMBER_MEMBERS,
+    NUMBER_TYPE,
+    REGISTRY_SCHEMA,
+)
 from .package import (
+    _KIND_OF,
     _LFS_POINTER_MESSAGE,
     _NON_EVENT_ROW,
     TYPE_METADATA_KEY,
     VERSION_METADATA_KEY,
     PackageProblem,
+    _at_path,
     _is_lfs_pointer,
     _origins,
     _read,
@@ -92,12 +101,45 @@ class Resolution:
         row: The registry row as a dictionary of its columns; ``None`` for
             an element of a manifest without a registry or one the registry
             lacks.
+        content: Everything the package holds about the ID, as a JSON
+            value (:func:`resolve` builds it): ``registry``, the registry
+            row in JSON forms (``None`` where ``row`` is), and for a
+            manifest element ``element``, its mapping as its manifest
+            writes it, else ``table``, the row of the table at
+            ``location`` holding the ID: an event's row of its pre-parsed
+            table, a MatchClaim's of its MatchClaim table, a parse's of the
+            Parse table, every column; ``None`` where no such row lies in
+            the package. A cell's JSON form is its value, a struct an
+            object of its members, a list an array, with two exceptions: a
+            number is the JSON form its number type selects (a fraction
+            ``[numerator, denominator]`` as written, an int a JSON integer,
+            a float a JSON number), the number type the registry row's for
+            its ``start`` and ``duration``, a number's filled members
+            elsewhere; a coordinate cell is the coordinate dict ``{unit,
+            number_type, value}``, its value the number in that form.
+            Resolutions are equal by their other four attributes, which the
+            content follows from.
     """
 
     kind: str
     location: str | None
     manifest: str | None
     row: dict[str, Any] | None
+    content: dict[str, Any] | None = dataclasses.field(default=None, compare=False)
+
+    def to_dict(self) -> dict[str, Any]:
+        """The resolution as a JSON value: its five attributes by name."""
+        return {
+            "kind": self.kind,
+            "location": self.location,
+            "manifest": self.manifest,
+            "row": self.row,
+            "content": self.content,
+        }
+
+    def to_json(self) -> str:
+        """The resolution as pretty JSON text (:func:`~timetoshare.dumps`)."""
+        return dumps(self.to_dict(), "json")
 
 
 def _bare(id: str) -> str:
@@ -585,8 +627,142 @@ def stale_non_event_rows(
 # Resolving.
 
 
-def _resolution(row: dict[str, Any], manifest: str | None) -> Resolution:
-    return Resolution(row["kind"], row["location"], manifest, row)
+def _same_struct(kind: pa.DataType, declared: pa.DataType) -> bool:
+    """Whether a type is the struct ``declared`` is: its members by name
+    and type, whatever their nullability."""
+    return pa.types.is_struct(kind) and [
+        (member.name, member.type) for member in kind
+    ] == [(member.name, member.type) for member in declared]
+
+
+def _filled_type(cell: Mapping[str, Any]) -> str | None:
+    """The number type a number's filled members show: a ``value`` a float,
+    a ``denominator`` a fraction, a ``numerator`` alone an int."""
+    if cell["value"] is not None:
+        return "float"
+    if cell["denominator"] is not None:
+        return "fraction"
+    return "int" if cell["numerator"] is not None else None
+
+
+def _number_json(cell: Mapping[str, Any], number_type: str | None) -> Any:
+    """A number in the JSON form of ``number_type``, else of its filled
+    members: a fraction ``[numerator, denominator]`` as written, an int
+    its numerator, a float its value."""
+    kind = number_type if number_type in NUMBER_MEMBERS else _filled_type(cell)
+    if kind == "fraction":
+        return [cell["numerator"], cell["denominator"]]
+    if kind == "int":
+        return cell["numerator"]
+    return cell["value"] if kind == "float" else None
+
+
+def _json_cell(value: Any, kind: pa.DataType, number_type: str | None, at: str) -> Any:
+    """A cell of the Arrow type ``kind`` as a JSON value (``Resolution.content``).
+
+    Raises:
+        ValueError: If the cell holds a value of a type JSON has no form
+            for, such as bytes or a timestamp (``at`` names its column).
+    """
+    if value is None:
+        return None
+    if _same_struct(kind, COORDINATE_TYPE):
+        return {
+            "unit": value["unit"],
+            "number_type": value["number_type"],
+            "value": _number_json(value, value["number_type"]),
+        }
+    if _same_struct(kind, NUMBER_TYPE):
+        return _number_json(value, number_type)
+    if pa.types.is_struct(kind):
+        return {
+            member.name: _json_cell(value[member.name], member.type, None, at)
+            for member in kind
+        }
+    if (
+        pa.types.is_list(kind)
+        or pa.types.is_large_list(kind)
+        or pa.types.is_fixed_size_list(kind)
+    ):
+        return [_json_cell(item, kind.value_type, None, at) for item in value]
+    if isinstance(value, (str, bool, int, float)):
+        return value
+    raise ValueError(f"the column '{at}' holds a value of the type {kind}, not JSON")
+
+
+def _json_rows(table: pa.Table, *, registry: bool) -> list[dict[str, Any]]:
+    """Each row of a table in JSON forms, every column; in a registry a
+    number takes the row's ``number_type``."""
+    rows = []
+    for row in table.to_pylist():
+        number_type = row.get("number_type") if registry else None
+        rows.append(
+            {
+                column.name: _json_cell(
+                    row[column.name], column.type, number_type, column.name
+                )
+                for column in table.schema
+            }
+        )
+    return rows
+
+
+def _table_row(root: Path, location: str | None, kind: str, id: str) -> Any:
+    """The row of the ID in JSON forms of the table at ``location`` of the
+    type ``kind``, read with the filter of the ID pushed into the reader;
+    ``None`` where the location leads to no table in the package or the
+    table holds no row of the ID (of two rows, which the package check
+    reports, the first)."""
+    path = None if location is None else package_path(location)
+    if path is None or not (root / path).exists():
+        return None
+    rows = _json_rows(read_table(root / path, type=kind, ids=[id]), registry=False)
+    return rows[0] if rows else None
+
+
+def _element(manifest: Any, kind: str, id: str) -> Any:
+    """The mapping of the element of ``kind`` with the ID as the manifest
+    (as read, IDs as written) holds it; the manifest itself for its own ID;
+    ``None`` where it holds none."""
+    for identifier, path in manifest_ids(with_bare_ids(manifest)):
+        own = "Manifest" if path == ("id",) else _KIND_OF.get(str(path[-3]))
+        if identifier == id and own == kind:
+            return _at_path(manifest, path[:-1])
+    return None
+
+
+def _manifest_at(root: Path, location: str | None) -> Any:
+    """The manifest at ``location`` as read, IDs as written; ``None`` where
+    no file lies there."""
+    path = None if location is None else package_path(location)
+    if path is None or not (root / path).is_file():
+        return None
+    return loads((root / path).read_text(encoding="utf-8"))
+
+
+def _content(
+    root: Path,
+    kind: str,
+    location: str | None,
+    id: str,
+    registry: dict[str, Any] | None,
+    manifest: Any = None,
+) -> dict[str, Any]:
+    """The content of a resolution (``Resolution.content``); an element's
+    manifest is read at ``location`` unless given."""
+    if kind in ELEMENT_KINDS:
+        if manifest is None:
+            manifest = _manifest_at(root, location)
+        held = None if manifest is None else _element(manifest, kind, id)
+        return {"registry": registry, "element": held}
+    return {"registry": registry, "table": _table_row(root, location, kind, id)}
+
+
+def _resolution(
+    root: Path, row: dict[str, Any], cells: dict[str, Any], manifest: str | None
+) -> Resolution:
+    content = _content(root, row["kind"], row["location"], row["id"], cells)
+    return Resolution(row["kind"], row["location"], manifest, row, content)
 
 
 def _package_root_of(manifest: Path) -> tuple[Path, str]:
@@ -635,16 +811,20 @@ def _names_parse(root: Path, paths: Iterable[str], id: str, listed: pa.Array) ->
 
 def _through_package(root: Path, id: str) -> list[Resolution]:
     path = package_path(_Package.at(root).registry())
+    rows = _rows_with(root, [] if path is None else [path], id)
     found = []
-    for row in _rows_with(root, [] if path is None else [path], id).to_pylist():
+    for row, cells in zip(
+        rows.to_pylist(), _json_rows(rows, registry=True), strict=True
+    ):
         own = row["location"] if row["kind"] in ELEMENT_KINDS else None
-        found.append(_resolution(row, own))
+        found.append(_resolution(root, row, cells, own))
     return found
 
 
 def _through_manifest(file: Path, id: str) -> list[Resolution]:
     root, location = _package_root_of(file)
-    manifest = with_bare_ids(loads(file.read_text(encoding="utf-8")))
+    written = loads(file.read_text(encoding="utf-8"))
+    manifest = with_bare_ids(written)
     at = package_path(location) or location
     resources = [
         resource
@@ -671,10 +851,11 @@ def _through_manifest(file: Path, id: str) -> list[Resolution]:
             pc.fill_null(
                 pc.and_(pc.equal(resolved, at), pc.equal(kinds, element["kind"])), False
             )
-        ).to_pylist()
-        found.append(
-            Resolution(element["kind"], location, location, held[0] if held else None)
         )
+        row = held.to_pylist()[0] if len(held) else None
+        cells = _json_rows(held, registry=True)[0] if len(held) else None
+        content = _content(root, element["kind"], location, id, cells, written)
+        found.append(Resolution(element["kind"], location, location, row, content))
     listed = pa.array(
         sorted(
             {
@@ -700,8 +881,11 @@ def _through_manifest(file: Path, id: str) -> list[Resolution]:
     if pc.any(parse).as_py() and not _names_parse(root, registries, id, listed):
         parse = pc.and_(parse, pa.scalar(False))
     for mask in (events, claims, parse):
-        for row in with_id.filter(pc.fill_null(mask, False)).to_pylist():
-            found.append(_resolution(row, location))
+        rows = with_id.filter(pc.fill_null(mask, False))
+        for row, cells in zip(
+            rows.to_pylist(), _json_rows(rows, registry=True), strict=True
+        ):
+            found.append(_resolution(root, row, cells, location))
     return found
 
 
@@ -723,13 +907,22 @@ def resolve(path: str | os.PathLike[str], id: str) -> list[Resolution]:
     ``parse_id`` of the event rows of the timelines listed, read with
     the timeline filter pushed in.
 
+    Each resolution carries its ``content`` (:class:`Resolution`): the
+    registry row in JSON forms and, for a manifest element, its mapping in
+    its manifest, read from the manifest file (through a manifest: the file
+    resolved through); else the row of the ID of the table its
+    ``location`` names, resolved against the package root, read with the
+    filter of the ID pushed into the reader.
+
     Returns:
         The resolutions; an empty list where nothing holds the ID.
 
     Raises:
         FileNotFoundError: If ``path`` is neither a package root nor a file.
         ValueError: If a package root's ``package.yaml`` lists no table, or
-            two tables, of the type ``Registry``.
+            two tables, of the type ``Registry``; if a table holding the ID's
+            content cannot be read (:class:`~timetoshare.tables.TableError`)
+            or holds a cell JSON has no form for.
     """
     bare = _bare(id)
     path = Path(path)

@@ -4569,7 +4569,10 @@ through a manifest, gives its usual answer and reads each registry with
 `ids` of the one ID, a filter `read_table` pushes into the reader
 (above, "Packages"); the Parse found through Bach's manifest adds one
 read of the `parse_id` column alone with Bach's listed `timelines`,
-whether an event row of the manifest names it. No registry is read whole.
+whether an event row of the manifest names it; each MatchClaim and the
+Parse add one read of their table, with `ids` of the one ID, for their
+content (the events of this package have no pre-parsed table). No registry
+and no table is read whole.
 
 **Resolving.** `resolve(path, id)` always returns a list. Through the
 package root: an event ID gives its one registry row (`kind`, `location`,
@@ -4587,6 +4590,36 @@ a manifest names that manifest. A written `#id` is read as the bare ID
 (`#shared` and `shared` give the same list). A
 manifest without a Registry resource resolves its own elements with the
 row null and nothing else.
+
+**The content of a resolution.** `test_resolve.py` proves that each
+resolution's `content` is what the package holds about the ID, over the
+package fixture `shared/` and the table fixture (read-only). The expected
+content is written out in the test from the fixture files as an
+independent reader sees them: the cells of the Parquet files as pyarrow
+prints them, the manifest's mapping as its YAML text writes it, each
+number in the JSON form its number type selects (a fraction `[numerator,
+denominator]` as written, an int a JSON integer, a float a JSON number), a
+coordinate cell `{unit, number_type, value}`; a registry row lists every
+column the format declares, those the row leaves empty null, so that a
+column added to or removed from the format changes the expectation through
+the format alone. The cases: an event with a pre-parsed row (`note_1`,
+its registry row and its row of the Note folder, the row lying in the
+folder's first file, the other file holding no row of it), an event
+without one (the Projection `projection_5`, whose `location` is null: no
+table row), a MatchClaim whose row states its own provenance (`claim_13`
+of the table fixture, read through its manifest: two coordinates of two
+number types, beliefs, the certainty a float), a Parse (`parse_1`, its
+source integrity a struct), a timeline as its manifest writes it (`dpt_1`,
+IDs written `#`, and `clt_1` of the table fixture, its child and the
+child's fraction offset inside it), through the package root and through a
+manifest alike (the element found through its manifest carries the same
+content). A table row is read with the ID filter pushed into the reader:
+with the module's `read_table` wrapped, every read of a table names `ids`
+of the one ID. `timetoshare resolve PATH ID` prints the JSON array of
+`to_dict()` of every resolution, the text `dumps(…, "json")` gives of the
+expected values, and exits 0; an unknown ID prints `[]`, says so on
+standard error and exits 1; a path that is neither a package root nor a
+file exits 2 with one line on standard error starting `timetoshare:`.
 
 **The command and the hook.** `timetoshare registry PACKAGE` writes the
 non-event rows into the registry file and prints `wrote registry.parquet`,

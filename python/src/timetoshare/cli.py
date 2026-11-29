@@ -1,4 +1,5 @@
-"""The ``timetoshare`` command: validation, the version step of a change, two hooks.
+"""The ``timetoshare`` command: validation, the version step of a change, the
+registry, resolving an ID, two hooks.
 
 ``timetoshare validate [PATH ...]`` validates manifest files: the files
 named, whatever their names, or every file under the current directory
@@ -32,6 +33,14 @@ with ``--check`` it writes
 nothing and lists every non-event row that is missing, extra or differs, one
 line each, exiting 1 when there is one: the check of the pre-commit hook
 ``timetoshare-registry``.
+
+``timetoshare resolve PATH ID`` prints, as a pretty JSON array, every
+resolution of the ID through PATH, a package root or a manifest file, each
+with its kind, location, manifest, registry row and the content the
+package holds about the ID (:func:`timetoshare.tables.resolve`). It exits
+0 when the ID resolves, 1 when nothing holds it (the array empty, a line on
+standard error saying so), 2 when PATH is neither or the package cannot be
+read.
 
 ``timetoshare hook prepare-commit-msg MSGFILE [SOURCE [SHA]]`` writes the
 commit type of a minor or a major step in front of a message without one,
@@ -404,6 +413,28 @@ def _registry(arguments: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
+def _resolve(arguments: argparse.Namespace) -> int:
+    try:
+        from .tables import resolve
+    except ImportError as error:
+        print(f"timetoshare: {error}", file=sys.stderr)
+        return 2
+    try:
+        found = resolve(arguments.path, arguments.id)
+    except (OSError, ValueError) as error:
+        print(f"timetoshare: {error}", file=sys.stderr)
+        return 2
+    sys.stdout.write(dumps([resolution.to_dict() for resolution in found], "json"))
+    if not found:
+        print(
+            f"timetoshare: nothing holds the ID '{arguments.id}' through "
+            f"'{arguments.path}'",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
 def _git(*args: str) -> str | None:
     """The output of a git command in the current directory; ``None`` on failure."""
     return _git_in(Path.cwd(), *args)
@@ -601,6 +632,18 @@ def _parser() -> argparse.ArgumentParser:
         "differs, and fail if there is one",
     )
     registry.set_defaults(run=_registry)
+    resolving = commands.add_parser(
+        "resolve",
+        help="print as JSON every resolution of an ID and the content the "
+        "package holds about it",
+    )
+    resolving.add_argument(
+        "path",
+        metavar="PATH",
+        help="a package root (a folder holding package.yaml) or a manifest file",
+    )
+    resolving.add_argument("id", metavar="ID", help="the ID, bare or written #id")
+    resolving.set_defaults(run=_resolve)
     check_release = commands.add_parser(
         "release-check",
         help="check the release a dataset repository's HEAD makes, or report the "
