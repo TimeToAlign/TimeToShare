@@ -678,9 +678,7 @@ def _in_one_table(
     in the other it keeps its number but loses its unit, its number type or
     both."""
     paths = [
-        path
-        for path in _coordinate_paths(old_rows)
-        if _get(old_rows, path) is not None
+        path for path in _coordinate_paths(old_rows) if _get(old_rows, path) is not None
     ]
     if not paths:
         return

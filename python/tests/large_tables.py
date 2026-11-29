@@ -128,7 +128,9 @@ def many_claims(rows: int = 250_000, provenance: bool = False) -> pa.Table:
         event_b = (
             NOMATCH_SENTINEL
             if nomatch
-            else CHUNK_SENTINEL if chunk_b else f"projection_{k + 1}"
+            else CHUNK_SENTINEL
+            if chunk_b
+            else f"projection_{k + 1}"
         )
         data["id"].append(f"claim_{k + 1}")
         data["is_synchronous"].append(synchronous)
