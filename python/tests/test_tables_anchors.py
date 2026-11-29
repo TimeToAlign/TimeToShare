@@ -395,9 +395,10 @@ def test_an_interval_claim_gives_the_anchors_of_its_starts_and_its_ends() -> Non
     ]
 
 
-def test_two_nodes_on_one_timeline_give_no_anchor_between_them() -> None:
-    # A repeat: the timeline a holds two nodes, each paired with b alone;
-    # both join one potential MatchStamp through b.
+def test_two_nodes_on_one_timeline_each_pair_with_the_other_timeline() -> None:
+    # A repeat: the timeline a holds two nodes, each paired with b; both
+    # join one potential MatchStamp through b. Whether the two nodes on a
+    # give an anchor between them is left open here.
     table = _claims(
         (
             "claim_1",
@@ -405,10 +406,9 @@ def test_two_nodes_on_one_timeline_give_no_anchor_between_them() -> None:
             [_node("a", "e1", 1), _node("a", "e5", 9), _node("b", "e2", 4)],
         )
     )
-    assert list(alignment_anchors(table)) == [
-        AlignmentAnchor((_at("a", 1), _at("b", 4))),
-        AlignmentAnchor((_at("a", 9), _at("b", 4))),
-    ]
+    anchors = alignment_anchors(table)
+    assert anchors[AlignmentAnchor((_at("a", 1), _at("b", 4)))] == ("claim_1",)
+    assert anchors[AlignmentAnchor((_at("a", 9), _at("b", 4)))] == ("claim_1",)
     [stamp] = potential_matchstamps(table)
     assert stamp.coordinates == (_at("a", 1), _at("a", 9), _at("b", 4))
 

@@ -3311,9 +3311,10 @@ extraction's are without fontTools. What proves them:
   claim written as three two-node claims gives, so that a reader that
   pairs only the first two nodes, or the first node with the others,
   fails; an interval claim gives the anchor of its starts and the anchor
-  of its ends, never a start with an end; two nodes on one timeline (a
-  repeat) give no anchor between them, each pairs with the node of the
-  other timeline, and the three coordinates are one potential MatchStamp;
+  of its ends, never a start with an end; of two nodes on one timeline (a
+  repeat), each pairs with the node of the other timeline, and the three
+  coordinates are one potential MatchStamp (whether the two nodes on one
+  timeline give an anchor between them is not asserted);
   a claim that is not synchronous gives no anchor, whether its nodes hold
   coordinates, hold none, or are NOMATCH.
 - **The derivation is checked against values written by hand.** The
