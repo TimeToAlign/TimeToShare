@@ -345,7 +345,15 @@ admit (a later oscillator without `from`, an `until` naming its own
 oscillator, an override by name, the first oscillator of a varying reading
 at an address on the varied reading, a count past the addressed
 oscillator's `until`, a pulse of `unknown` note value with integer shifts,
-`start_beat: [5, 3]`, two roles on one layer, a fractional grouping), the
+`start_beat: [5, 3]`, two roles on one layer, a fractional grouping, a
+layer named by its own role, a start beat `[3, 3]`, an `until` on another
+layer than its `from` or one measure past it, an observed tempo map on a
+layer of a beginning oscillator, a tempo indication as text alone), the
+edges of the rules (a start beat `[1, 2]` on a use, `0` on a definition, a
+layer named after another's role, a coordinate as the `from` of a varying
+reading's first oscillator, an observed tempo map on a layer of a
+non-beginning oscillator or with a repeated time, a steady entry without
+`bpm`, an entry with `bpm` and no `per`), the
 fixture `bundles/bundle_metric_maps` and its twin, the timeline read
 before the definitions; the default `weight: 1` on 75 of the fixture's 76
 layers, the backbeat layer's `weight: 2` the one left in the twin; the
@@ -357,13 +365,13 @@ as the floats `JsonFloat(1)`, `JsonFloat(2)` and `JsonFloat(3)`, an address
 kept; and an oscillator's provenance read with the element provenance,
 an undeclared prefix refused as `iri`. The shared rejection cases
 `metric_*` and `tempo_map_*` prove every rule of the codes
-`metric_map_timeline`, `metric_definition`, `metric_reading` and
-`metric_address`, and the metric positions under `representation`, in
+`metric_map_timeline`, `metric_definition`, `metric_reading`,
+`metric_address` and `tempo_map`, and the metric positions under `representation`, in
 `validate.test.ts`.
 
 ## Shared rejection cases
 
-Each of the 292 cases (`validate.test.ts`), found by its name whatever
+Each of the 299 cases (`validate.test.ts`), found by its name whatever
 its extension and read by `loads`, is stored as the writers write it,
 byte for byte (a canonical YAML text is `dumps`'s bytes, a JSON text the
 bytes of `dumps` in pretty JSON) and raises

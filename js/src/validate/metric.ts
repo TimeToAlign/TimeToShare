@@ -12,24 +12,34 @@
  *   `measure` in a meter, `hyperbeat` and `hypermeasure` in a hypermeter;
  *   every `phase_shift` and the definition's `cycle_shift` are a Fraction
  *   under a pulse that is a note value and an integer count of pulses under a
- *   pulse of `unknown` note value (`metric_definition`);
+ *   pulse of `unknown` note value; no role or name, the roles of a list
+ *   counted one by one, stands on two layers, since an address names a layer
+ *   by it; the definition's `start_beat` is at least 1 (the schema refuses an
+ *   integer below 1, the rule a Fraction) (`metric_definition`);
  * - its readings, in order: `varies` names a reading of the same metric map,
  *   and no reading varies itself, reading by reading; then oscillator by
  *   oscillator, each states a meter, a hypermeter or both, each use names a
  *   definition of its kind, a `cycle_shift` it states takes the form its
- *   definition's pulse selects (`metric_definition`), `overrides` stands only
+ *   definition's pulse selects and a `start_beat` it states is at least 1
+ *   (`metric_definition`), `overrides` stands only
  *   in a reading that varies another and, where it is a name, names a
- *   definition of its kind, and the first oscillator of a reading that varies
- *   none starts at no address (`metric_reading`); each address of `from` and
+ *   definition of its kind, the first oscillator of a reading that varies
+ *   none starts at no address and no other oscillator starts at a position on
+ *   the axis (`metric_reading`); each address of `from` and
  *   `until` names an oscillator of the reading or of a reading it varies,
  *   reading by reading, earlier in that order (the oscillators of a varied
  *   reading come first), or for `until` the oscillator itself, and counts
  *   only on roles and layer names that oscillator's definitions have, as do
- *   the counts an `until` states alone on the oscillator itself
- *   (`metric_address`);
+ *   the counts an `until` states alone on the oscillator itself; where `from`
+ *   and `until` are both addresses on one oscillator, each with one count and
+ *   the same key, `until` counts more than `from` (`metric_address`); every
+ *   other pair of addresses is left to the library, which resolves them;
  * - its tempo maps, in order: the address of each entry's `at` names an
  *   oscillator of the metric map and counts on its roles and layer names
- *   (`metric_address`).
+ *   (`metric_address`); the `per` of an observed tempo map is `pulse`, a role
+ *   or a layer name of the definitions of an oscillator that begins a reading
+ *   (the first oscillator of a reading that varies none), and its `times`
+ *   increase strictly (`tempo_map`).
  *
  * The manifest is read with bare IDs; a definition, reading or oscillator
  * whose reference names nothing is passed over by the rules reading through
@@ -38,6 +48,7 @@
  */
 
 import { isJsonObject, type JsonObject } from "../json/value.js";
+import { compareRationals, exact } from "../numbers/exact.js";
 import { compareCodePoints, spell } from "../serialization/text.js";
 import {
   entries,
@@ -109,6 +120,20 @@ function* shiftProblem(
   }
 }
 
+/** The problem of a `start_beat` before beat 1, the start beat `of`. */
+function* startBeatProblem(
+  value: unknown,
+  path: readonly PathSegment[],
+  of: string,
+): Generator<SchemaValidationError> {
+  if (compareRationals(exact(value), exact(1)) >= 0) return;
+  yield new SchemaValidationError(
+    "metric_definition",
+    path,
+    `start_beat ${spell(value)} of ${of} lies before beat 1: a start beat counts from 1`,
+  );
+}
+
 function* definitionProblems(
   definition: JsonObject,
   path: readonly PathSegment[],
@@ -118,6 +143,7 @@ function* definitionProblems(
 ): Generator<SchemaValidationError> {
   const named = `the ${word} '${name}'`;
   const pulse = pulseOf(definition);
+  const keyed = new Map<string, number>();
   for (const [index, layer] of entries(definition, "layers").entries()) {
     const at = [...path, "layers", index];
     if (index === 0) {
@@ -163,9 +189,27 @@ function* definitionProblems(
     if (Object.hasOwn(layer, "phase_shift")) {
       yield* shiftProblem(layer.phase_shift, [...at, "phase_shift"], named, pulse, named);
     }
+    const keys: [string, PathSegment[]][] = rolesOf(layer).map((role, number) => [
+      role as string,
+      listed ? [...at, "role", number] : [...at, "role"],
+    ]);
+    if (typeof layer.name === "string") keys.push([layer.name, [...at, "name"]]);
+    for (const [key, where] of keys) {
+      const first = keyed.get(key) ?? index;
+      if (!keyed.has(key)) keyed.set(key, index);
+      if (first === index) continue;
+      yield new SchemaValidationError(
+        "metric_definition",
+        where,
+        `'${key}' names layer ${first} and layer ${index} of ${named}: an address names a layer by its role or name, so no two layers share one`,
+      );
+    }
   }
   if (Object.hasOwn(definition, "cycle_shift")) {
     yield* shiftProblem(definition.cycle_shift, [...path, "cycle_shift"], named, pulse, named);
+  }
+  if (Object.hasOwn(definition, "start_beat")) {
+    yield* startBeatProblem(definition.start_beat, [...path, "start_beat"], named);
   }
 }
 
@@ -249,6 +293,35 @@ function* countsProblems(
       `'${key}' is no role or layer name of oscillator '${text(oscillator, "id")}'`,
     );
   }
+}
+
+/**
+ * The problem of an `until` counting no further than its `from`. Only two
+ * addresses on one oscillator, each with one count of the same key, are
+ * compared; the library resolves every other pair.
+ */
+function* spanProblem(
+  start: JsonObject,
+  end: JsonObject,
+  path: readonly PathSegment[],
+  oscillator: string,
+): Generator<SchemaValidationError> {
+  const [key] = Object.keys(start) as [string];
+  const counts = start[key] as JsonObject;
+  const untilCounts = end[key];
+  if (!isJsonObject(untilCounts)) return;
+  const layers = Object.keys(counts);
+  const untilLayers = Object.keys(untilCounts);
+  if (layers.length !== 1 || untilLayers.length !== 1 || layers[0] !== untilLayers[0]) return;
+  const layer = layers[0] as string;
+  const first = counts[layer] as number;
+  const last = untilCounts[layer] as number;
+  if (last > first) return;
+  yield new SchemaValidationError(
+    "metric_address",
+    [...path, key, layer],
+    `oscillator '${oscillator}' stops at ${layer} ${last} of '${key}', not after its start at ${layer} ${first}: an oscillator stops after it starts`,
+  );
 }
 
 function* readingProblems(
@@ -343,6 +416,13 @@ function* readingProblems(
           `the ${key} '${name}'`,
         );
       }
+      if (Object.hasOwn(use, "start_beat")) {
+        yield* startBeatProblem(
+          use.start_beat,
+          [...at, key, "start_beat"],
+          `oscillator '${oscillatorId}'`,
+        );
+      }
       if (!Object.hasOwn(use, "overrides")) continue;
       const { overrides } = use;
       if (!Object.hasOwn(reading, "varies")) {
@@ -359,26 +439,76 @@ function* readingProblems(
         );
       }
     }
+    const begins = index === 0 && !Object.hasOwn(reading, "varies");
     const start = oscillator.from;
+    const startProblems: SchemaValidationError[] = [];
     if (isJsonObject(start)) {
-      if (index === 0 && !Object.hasOwn(reading, "varies")) {
-        yield new SchemaValidationError(
-          "metric_reading",
-          [...at, "from"],
-          `oscillator '${oscillatorId}' begins the reading '${readingId}' and starts at an address: the first oscillator of a reading that varies none starts where the timeline starts or at a position on its axis`,
+      if (begins) {
+        startProblems.push(
+          new SchemaValidationError(
+            "metric_reading",
+            [...at, "from"],
+            `oscillator '${oscillatorId}' begins the reading '${readingId}' and starts at an address: the first oscillator of a reading that varies none starts where the timeline starts or at a position on its axis`,
+          ),
         );
       } else {
-        yield* addressProblems(start, [...at, "from"], oscillator, ownStart + index, false);
+        startProblems.push(
+          ...addressProblems(start, [...at, "from"], oscillator, ownStart + index, false),
+        );
       }
+    } else if (start !== undefined && !begins) {
+      startProblems.push(
+        new SchemaValidationError(
+          "metric_reading",
+          [...at, "from"],
+          `oscillator '${oscillatorId}' of the reading '${readingId}' starts at a position on the axis: only the first oscillator of a reading that varies none starts at one, every other starts at an address`,
+        ),
+      );
     }
+    yield* startProblems;
     const end = oscillator.until;
-    if (isJsonObject(end)) {
-      if (Object.values(end).every(isJsonObject)) {
-        yield* addressProblems(end, [...at, "until"], oscillator, ownStart + index, true);
-      } else {
-        yield* countsProblems(end, [...at, "until"], oscillator, metricMap);
-      }
+    if (!isJsonObject(end)) continue;
+    if (!Object.values(end).every(isJsonObject)) {
+      yield* countsProblems(end, [...at, "until"], oscillator, metricMap);
+      continue;
     }
+    const endProblems = [
+      ...addressProblems(end, [...at, "until"], oscillator, ownStart + index, true),
+    ];
+    yield* endProblems;
+    if (isJsonObject(start) && startProblems.length === 0 && endProblems.length === 0) {
+      yield* spanProblem(start, end, [...at, "until"], oscillatorId);
+    }
+  }
+}
+
+/**
+ * The problems of an observed tempo map's `per` and `times`; `beginning`
+ * holds `pulse` and the roles and layer names of the oscillators that begin a
+ * reading of the metric map.
+ */
+function* tempoMapProblems(
+  tempoMap: JsonObject,
+  path: readonly PathSegment[],
+  beginning: ReadonlySet<string>,
+  metricMap: string,
+): Generator<SchemaValidationError> {
+  const { per } = tempoMap;
+  if (typeof per === "string" && !beginning.has(per)) {
+    yield new SchemaValidationError(
+      "tempo_map",
+      [...path, "per"],
+      `'${per}' is no layer of an oscillator beginning a reading of the metric map '${metricMap}': per names 'pulse', a role or a layer name of one`,
+    );
+  }
+  const times = Array.isArray(tempoMap.times) ? tempoMap.times : [];
+  for (let number = 1; number < times.length; number++) {
+    if (compareRationals(exact(times[number]), exact(times[number - 1])) > 0) continue;
+    yield new SchemaValidationError(
+      "tempo_map",
+      [...path, "times", number],
+      `times[${number}] ${spell(times[number])} of '${text(tempoMap, "id")}' does not exceed the one before it`,
+    );
   }
 }
 
@@ -433,6 +563,13 @@ function* metricMapProblems(
       if (!oscillators.has(id)) oscillators.set(id, oscillator);
     }
   }
+  const beginning = new Set<string>();
+  for (const reading of entries(metricMap, "readings")) {
+    if (Object.hasOwn(reading, "varies")) continue;
+    const [first] = entries(reading, "oscillators") as [JsonObject];
+    beginning.add("pulse");
+    for (const key of layerKeys(first, metricMap)) beginning.add(key);
+  }
   for (const [index, tempoMap] of entries(metricMap, "tempo_maps").entries()) {
     for (const [number, entry] of entries(tempoMap, "entries").entries()) {
       const { at } = entry;
@@ -450,6 +587,7 @@ function* metricMapProblems(
         yield* countsProblems(at[key] as JsonObject, here, target, metricMap);
       }
     }
+    yield* tempoMapProblems(tempoMap, [...path, "tempo_maps", index], beginning, mapId);
   }
 }
 

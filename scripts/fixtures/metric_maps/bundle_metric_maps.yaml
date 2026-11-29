@@ -63,8 +63,10 @@ metric_maps:
     tempo_maps:
       - id: "#tempo_map_0a9s3d7f1gh5j"
         kind: tempo_indication
+        # A marking with a rate, and one in words alone.
         entries:
           - {at: {"#oscillator_0k3f9a2m7xq1b": {measure: 1}}, bpm: 116, per: [3, 4]}
+          - {at: {"#oscillator_0k3f9a2m7xq1b": {measure: 1}}, text: Allegro}
   # The meters and the hypermeter of one bar, each one interpretation, and two
   # readings: a change of meter and a 3/2 overlapping a 3/4; a modelled
   # tempo with a ramp.

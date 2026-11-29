@@ -157,6 +157,40 @@ def _fractional_grouping(value: dict[str, Any]) -> None:
     )
 
 
+def _layer_named_by_its_role(value: dict[str, Any]) -> None:
+    _set(value, (*FOUR, "layers", 0, "name"), "beat")
+
+
+def _start_beat_one(value: dict[str, Any]) -> None:
+    _set(value, (*O2, "meter"), {"use": "three_four", "start_beat": [3, 3]})
+
+
+def _until_on_another_layer(value: dict[str, Any]) -> None:
+    _set(value, (*O2, "until"), {"#oscillator_1": {"beat": 1}})
+
+
+def _until_past_from(value: dict[str, Any]) -> None:
+    _set(value, (*O2, "until"), {"#oscillator_1": {"measure": 4}})
+
+
+def _observed_on_beginning_layers(value: dict[str, Any]) -> None:
+    for number, per in enumerate(("pulse", "beat", "measure"), start=2):
+        _at(value, (*MAP, "tempo_maps")).append(
+            {
+                "id": f"#tempo_map_{number}",
+                "kind": "observed",
+                "per": per,
+                "times": [[0, 1], [1, 2], [1, 1]],
+            }
+        )
+
+
+def _tempo_indication_as_text(value: dict[str, Any]) -> None:
+    _at(value, (*MAP, "tempo_maps", 0, "entries")).append(
+        {"at": {"#oscillator_1": {"measure": 2}}, "text": "Allegro"}
+    )
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -168,6 +202,12 @@ def _fractional_grouping(value: dict[str, Any]) -> None:
         _start_beat_share,
         _one_layer_two_roles,
         _fractional_grouping,
+        _layer_named_by_its_role,
+        _start_beat_one,
+        _until_on_another_layer,
+        _until_past_from,
+        _observed_on_beginning_layers,
+        _tempo_indication_as_text,
     ],
     ids=lambda change: change.__name__.strip("_"),
 )
@@ -189,6 +229,109 @@ def test_the_first_oscillator_of_a_varying_reading_starts_at_an_address() -> Non
     value = base()
     assert "from" in _at(value, O3)
     validate(value)
+
+
+def _observed(per: str, times: list[Any]) -> dict[str, Any]:
+    return {"id": "#tempo_map_2", "kind": "observed", "per": per, "times": times}
+
+
+EDGES: list[tuple[str, Callable[[dict[str, Any]], None], str, tuple, str]] = [
+    (
+        "start_beat_share_on_a_use",
+        lambda value: _set(
+            value, (*O2, "meter"), {"use": "three_four", "start_beat": [1, 2]}
+        ),
+        "metric_definition",
+        (*O2, "meter", "start_beat"),
+        "start_beat [1, 2] of oscillator 'oscillator_2' lies before beat 1: a start "
+        "beat counts from 1",
+    ),
+    (
+        "start_beat_zero_on_a_definition",
+        lambda value: _set(value, (*FOUR, "start_beat"), 0),
+        "schema",
+        (*FOUR, "start_beat"),
+        "0 is less than the minimum of 1",
+    ),
+    (
+        "name_of_another_layers_role",
+        lambda value: _set(value, (*FOUR, "layers", 1, "name"), "beat"),
+        "metric_definition",
+        (*FOUR, "layers", 1, "name"),
+        "'beat' names layer 0 and layer 1 of the meter 'four_four': an address names "
+        "a layer by its role or name, so no two layers share one",
+    ),
+    (
+        "position_on_a_varying_readings_first",
+        lambda value: _set(value, (*O3, "from"), [4, 1]),
+        "metric_reading",
+        (*O3, "from"),
+        "oscillator 'oscillator_3' of the reading 'reading_2' starts at a position on "
+        "the axis: only the first oscillator of a reading that varies none starts at "
+        "one, every other starts at an address",
+    ),
+    (
+        "observed_on_a_layer_of_no_beginning_oscillator",
+        lambda value: _at(value, (*MAP, "tempo_maps")).append(
+            _observed("hyperbeat", [[0, 1]])
+        ),
+        "tempo_map",
+        (*MAP, "tempo_maps", 1, "per"),
+        "'hyperbeat' is no layer of an oscillator beginning a reading of the metric "
+        "map 'metric_map_1': per names 'pulse', a role or a layer name of one",
+    ),
+    (
+        "observed_time_repeated",
+        lambda value: _at(value, (*MAP, "tempo_maps")).append(
+            _observed("pulse", [[1, 1], [1, 1]])
+        ),
+        "tempo_map",
+        (*MAP, "tempo_maps", 1, "times", 1),
+        "times[1] [1, 1] of 'tempo_map_2' does not exceed the one before it",
+    ),
+    (
+        "modelled_entry_as_text",
+        lambda value: _at(value, (*MAP, "tempo_maps")).append(
+            {
+                "id": "#tempo_map_2",
+                "kind": "modelled",
+                "entries": [{"at": [0, 1], "text": "rit."}],
+            }
+        ),
+        "schema",
+        (*MAP, "tempo_maps", 1, "entries", 0),
+        "'bpm' is a required property",
+    ),
+    (
+        "bpm_without_per",
+        lambda value: _at(value, (*MAP, "tempo_maps", 0, "entries")).append(
+            {"at": {"#oscillator_1": {"measure": 2}}, "bpm": 96}
+        ),
+        "schema",
+        (*MAP, "tempo_maps", 0, "entries", 1),
+        "'per' is a dependency of 'bpm'",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "path", "message"),
+    [edge[1:] for edge in EDGES],
+    ids=[edge[0] for edge in EDGES],
+)
+def test_the_edges_of_the_rules_are_refused(
+    change: Callable[[dict[str, Any]], None], code: str, path: tuple, message: str
+) -> None:
+    value = base()
+    validate(value)
+    change(value)
+    with pytest.raises(SchemaValidationError) as caught:
+        validate(value)
+    assert (caught.value.code, caught.value.path, caught.value.message) == (
+        code,
+        path,
+        message,
+    )
 
 
 def test_the_timeline_is_read_before_the_definitions() -> None:
@@ -267,11 +410,18 @@ def test_metric_maps_are_sorted_by_id_and_keep_their_inner_order() -> None:
 
 def test_positions_on_the_axis_are_respelled_and_addresses_kept() -> None:
     value = base()
-    _set(value, (*O3, "from"), [2, 4])
+    _set(value, (*O1, "from"), [2, 4])
     value["metric_maps"].append(
         {
             "id": "#metric_map_2",
             "timeline": "#take",
+            "meters": {"beats": {"layers": [{"pulse": "unknown", "role": "beat"}]}},
+            "readings": [
+                {
+                    "id": "#reading_3",
+                    "oscillators": [{"id": "#oscillator_4", "meter": "beats"}],
+                }
+            ],
             "tempo_maps": [
                 {
                     "id": "#tempo_map_2",
@@ -289,7 +439,7 @@ def test_positions_on_the_axis_are_respelled_and_addresses_kept() -> None:
     )
     validate(value)
     ordered = canonical_order(value)
-    assert _at(ordered, (*O3, "from")) == [1, 2]
+    assert _at(ordered, (*O1, "from")) == [1, 2]
     assert _at(ordered, (*O2, "from")) == {"#oscillator_1": {"measure": 3}}
     observed, steady = ordered["metric_maps"][1]["tempo_maps"]
     assert observed["times"] == [1.0, 2.0]

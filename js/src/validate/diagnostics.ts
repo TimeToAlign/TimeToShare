@@ -66,7 +66,8 @@ export type ValidationCode =
   | "metric_map_timeline"
   | "metric_definition"
   | "metric_reading"
-  | "metric_address";
+  | "metric_address"
+  | "tempo_map";
 
 /** Order paths segment by segment: indices by number, keys by code point, prefixes first. */
 export function comparePaths(left: readonly PathSegment[], right: readonly PathSegment[]): number {

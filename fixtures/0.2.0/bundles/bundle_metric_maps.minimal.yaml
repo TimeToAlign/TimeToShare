@@ -54,7 +54,7 @@
   unlikely: "https://timetoalign.github.io/timetoshare/ns#Unlikely"
   value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#object"
 meta:
-  generator: "timetoalign 1.2.0 (f360e04a)"
+  generator: "timetoalign 1.2.0 (e47c264c)"
 metric_maps:
   -
     hypermeters:
@@ -169,6 +169,11 @@ metric_maps:
                 measure: 1
             bpm: 116
             per: [3, 4]
+          -
+            at:
+              "#oscillator_0k3f9a2m7xq1b":
+                measure: 1
+            text: Allegro
         id: "#tempo_map_0a9s3d7f1gh5j"
         kind: tempo_indication
     timeline: "#clt_0g4k1m9p2qz7c"
