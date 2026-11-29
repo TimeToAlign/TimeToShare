@@ -1496,7 +1496,6 @@ def test_a_large_package_checks_each_row_once(
     rows[15000] = {**rows[15000], "id": "onset_11"}
     _write_table(registry, [*non_events, *rows], REGISTRY_SCHEMA, "Registry")
     calls: list[tuple[str, str | None, int, set[str]]] = []
-    claim_check = package_module.match_claim_problems
     projected: list[list[str]] = []
 
     class Recorded(package_module._RegistryCheck):
@@ -1509,18 +1508,23 @@ def test_a_large_package_checks_each_row_once(
             calls.append(("Registry", None, len(batch), seen))
             super().feed(batch)
 
-    def claims(table: Any, manifest: Any) -> Any:
-        seen = {
-            value
-            for column in ("timeline_a_id", "timeline_b_id")
-            for value in table.column(column).to_pylist()
-        }
-        calls.append(("MatchClaim", manifest.get("name"), len(table), seen))
-        return claim_check(table, manifest)
+    class Claims(package_module._MatchClaimCheck):
+        def __init__(self, schema: Any, manifest: Any) -> None:
+            self.name = manifest.get("name")
+            super().__init__(schema, manifest)
+
+        def feed(self, batch: Any) -> None:
+            seen = {
+                value
+                for column in ("timeline_a_id", "timeline_b_id")
+                for value in batch.column(column).to_pylist()
+            }
+            calls.append(("MatchClaim", self.name, len(batch), seen))
+            super().feed(batch)
 
     monkeypatch.setattr(package_module, "_RegistryCheck", Recorded)
     monkeypatch.setattr(package_module, "_BATCH_ROWS", 8192)
-    monkeypatch.setattr(package_module, "match_claim_problems", claims)
+    monkeypatch.setattr(package_module, "_MatchClaimCheck", Claims)
     found = _problems(directory)
     assert found == [
         {

@@ -65,16 +65,18 @@ from .checks import (
     _all,
     _array,
     _axis_admitted,
+    _BatchedCheck,
     _dense,
     _first_rows,
     _firsts,
     _held,
+    _int,
+    _MatchClaimCheck,
+    _ParseCheck,
     _RegistryCheck,
     _schema_problems,
     _shape,
     is_non_event,
-    match_claim_problems,
-    parse_problems,
 )
 from .columns import (
     ELEMENT_KINDS,
@@ -348,16 +350,21 @@ def _table_schema(
 
 
 _BATCH_ROWS = 65_536
-"""The most rows of a batch the registry's table check reads at once."""
+"""The most rows of a batch the table checks read at once."""
 
 
-def _batches(files: Sequence[Path], schema: pa.Schema) -> Iterator[pa.RecordBatch]:
-    """Every column of the files' rows, batch by batch in the order of the
-    files and of their rows, in ``schema``; one batch read at a time."""
+def _batches(
+    files: Sequence[Path], schema: pa.Schema, columns: Sequence[str] | None = None
+) -> Iterator[pa.RecordBatch]:
+    """The files' rows, batch by batch in the order of the files and of their
+    rows, in ``schema``, every column or only ``columns``; one batch read at
+    a time."""
     dataset = ds.dataset([str(file) for file in files], schema=schema, format="parquet")
+    names = None if columns is None else list(columns)
     for fragment in dataset.get_fragments():
         yield from fragment.to_batches(
             schema=schema,
+            columns=names,
             batch_size=_BATCH_ROWS,
             batch_readahead=0,
             fragment_readahead=0,
@@ -588,16 +595,18 @@ def package_problems(path: str | os.PathLike[str]) -> list[PackageProblem]:
     those a Projection's ``projection_of`` may name, so that one naming a
     timeline no manifest holds is ``unknown_timeline``; its
     ``axis_mismatch``, a matter of the manifests, is the package rule's),
-    over its rows read batch by batch, never the whole registry at once,
     then the Parse table (:func:`parse_problems`), each once;
     then, manifest by manifest, of each MatchClaim table its resources name,
     in the order they first name it, over the rows of the timelines those
     resources list (:func:`match_claim_problems`): each row's manifests are
     found once and the rows ordered by manifest, so each manifest is checked
-    on its own rows alone. Each problem is placed in its file and row; a
-    problem a package rule already reports at the same file, row and column
-    with the same code, or an ``unknown_timeline`` on a MatchClaim reaching
-    another manifest, is not repeated.
+    on its own rows alone. Every table check reads its table's rows batch by
+    batch in the columns its type declares, never a whole table at once,
+    and a MatchClaim table once for every manifest checking it. Each problem
+    is placed in its file and row; a problem a package rule already reports
+    at the same file, row and column with the same code, or an
+    ``unknown_timeline`` on a MatchClaim reaching another manifest, is not
+    repeated.
 
     Raises:
         FileNotFoundError: If ``path`` is no file.
@@ -849,17 +858,6 @@ def _holds_ids(schema: pa.Schema) -> bool:
     """Whether a file's columns hold an ``id`` column of strings."""
     index = schema.get_field_index("id")
     return index >= 0 and pa.types.is_string(schema.field(index).type)
-
-
-@dataclass(frozen=True)
-class _Full:
-    """An entry's rows read whole: each row's file (an index of the check's
-    file names) and row in the file, and each manifest's run of rows."""
-
-    table: pa.Table
-    files: pa.Array
-    rows: pa.Array
-    runs: dict[int, pa.Array]
 
 
 _REGISTRY_COLUMNS = (
@@ -1172,7 +1170,7 @@ class _Check:
         self._unknown(claims, MATCH_CLAIM_TIMELINES)
         self._unlisted(claims, MATCH_CLAIM_TIMELINES)
         self._across(claims)
-        self._table_checks()
+        self._table_checks(claims)
 
     # The manifests.
 
@@ -1703,16 +1701,17 @@ class _Check:
 
     # The table checks.
 
-    def _table_checks(self) -> None:
-        """The table checks: the registry's (its ``axis_mismatch`` left to
-        the package rule, which compares each manifest's axis; a Projection's
-        projected timeline checked against the timelines of every manifest),
-        its rows read batch by batch, and the Parse table's, read whole, each
-        once and in the order of the entries;
-        then each MatchClaim table's, once per manifest whose resources name
-        it, over that manifest's rows alone: each row's manifests are found
-        once, by its timelines' listings, and the rows ordered by manifest,
-        so that every manifest is checked on its own run of rows."""
+    def _table_checks(self, claims: pa.Table) -> None:
+        """The table checks, each over its table's rows read batch by batch in
+        the columns its type declares: the registry's (its ``axis_mismatch``
+        left to the package rule, which compares each manifest's axis; a
+        Projection's projected timeline checked against the timelines of
+        every manifest) and the Parse table's, each once and in the order of
+        the entries; then each MatchClaim table's, once per manifest whose
+        resources name it, over that manifest's rows alone: each row's
+        manifests are found once from ``claims``, the identifying columns of
+        the MatchClaim tables, by its timelines' listings, and every check
+        of a table is fed in one reading of it, each its own run of rows."""
         self.package = {
             (problem.code, problem.file, problem.row, problem.path)
             for problem in self.problems.found
@@ -1722,11 +1721,13 @@ class _Check:
             if entry is self.registry:
                 self._registry_check(entry)
             elif entry is self.parse:
-                read = self._full(entry, runs=False)
-                if read is not None:
-                    everything = _located(read, _arange(len(read.table)))
-                    self._place(entry, everything, parse_problems(read.table))
-        full: dict[int, _Full | None] = {}
+                schema = self._schema(entry)
+                if schema is not None:
+                    check = _ParseCheck(schema)
+                    self._feed(entry, schema, [(check, None)])
+                    self._place(entry, self._located(entry), check.problems())
+        checks: dict[tuple[int, int], tuple[_BatchedCheck, pa.Array]] = {}
+        read: set[int] = set()
         for number, manifest in enumerate(self.manifests):
             checked_entries: set[int] = set()
             for index in range(len(entries_of(manifest.bare, "resources"))):
@@ -1738,29 +1739,96 @@ class _Check:
                 ):
                     continue
                 checked_entries.add(entry.index)
-                if entry.index not in full:
-                    full[entry.index] = self._full(entry)
-                read = full[entry.index]
-                if read is None:
+                if entry.index not in read:
+                    read.add(entry.index)
+                    checks.update(self._claim_checks(entry, claims))
+                found = checks.pop((number, entry.index), None)
+                if found is None:
                     continue
-                taken = read.runs.get(number, _arange(0))
-                checked = match_claim_problems(read.table.take(taken), manifest.value)
-                self._place(entry, _located(read, taken), checked)
+                check, run = found
+                self._place(entry, _in_run(self._located(entry), run), check.problems())
+
+    def _claim_checks(
+        self, entry: _Entry, claims: pa.Table
+    ) -> dict[tuple[int, int], tuple[_BatchedCheck, pa.Array]]:
+        """The check of a MatchClaim table for each manifest whose resources
+        name it, by manifest and entry, each with its run of rows
+        (:meth:`_runs`), all fed in one reading of the table; none where its
+        files cannot be read as one table, the problem added."""
+        schema = self._schema(entry)
+        if schema is None:
+            return {}
+        numbers = sorted(
+            {number for (number, _), named in self.resolved.items() if named is entry}
+        )
+        runs = self._runs(entry, claims.filter(pc.equal(claims["entry"], entry.index)))
+        checks = {
+            (number, entry.index): (
+                _MatchClaimCheck(schema, self.manifests[number].value),
+                runs.get(number, _arange(0)),
+            )
+            for number in numbers
+        }
+        self._feed(entry, schema, list(checks.values()))
+        return checks
 
     def _registry_check(self, entry: _Entry) -> None:
-        """The registry's table check (:func:`registry_problems`), its rows
-        read batch by batch, its ``axis_mismatch`` left to the package rule;
-        a Projection's projected timeline checked against the timelines of
-        every manifest."""
+        """The registry's table check (:func:`registry_problems`), its
+        ``axis_mismatch`` left to the package rule; a Projection's projected
+        timeline checked against the timelines of every manifest."""
         schema = self.registry_schema
         if schema is None:
             return
         check = _RegistryCheck(
             schema, projected_timelines=self.timeline_ids.to_pylist()
         )
-        if not check.schema_problems:
-            for batch in _batches(entry.files, schema):
-                check.feed(batch)
+        self._feed(entry, schema, [(check, None)])
+        checked = [
+            problem for problem in check.problems() if problem.code != "axis_mismatch"
+        ]
+        self._place(entry, self._located(entry), checked)
+
+    def _schema(self, entry: _Entry) -> pa.Schema | None:
+        """The schema an entry's files are read in, ``None`` where they cannot
+        be read as one table, the problem added."""
+        try:
+            return _table_schema(entry.files, entry.schemas, entry.kind)
+        except TableError as error:
+            self._add_table_error(entry, error)
+            return None
+
+    @staticmethod
+    def _feed(
+        entry: _Entry,
+        schema: pa.Schema,
+        fed: Sequence[tuple[_BatchedCheck, pa.Array | None]],
+    ) -> None:
+        """Read an entry's rows batch by batch, in the columns its type
+        declares, and feed each check every row, or the rows of its run (rows
+        of the table in ascending order) where it has one. Nothing is read
+        where the schema has problems, which the checks report."""
+        if not fed or fed[0][0].schema_problems:
+            return
+        cursors = [0] * len(fed)
+        start = 0
+        for batch in _batches(entry.files, schema, _DECLARED[entry.kind].names):
+            table = pa.Table.from_batches([batch])
+            end = start + len(table)
+            for number, (check, run) in enumerate(fed):
+                if run is None:
+                    check.feed(table)
+                    continue
+                window = run.slice(cursors[number], len(table))
+                count = pc.sum(pc.less(window, _int(end))).as_py() or 0
+                if count:
+                    cursors[number] += count
+                    rows = pc.subtract(window.slice(0, count), _int(start))
+                    check.feed(table.take(rows))
+            start = end
+
+    def _located(self, entry: _Entry) -> Callable[[int], tuple[int, int]]:
+        """The file (an index of :attr:`names`) and the row in the file of each
+        row of an entry's table, from the files' row counts."""
         first = self.first_file[self.entries.index(entry)]
         ends = list(accumulate(_file_rows(entry)))
 
@@ -1768,10 +1836,7 @@ class _Check:
             file = bisect_right(ends, row)
             return first + file, row - (ends[file - 1] if file else 0)
 
-        checked = [
-            problem for problem in check.problems() if problem.code != "axis_mismatch"
-        ]
-        self._place(entry, located, checked)
+        return located
 
     def _place(
         self,
@@ -1828,21 +1893,6 @@ class _Check:
             offset += count["counts"]
         return runs
 
-    def _full(self, entry: _Entry, *, runs: bool = True) -> _Full | None:
-        """Every column of an entry's rows, with each row's file (an index of
-        :attr:`names`), its row in the file, and the rows each manifest
-        checks (:meth:`_runs`); ``None`` where they cannot be read as one
-        table, the problem added."""
-        first = self.first_file[self.entries.index(entry)]
-        try:
-            read = _read(entry.files, entry.schemas, entry.kind)
-        except TableError as error:
-            self._add_table_error(entry, error)
-            return None
-        files, rows = _origins(first, read.lengths)
-        found = self._runs(entry, read.table) if runs else {}
-        return _Full(read.table, files, rows, found)
-
     def _add_table_error(self, entry: _Entry, error: TableError) -> None:
         """Add the problem of an entry's files that cannot be read as one
         table, at its file and row where it has a row, else at the entry."""
@@ -1879,15 +1929,16 @@ def _strings(table: pa.Table, name: str) -> pa.Array:
     return pa.nulls(len(table), pa.string())
 
 
-def _located(read: _Full, taken: pa.Array) -> Callable[[int], tuple[int, int]]:
-    """The file and the row in the file of each row of ``read``'s table
-    taken at ``taken``, by its place among them."""
+def _in_run(
+    located: Callable[[int], tuple[int, int]], run: pa.Array
+) -> Callable[[int], tuple[int, int]]:
+    """The file and the row in the file of each row of a run of a table's
+    rows, by its place in the run, ``located`` placing a row of the table."""
 
-    def located(row: int) -> tuple[int, int]:
-        at = taken[row].as_py()
-        return read.files[at].as_py(), read.rows[at].as_py()
+    def placed(row: int) -> tuple[int, int]:
+        return located(run[row].as_py())
 
-    return located
+    return placed
 
 
 def _origins(first: int, lengths: Sequence[int]) -> tuple[pa.Array, pa.Array]:

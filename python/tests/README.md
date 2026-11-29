@@ -3673,12 +3673,13 @@ What proves them (`test_packages.py`, needs pyarrow):
 - **The package check reads columns, and checks each row once.** It finds
   its rules over the identifying columns of each table with
   `pyarrow.compute` and joins, reading Python values only at the rows it
-  reports (and once per distinct location of the registry's rows). The
-  registry check runs once, over the registry's rows read batch by batch,
-  never the whole registry at once (a registry reaches millions of rows);
-  the Parse check once over the whole table; the MatchClaim checks once
-  per manifest and table, over that manifest's rows alone, found once for
-  every row by its timelines' listings. A package whose registry holds its
+  reports (and once per distinct location of the registry's rows). Every
+  table check reads its table's rows batch by batch, never a whole table
+  at once (a registry reaches millions of rows, a MatchClaim table
+  millions of MatchClaims): the registry check and the Parse check once;
+  the MatchClaim checks once per manifest and table, over that manifest's
+  rows alone, found once for every row by its timelines' listings, every
+  check of one table fed in one reading of it. A package whose registry holds its
   17 non-event rows and 20,000 event rows of the first parse
   over two manifests (`dpt_1` on the odd rows, `dpt_2` on the even), two
   of them sharing one ID (rows 28 and 15,017), its pre-parsed files
@@ -3690,8 +3691,9 @@ What proves them (`test_packages.py`, needs pyarrow):
   the order the manifests first hold them, as those a Projection may
   name, and fed exactly three batches, 8,192, 8,192 and 3,633 rows
   (20,017, the non-event rows included, in the first the non-event rows'
-  null timeline); the MatchClaim checks are called exactly twice, Bach's
-  MatchClaims (3 rows), Handel's MatchClaims (2).
+  null timeline); the MatchClaim checks are fed exactly twice, Bach's
+  MatchClaims (3 rows), then Handel's (2), from the one batch of their
+  table.
 - **The fixture files are the script's.** `package.yaml` lists the
   registry file `registry.parquet`, the Parse file, the MatchClaim
   folder, the folder of score notes `tables/ScoreNote/` and the folder of
