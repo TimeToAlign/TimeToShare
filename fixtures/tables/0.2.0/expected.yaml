@@ -121,6 +121,24 @@ cases:
       -
         coordinates:
           -
+            timeline_id: clt_1
+            value: [12, 1]
+          -
+            timeline_id: cpt_1
+            value: 12.0
+        match_claims: [claim_19]
+      -
+        coordinates:
+          -
+            timeline_id: clt_1
+            value: [12, 1]
+          -
+            timeline_id: dpt_1
+            value: 529200
+        match_claims: [claim_19]
+      -
+        coordinates:
+          -
             timeline_id: clt_2
             value: [1, 1]
           -
@@ -145,6 +163,15 @@ cases:
             timeline_id: dpt_1
             value: 441000
         match_claims: [claim_11]
+      -
+        coordinates:
+          -
+            timeline_id: cpt_1
+            value: 12.0
+          -
+            timeline_id: dpt_1
+            value: 529200
+        match_claims: [claim_19]
     beliefs: ["true", undecided, unlikely]
     believer: null
     potential_matchstamps:
@@ -259,6 +286,18 @@ cases:
             timeline_id: cpt_1
             value: 11.25
         match_claims: [claim_17]
+      -
+        coordinates:
+          -
+            timeline_id: clt_1
+            value: [12, 1]
+          -
+            timeline_id: cpt_1
+            value: 12.0
+          -
+            timeline_id: dpt_1
+            value: 529200
+        match_claims: [claim_19]
       -
         coordinates:
           -
@@ -381,6 +420,24 @@ cases:
       -
         coordinates:
           -
+            timeline_id: clt_1
+            value: [12, 1]
+          -
+            timeline_id: cpt_1
+            value: 12.0
+        match_claims: [claim_19]
+      -
+        coordinates:
+          -
+            timeline_id: clt_1
+            value: [12, 1]
+          -
+            timeline_id: dpt_1
+            value: 529200
+        match_claims: [claim_19]
+      -
+        coordinates:
+          -
             timeline_id: clt_2
             value: [1, 1]
           -
@@ -405,6 +462,15 @@ cases:
             timeline_id: dpt_1
             value: 441000
         match_claims: [claim_11]
+      -
+        coordinates:
+          -
+            timeline_id: cpt_1
+            value: 12.0
+          -
+            timeline_id: dpt_1
+            value: 529200
+        match_claims: [claim_19]
     beliefs: ["true", undecided, unlikely]
     believer: "https://orcid.org/0000-0002-1825-0097"
     potential_matchstamps:
@@ -507,6 +573,18 @@ cases:
             timeline_id: cpt_1
             value: 11.25
         match_claims: [claim_17]
+      -
+        coordinates:
+          -
+            timeline_id: clt_1
+            value: [12, 1]
+          -
+            timeline_id: cpt_1
+            value: 12.0
+          -
+            timeline_id: dpt_1
+            value: 529200
+        match_claims: [claim_19]
       -
         coordinates:
           -
@@ -693,12 +771,39 @@ cases:
       -
         coordinates:
           -
+            timeline_id: clt_1
+            value: [12, 1]
+          -
+            timeline_id: cpt_1
+            value: 12.0
+        match_claims: [claim_19]
+      -
+        coordinates:
+          -
+            timeline_id: clt_1
+            value: [12, 1]
+          -
+            timeline_id: dpt_1
+            value: 529200
+        match_claims: [claim_19]
+      -
+        coordinates:
+          -
             timeline_id: clt_2
             value: [1, 1]
           -
             timeline_id: dpt_1
             value: 396900
         match_claims: [claim_15]
+      -
+        coordinates:
+          -
+            timeline_id: cpt_1
+            value: 12.0
+          -
+            timeline_id: dpt_1
+            value: 529200
+        match_claims: [claim_19]
     beliefs: [undecided]
     believer: "https://orcid.org/0000-0002-1825-0097"
     potential_matchstamps:
@@ -789,6 +894,18 @@ cases:
             timeline_id: cpt_1
             value: 11.25
         match_claims: [claim_17]
+      -
+        coordinates:
+          -
+            timeline_id: clt_1
+            value: [12, 1]
+          -
+            timeline_id: cpt_1
+            value: 12.0
+          -
+            timeline_id: dpt_1
+            value: 529200
+        match_claims: [claim_19]
       -
         coordinates:
           -

@@ -59,9 +59,9 @@ resources:
     id: "#resource_1"
     integrity:
       algorithm: SHA-256
-      digest: e9f866307f6acda0f63769cc83cc4ab24025496da68e3592abb9152f46c68016
+      digest: f14b2d70db972cc483d8979341454713a241719612390bd467b6eca2cacd7475
     media_type: application/vnd.apache.parquet
-    size: 14002
+    size: 10608
     timelines: ["#clt_1", "#clt_2", "#dpt_1", "#cpt_1"]
     type: MatchClaim
     url: match_claims.parquet
@@ -69,9 +69,9 @@ resources:
     id: "#resource_2"
     integrity:
       algorithm: SHA-256
-      digest: e2313e8aacd669eaffc4d2c8982e43f4442013a2d455fbff3eb4e14d6cf6d4ad
+      digest: "1367297b9b1a3731552881b0d371e72a506a07e8f7deaf5e156953d736d96049"
     media_type: application/vnd.apache.parquet
-    size: 5800
+    size: 5807
     timelines: ["#clt_2", "#dpt_1", "#cpt_1"]
     type: Registry
     url: registry.parquet

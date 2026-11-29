@@ -17,7 +17,7 @@ pyarrow is a development dependency of the package.
 The fixture, on three root timelines (quarters, samples, seconds; one
 quarter lasts one second, 44100 samples) and one child of the first:
 
-- ``claim_1``: an instant claim, its sample side a Projection of the note.
+- ``claim_1``: an instant claim, its sample node a Projection of the note.
 - ``claim_2``: an interval claim, two anchors.
 - ``claim_3``, ``claim_4``: two MatchClaims stating one anchor, the second
   written in the other orientation.
@@ -25,8 +25,8 @@ quarter lasts one second, 44100 samples) and one child of the first:
 - ``claim_7``, ``claim_8``: one coordinate in two anchors.
 - ``claim_9``, ``claim_10``: an interval claim with another anchor inside
   its span.
-- ``claim_11``: a synchronous MatchClaim with CHUNK on both sides: its two
-  timelines hold no event at the coordinates its anchor states; side A
+- ``claim_11``: a synchronous MatchClaim with CHUNK on both nodes: its two
+  timelines hold no event at the coordinates its anchor states; its first node
   names the position it states, ``downbeat 3``.
 - ``claim_12``: a NOMATCH row; ``claim_14``: a conceptual row.
 - ``claim_13``: a row one actor believes false and another true; ``claim_6``
@@ -35,13 +35,22 @@ quarter lasts one second, 44100 samples) and one child of the first:
 - ``claim_16``: an instant MatchClaim between CHUNK on the seconds timeline
   and the note ``claim_2`` states at the quarter 1; its anchor joins
   ``claim_2``'s start into one potential MatchStamp.
-- ``claim_17``: an instant claim, its seconds side a Projection of the note.
+- ``claim_17``: an instant claim, its seconds node a Projection of the note.
 - ``claim_18``: a NOMATCH stated from ``inserted_1``, a Projection on the
   samples timeline under the source's ID for a note the package does not
-  hold; the NOMATCH sentinel stands on the quarters side.
+  hold; the NOMATCH sentinel stands on the quarters node.
+- ``claim_19``: a synchronous MatchClaim of three nodes, an onset, a note
+  and CHUNK on the samples timeline, written in that order: its three
+  pairs are three anchors and one potential MatchStamp.
+- ``claim_20``: a MatchClaim that is not synchronous of two nodes on one
+  timeline, a motif and its repetition, each node with its start: it gives
+  no anchor.
 
-A sentinel is written in the event ID column as its reserved string
-(``NOMATCH_SENTINEL``, ``CHUNK_SENTINEL``), its name null.
+A MatchClaim is one row of nodes (``timeline_id``, ``event_id``,
+``event_name``, ``start``, ``end``, ``parse_id``); the claims of two nodes
+are written node ``a`` then node ``b``. No node names a
+parse. A sentinel is written in a node's event ID as its reserved string
+(``NOMATCH_SENTINEL``, ``CHUNK_SENTINEL``), its name null on NOMATCH.
 
 The registry holds an event row for each Projection, one of each number
 type: ints on the samples timeline (instants and one interval), a float
@@ -50,7 +59,7 @@ interval on the child, the Projection of an audio onset, its position on
 its root's axis (the child starts at the quarter 8); the float interval and
 the fraction interval name no MatchClaim. ``inserted_1``, an int instant on
 the samples timeline, is the one Projection of no event the package holds
-(``projection_of`` null). A CHUNK side is no Projection, and the
+(``projection_of`` null). A CHUNK node is no Projection, and the
 Projections keep their numbers, so ``projection_6`` and ``projection_7``
 are not held. Every event row names ``parse_1``, the aligner's run
 without a source file, and the event its Projection stands for in its
@@ -217,6 +226,42 @@ def stated() -> dict[str, Any]:
     )
 
 
+def node(
+    held: tuple[str, str, str | None],
+    start: dict[str, Any] | None = None,
+    end: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """One node; ``held`` is ``(timeline, event ID, event name)``, the event
+    ID a sentinel's string on a sentinel node, the name null on a NOMATCH
+    node. No node names a parse: the claims were not read from a file."""
+    timeline, event_id, name = held
+    return {
+        "timeline_id": timeline,
+        "event_id": event_id,
+        "event_name": name,
+        "start": start,
+        "end": end,
+        "parse_id": None,
+    }
+
+
+def claim_of(
+    identifier: str,
+    nodes: list[dict[str, Any]],
+    *,
+    synchronous: bool = True,
+    provenance: dict[str, Any] | None = IMPORTED,
+) -> dict[str, Any]:
+    """One MatchClaim row of its nodes, in the order written."""
+    return {
+        "id": identifier,
+        "is_synchronous": synchronous,
+        "nodes": nodes,
+        "certainty": 1.0,
+        "provenance": provenance,
+    }
+
+
 def claim(
     identifier: str,
     a: tuple[str, str, str | None],
@@ -227,29 +272,21 @@ def claim(
     synchronous: bool = True,
     provenance: dict[str, Any] | None = IMPORTED,
 ) -> dict[str, Any]:
-    """One MatchClaim row; a side is ``(timeline, event ID, event name)``, the
-    event ID a sentinel's string on a sentinel side, the name null on a
-    NOMATCH side."""
-
-    def anchor(pair: tuple[dict[str, Any], dict[str, Any]] | None) -> Any:
-        if pair is None:
-            return None
-        return {"coordinate_a": pair[0], "coordinate_b": pair[1]}
-
-    return {
-        "timeline_a_id": a[0],
-        "timeline_b_id": b[0],
-        "start_anchor": anchor(start),
-        "end_anchor": anchor(end),
-        "is_synchronous": synchronous,
-        "provenance": provenance,
-        "certainty": 1.0,
-        "event_a_id": a[1],
-        "event_a_name": a[2],
-        "event_b_id": b[1],
-        "event_b_name": b[2],
-        "id": identifier,
-    }
+    """One MatchClaim row of two nodes, ``a`` then ``b``, each with its
+    coordinate of ``start`` and ``end``."""
+    return claim_of(
+        identifier,
+        [
+            node(
+                held,
+                None if start is None else start[index],
+                None if end is None else end[index],
+            )
+            for index, held in enumerate((a, b))
+        ],
+        synchronous=synchronous,
+        provenance=provenance,
+    )
 
 
 def note(timeline: str, number: int, name: str) -> tuple[str, str, str]:
@@ -409,6 +446,28 @@ MATCH_CLAIMS: list[dict[str, Any]] = [
         nomatch("clt_1"),
         synchronous=False,
     ),
+    claim_of(
+        "claim_19",
+        [
+            node(onset(6), seconds(12.0)),
+            node(note("clt_1", 15, "D6"), quarters(12)),
+            node(chunk("dpt_1"), samples(529200)),
+        ],
+    ),
+    claim_of(
+        "claim_20",
+        [
+            node(note("clt_1", 18, "E6"), quarters(13)),
+            node(note("clt_1", 19, "E6"), quarters(15)),
+        ],
+        synchronous=False,
+        provenance=_provenance(
+            stated_by=[OTHER_ACTOR],
+            date=DATE,
+            method="manual",
+            note="the motif and its repetition",
+        ),
+    ),
 ]
 """The MatchClaim table, row by row."""
 
@@ -495,7 +554,8 @@ def _non_event(identifier: str, kind: str, location: str) -> dict[str, Any]:
 NON_EVENTS: list[dict[str, Any]] = [
     *(
         _non_event(f"claim_{number}", "MatchClaim", "match_claims.parquet")
-        for number in (1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 2, 3, 4, 5, 6, 7, 8, 9)
+        for number in (1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 2, 20)
+        + (3, 4, 5, 6, 7, 8, 9)
     ),
     _non_event(PARSE, "Parse", "parses.parquet"),
     _non_event("clt_1", "Timeline", MANIFEST_FILE),
@@ -557,6 +617,9 @@ A_15 = a(c("clt_1", [45, 4]), c("cpt_1", 11.25), "claim_17")
 A_12 = a(c("clt_2", [1, 1]), c("dpt_1", 396900), "claim_15")
 A_13 = a(c("cpt_1", 4.0), c("dpt_1", 176400), "claim_6")
 A_14 = a(c("cpt_1", 10.0), c("dpt_1", 441000), "claim_11")
+A_16 = a(c("clt_1", [12, 1]), c("cpt_1", 12.0), "claim_19")
+A_17 = a(c("clt_1", [12, 1]), c("dpt_1", 529200), "claim_19")
+A_18 = a(c("cpt_1", 12.0), c("dpt_1", 529200), "claim_19")
 
 S_1 = s([c("clt_1", [0, 1]), c("dpt_1", 0)], "claim_1")
 S_2 = s([c("clt_1", [1, 1]), c("cpt_1", 1.0), c("dpt_1", 44100)], "claim_16", "claim_2")
@@ -574,6 +637,7 @@ S_10 = s(
 )
 S_11 = s([c("clt_2", [1, 1]), c("dpt_1", 396900)], "claim_15")
 S_12 = s([c("clt_1", [45, 4]), c("cpt_1", 11.25)], "claim_17")
+S_14 = s([c("clt_1", [12, 1]), c("cpt_1", 12.0), c("dpt_1", 529200)], "claim_19")
 S_10_WITHOUT_13 = s([c("cpt_1", 10.0), c("dpt_1", 441000)], "claim_11")
 S_13_ALONE = s([c("clt_1", [10, 1]), c("dpt_1", 441000)], "claim_13")
 S_5_WITHOUT_6 = s([c("clt_1", [4, 1]), c("dpt_1", 176400)], "claim_5")
@@ -596,9 +660,12 @@ EVERY_ANCHOR = [
     A_10,
     A_11,
     A_15,
+    A_16,
+    A_17,
     A_12,
     A_13,
     A_14,
+    A_18,
 ]
 
 EXPECTED: dict[str, Any] = {
@@ -619,6 +686,7 @@ EXPECTED: dict[str, Any] = {
                 S_9,
                 S_10,
                 S_12,
+                S_14,
                 S_11,
             ],
         },
@@ -639,6 +707,7 @@ EXPECTED: dict[str, Any] = {
                 S_8,
                 S_9,
                 S_12,
+                S_14,
                 S_11,
                 S_10_WITHOUT_13,
             ],
@@ -670,7 +739,10 @@ EXPECTED: dict[str, Any] = {
                 A_9,
                 A_10,
                 A_15,
+                A_16,
+                A_17,
                 A_12,
+                A_18,
             ],
             "potential_matchstamps": [
                 S_2,
@@ -682,6 +754,7 @@ EXPECTED: dict[str, Any] = {
                 S_8,
                 S_9,
                 S_12,
+                S_14,
                 S_11,
             ],
         },

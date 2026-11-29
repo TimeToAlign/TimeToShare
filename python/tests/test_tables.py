@@ -2437,8 +2437,7 @@ def test_the_manifest_names_its_tables_with_their_size_and_digest() -> None:
     claims = pq.read_table(fixture_path("match_claims.parquet")).to_pylist()
     named = {
         "match_claims.parquet": {
-            *(row["timeline_a_id"] for row in claims),
-            *(row["timeline_b_id"] for row in claims),
+            held["timeline_id"] for row in claims for held in row["nodes"]
         },
         "registry.parquet": {row["timeline_id"] for row in _events()},
     }
@@ -2467,8 +2466,8 @@ def test_the_fixture_tables_pass_every_check_against_their_manifest() -> None:
     claims = pq.read_table(fixture_path("match_claims.parquet"))
     registry = pq.read_table(fixture_path("registry.parquet"))
     parses = pq.read_table(fixture_path("parses.parquet"))
-    assert claims.num_rows == 18
-    assert registry.num_rows == 36
+    assert claims.num_rows == 20
+    assert registry.num_rows == 38
     assert parses.num_rows == 1
     assert match_claim_problems(claims, manifest) == []
     assert registry_problems(registry, manifest) == []
@@ -2513,27 +2512,27 @@ def test_each_projection_a_claim_names_stands_at_its_anchor() -> None:
     named = set()
     unanchored = []
     for row in claims:
-        for side in ("a", "b"):
-            event = row[f"event_{side}_id"]
+        for index, node in enumerate(row["nodes"]):
+            event = node["event_id"]
             if event not in standing:
                 continue
             named.add(event)
             held = standing[event]
-            timeline = row[f"timeline_{side}_id"]
+            timeline = node["timeline_id"]
             assert held["timeline_id"] == timeline
-            if row["start_anchor"] is None:
-                unanchored.append((row["id"], side, event, sources[event]))
+            if node["start"] is None:
+                unanchored.append((row["id"], index, event, sources[event]))
                 continue
             kind = held["number_type"]
             start = coordinate_value(held["start"], kind) - offsets.get(timeline, 0)
-            assert start == coordinate_value(row["start_anchor"][f"coordinate_{side}"])
-            if row["end_anchor"] is None:
+            assert start == coordinate_value(node["start"])
+            if node["end"] is None:
                 assert held["duration"] is None
             else:
-                end = coordinate_value(row["end_anchor"][f"coordinate_{side}"])
+                end = coordinate_value(node["end"])
                 assert start + coordinate_value(held["duration"], kind) == end
     assert set(standing) - named == {"projection_10", "projection_11"}
-    assert unanchored == [("claim_18", "a", "inserted_1", None)]
+    assert unanchored == [("claim_18", 0, "inserted_1", None)]
     assert [key for key, value in sources.items() if value is None] == ["inserted_1"]
     ten = standing["projection_10"]
     assert (ten["timeline_id"], coordinate_value(ten["start"], "fraction")) == (
@@ -2541,17 +2540,18 @@ def test_each_projection_a_claim_names_stands_at_its_anchor() -> None:
         Fraction(23, 2),
     )
     sentinels = [
-        (row["id"], side, row[f"event_{side}_id"], row[f"event_{side}_name"])
+        (row["id"], index, node["event_id"], node["event_name"])
         for row in claims
-        for side in ("a", "b")
-        if row[f"event_{side}_id"] in (NOMATCH, CHUNK)
+        for index, node in enumerate(row["nodes"])
+        if node["event_id"] in (NOMATCH, CHUNK)
     ]
     assert sentinels == [
-        ("claim_11", "a", CHUNK, "downbeat 3"),
-        ("claim_11", "b", CHUNK, None),
-        ("claim_12", "b", NOMATCH, None),
-        ("claim_16", "a", CHUNK, None),
-        ("claim_18", "b", NOMATCH, None),
+        ("claim_11", 0, CHUNK, "downbeat 3"),
+        ("claim_11", 1, CHUNK, None),
+        ("claim_12", 1, NOMATCH, None),
+        ("claim_16", 0, CHUNK, None),
+        ("claim_18", 1, NOMATCH, None),
+        ("claim_19", 2, CHUNK, None),
     ]
 
 

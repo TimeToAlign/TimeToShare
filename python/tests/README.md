@@ -3336,14 +3336,14 @@ extraction's are without fontTools. What proves them:
   orientations, a chain over three timelines, one coordinate in two
   anchors, an interval claim with an anchor inside its span, a Projection
   of an event, a
-  NOMATCH row (`NOMATCH_SENTINEL` on its sample side), a conceptual row, a row one actor believes false and another
+  NOMATCH row (`NOMATCH_SENTINEL` on its sample node), a conceptual row, a row one actor believes false and another
   true, a row believed `unlikely` (kept by the default filter, dropped by
   the believed-true one, kept again by the unlikely-and-false one, which
   splits the chain it closes) and a child timeline whose coordinates never
   meet its parent's; and the two kinds of CHUNK: `claim_11`, a synchronous
-  MatchClaim with `CHUNK_SENTINEL` on both sides, its side A named
-  `downbeat 3` (the fixture table is accepted, so a named CHUNK side is
-  read; the test of the sentinels pins each sentinel side's name), whose
+  MatchClaim with `CHUNK_SENTINEL` on both nodes, its first node named
+  `downbeat 3` (the fixture table is accepted, so a named CHUNK node is
+  read; the test of the sentinels pins each sentinel node's name), whose
   anchor between the samples and the seconds timelines closes the set of
   `claim_13` as the
   two Projections without a source it replaced did, so its expected
@@ -3354,17 +3354,26 @@ extraction's are without fontTools. What proves them:
   set: the potential MatchStamp at the quarter 1 holds three coordinates
   and the MatchClaims `claim_16` and `claim_2` wherever the filter keeps
   both (no actor, the actor's default, the actor's `undecided`), so a
-  reader that drops a CHUNK row's anchor, or reads a CHUNK side as an
+  reader that drops a CHUNK row's anchor, or reads a CHUNK node as an
   event, fails the literal values. `claim_17`, an instant MatchClaim
   between the note at the quarter 45/4 and its Projection `projection_12`
   at the second 11.25, gives one anchor and one potential MatchStamp of
   its own, kept wherever the filter keeps undecided rows. `claim_18` is a
   NOMATCH stated from `inserted_1`, a Projection on the samples timeline
   under the source's ID for a note the package does not hold
-  (`projection_of` null), `NOMATCH_SENTINEL` on its quarters side; as a
+  (`projection_of` null), `NOMATCH_SENTINEL` on its quarters node; as a
   NOMATCH it states no anchor and leaves every expected value unchanged,
   so a reader that takes a Projection without a source for an anchor's
-  coordinate fails the literal values. Its registry's
+  coordinate fails the literal values. `claim_19` is a synchronous
+  MatchClaim of three nodes on three timelines, written onset, note,
+  CHUNK (seconds 12.0, quarter 12, sample 529200): it gives exactly its
+  three pairs as anchors, each stated by `claim_19` alone, and one
+  potential MatchStamp of the three coordinates, wherever the filter keeps
+  undecided rows, so a reader that pairs only the first two nodes, or the
+  first node with the others, fails the literal values. `claim_20` is a
+  MatchClaim that is not synchronous of two nodes on one timeline (a motif
+  at the quarter 13 and its repetition at the quarter 15), each node with
+  its start: it gives no anchor and leaves every expected value unchanged. Its registry's
   event rows hold each number type of the cell form: int instants and an int
   interval on the samples timeline, a float instant (`projection_12`) and
   a float interval on the seconds timeline, and a fraction interval on the
@@ -3381,7 +3390,7 @@ extraction's are without fontTools. What proves them:
   without provenance included); the row is kept when that state is one
   the filter names. `believed_rows` keeps, per believer and collection of
   states, the rows listed in `test_tables_anchors.py`: every state alone
-  for one actor, which partitions the eighteen rows, the default, and
+  for one actor, which partitions the twenty rows, the default, and
   without a believer every row whatever the states. A single string
   raises `the belief filter takes a collection of states, not the string
   'true': write ['true']`; an unknown word raises `'not_false' is no
@@ -3412,20 +3421,20 @@ extraction's are without fontTools. What proves them:
   each with the media type `application/vnd.apache.parquet`, the size of
   the file in bytes, its SHA-256 digest (both computed by the test from the
   file) and, in the manifest's order, exactly the timelines its rows name;
-  the registry's rows name the Parse table. The registry holds 36 rows: its
-  non-event rows (the eighteen MatchClaims at `match_claims.parquet`, the
+  the registry's rows name the Parse table. The registry holds 38 rows: its
+  non-event rows (the twenty MatchClaims at `match_claims.parquet`, the
   parse at `parses.parquet`, the four timelines and two resources at
   `tables.tts.yaml`) sorted by location and ID, then the eleven
   event rows, each a `Projection` of `parse_1` whose `location` is null
   and whose `projection_of` names the event it stands for, sorted by
-  timeline, exact start and ID. Each Projection a MatchClaim names stands on that
-  side's timeline at the anchor's coordinate, its registry start less the
-  offset of its child timeline from the root, its duration spanning to the
-  end anchor; the fixture's eleven Projections are all named but two, the
+  timeline, exact start and ID. Each Projection a MatchClaim's node names
+  stands on that node's timeline at the node's start, its registry start
+  less the offset of its child timeline from the root, its duration
+  spanning to the node's end; the fixture's eleven Projections are all named but two, the
   fraction interval and the float interval; one, `inserted_1`, names no
   event (`projection_of` null) and is named by the NOMATCH `claim_18`, the
-  only MatchClaim side naming a Projection without an anchor; and no
-  Projection stands where a MatchClaim's side is `CHUNK_SENTINEL` (a CHUNK
+  only MatchClaim node naming a Projection without a start; and no
+  Projection stands where a MatchClaim's node is `CHUNK_SENTINEL` (a CHUNK
   is no Projection). The Projections keep their numbers, `projection_6`
   and `projection_7` being no longer held.
 
