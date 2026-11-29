@@ -56,7 +56,7 @@
 groups: []
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (e47c264c)"
+  generator: "timetoalign 1.2.0 (448e94e6)"
 metric_maps:
   -
     hypermeters:
@@ -637,7 +637,7 @@ metric_maps:
             id: "#oscillator_6s0d4f8g2hj5k"
             meter: three_two
             until:
-              measure: 2
+              pulse: 7
     tempo_maps:
       -
         entries:

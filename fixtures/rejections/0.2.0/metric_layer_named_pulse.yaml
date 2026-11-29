@@ -1,0 +1,113 @@
+code: metric_definition
+manifest:
+  groups: []
+  measure_maps: []
+  meta: {}
+  metric_maps:
+    -
+      hypermeters:
+        four_bars:
+          layers:
+            -
+              pulse: [1, 1]
+              role: hyperbeat
+              weight: 1
+            -
+              grouping: 4
+              role: hypermeasure
+              weight: 1
+      id: "#metric_map_1"
+      meters:
+        four_four:
+          layers:
+            -
+              pulse: [1, 4]
+              role: beat
+              weight: 1
+            -
+              grouping: 4
+              name: pulse
+              role: measure
+              weight: 1
+        three_four:
+          layers:
+            -
+              pulse: [1, 4]
+              role: beat
+              weight: 1
+            -
+              grouping: 3
+              role: measure
+              weight: 1
+      readings:
+        -
+          id: "#reading_1"
+          oscillators:
+            -
+              id: "#oscillator_1"
+              meter: four_four
+              until:
+                measure: 3
+            -
+              from:
+                "#oscillator_1":
+                  measure: 3
+              id: "#oscillator_2"
+              meter: three_four
+        -
+          id: "#reading_2"
+          oscillators:
+            -
+              from:
+                "#oscillator_1":
+                  measure: 1
+              hypermeter:
+                overrides: true
+                use: four_bars
+              id: "#oscillator_3"
+          varies: "#reading_1"
+      tempo_maps:
+        -
+          entries:
+            -
+              at:
+                "#oscillator_1":
+                  measure: 1
+              bpm: 120
+              per: [1, 4]
+          id: "#tempo_map_1"
+          kind: tempo_indication
+      timeline: "#score"
+  name: null
+  resources: []
+  timelines:
+    -
+      children: []
+      conversion_maps: []
+      flow_control: []
+      id: "#score"
+      is_segment_line: false
+      length: [48, 1]
+      locked: false
+      meta: {}
+      name: Score
+      number_type: fraction
+      regions: []
+      unit: quarters
+    -
+      children: []
+      conversion_maps: []
+      flow_control: []
+      id: "#take"
+      is_segment_line: false
+      length: 20.0
+      locked: false
+      meta: {}
+      name: Take
+      number_type: float
+      regions: []
+      unit: seconds
+  timetoshare: "0.2.0"
+message: "layer 1 of the meter 'four_four' is named 'pulse': an address names the first layer by 'pulse'"
+path: [metric_maps, 0, meters, four_four, layers, 1, name]
+reason: "'pulse' is the key of a definition's first layer; a later layer named so would answer to it too."

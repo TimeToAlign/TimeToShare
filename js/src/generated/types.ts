@@ -1794,7 +1794,7 @@ export interface MetricReading {
   oscillators: [MetricOscillator, ...MetricOscillator[]];
 }
 /**
- * An oscillator: one use of a meter, a hypermeter or both over a stretch of the timeline. It states at least one of `meter` and `hypermeter` (checked after the schema). Without `until` it runs on, and what comes in later overlaps it.
+ * An oscillator: one use of a meter, a hypermeter or both over a stretch of the timeline. It states at least one of `meter` and `hypermeter`, and no key (a role, a layer name, `pulse`) answers to a layer of its meter and to one of its hypermeter, so that an address names one layer by it (checked after the schema). Without `until` it runs on, and what comes in later overlaps it.
  *
  * This interface was referenced by `Manifest`'s JSON-Schema
  * via the `definition` "MetricOscillator".
@@ -2246,7 +2246,7 @@ export interface MetricLayer {
    */
   role?: MetricRole | [MetricRole, ...MetricRole[]];
   /**
-   * The layer's name, free text; an address names a layer without a role by it.
+   * The layer's name, free text; an address names a layer without a role by it. Only the first layer may be named `pulse`, the key an address names it by in any case (checked after the schema).
    */
   name?: string;
   /**
@@ -2268,7 +2268,7 @@ export interface MetricAddress {
   [k: string]: MetricCounts;
 }
 /**
- * Counts on an oscillator's layers, each keyed by a role or by the name of a layer the oscillator's definitions have (checked after the schema). The units of a layer are counted from 1 at its first cycle start within the oscillator, what lies before being unit 0; inside a unit, a lower layer's ticks are counted from 1 at the unit's downbeat.
+ * Counts on an oscillator's layers, each keyed by a role, by the name of a layer the oscillator's definitions have, or by `pulse`, the oscillator's lowest layer (its meter's pulse, or its hypermeter's where it uses no meter) (checked after the schema). The units of a layer are counted from 1 at its first cycle start within the oscillator, what lies before being unit 0; inside a unit, a lower layer's ticks are counted from 1 at the unit's downbeat. So the count on the address's highest layer is 0 or more (0 is the pickup), every other 1 or more (checked after the schema).
  *
  * This interface was referenced by `Manifest`'s JSON-Schema
  * via the `definition` "MetricCounts".

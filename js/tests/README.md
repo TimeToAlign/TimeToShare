@@ -348,12 +348,16 @@ oscillator's `until`, a pulse of `unknown` note value with integer shifts,
 `start_beat: [5, 3]`, two roles on one layer, a fractional grouping, a
 layer named by its own role, a start beat `[3, 3]`, an `until` on another
 layer than its `from` or one measure past it, an observed tempo map on a
-layer of a beginning oscillator, a tempo indication as text alone), the
+layer of a beginning oscillator, a tempo indication as text alone, `pulse`
+in every kind of address and on a hypermeter-only oscillator, a first layer
+named `pulse`, a count of 0 on an address's highest layer), the
 edges of the rules (a start beat `[1, 2]` on a use, `0` on a definition, a
 layer named after another's role, a coordinate as the `from` of a varying
 reading's first oscillator, an observed tempo map on a layer of a
 non-beginning oscillator or with a repeated time, a steady entry without
-`bpm`, an entry with `bpm` and no `per`), the
+`bpm`, an entry with `bpm` and no `per`, a count of 0 below an address's
+highest layer across a meter and a hypermeter and in counts an `until`
+states alone, a hypermeter's first layer named `pulse` under a meter), the
 fixture `bundles/bundle_metric_maps` and its twin, the timeline read
 before the definitions; the default `weight: 1` on 75 of the fixture's 76
 layers, the backbeat layer's `weight: 2` the one left in the twin; the
@@ -371,7 +375,7 @@ an undeclared prefix refused as `iri`. The shared rejection cases
 
 ## Shared rejection cases
 
-Each of the 299 cases (`validate.test.ts`), found by its name whatever
+Each of the 303 cases (`validate.test.ts`), found by its name whatever
 its extension and read by `loads`, is stored as the writers write it,
 byte for byte (a canonical YAML text is `dumps`'s bytes, a JSON text the
 bytes of `dumps` in pretty JSON) and raises

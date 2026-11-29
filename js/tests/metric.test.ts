@@ -164,6 +164,39 @@ describe("what the rules admit", () => {
           text: "Allegro",
         }),
     ],
+    [
+      "pulse_addresses",
+      (value) => {
+        set(value, [...O1, "until"], { pulse: 9 });
+        set(value, [...O2, "from"], { "#oscillator_1": { measure: 3, pulse: 1 } });
+        set(value, [...MAP, "tempo_maps", 0, "entries", 0, "at"], {
+          "#oscillator_1": { pulse: 5 },
+        });
+      },
+    ],
+    [
+      "pulse_of_a_hypermeter",
+      (value) => set(value, [...O3, "until"], { "#oscillator_3": { pulse: 5 } }),
+    ],
+    ["first_layer_named_pulse", (value) => set(value, [...FOUR, "layers", 0, "name"], "pulse")],
+    [
+      "pickup_on_the_highest_layer",
+      (value) =>
+        (at(value, [...MAP, "tempo_maps", 0, "entries"]) as JsonObject[]).push({
+          at: { "#oscillator_1": { measure: 0, beat: 2 } },
+          text: "Allegro",
+        }),
+    ],
+    [
+      "pickup_across_meter_and_hypermeter",
+      (value) => {
+        set(value, [...O1, "hypermeter"], "four_bars");
+        (at(value, [...MAP, "tempo_maps", 0, "entries"]) as JsonObject[]).push({
+          at: { "#oscillator_1": { hyperbeat: 0, measure: 1 } },
+          text: "Allegro",
+        });
+      },
+    ],
   ];
 
   it.each(changes)("admits %s", (_, change) => {
@@ -176,6 +209,19 @@ describe("what the rules admit", () => {
   it("admits the fixture and its twin", () => {
     validate(fixture());
     validate(twin());
+  });
+
+  it("finds the fixture counting on pulse once", () => {
+    const found: unknown[] = [];
+    for (const metricMap of fixture().metric_maps as JsonObject[]) {
+      for (const reading of metricMap.readings as JsonObject[]) {
+        for (const oscillator of reading.oscillators as JsonObject[]) {
+          const { until } = oscillator;
+          if (isJsonObject(until) && Object.hasOwn(until, "pulse")) found.push(until);
+        }
+      }
+    }
+    expect(found).toEqual([{ pulse: 7 }]);
   });
 
   it("admits the first oscillator of a varying reading at an address", () => {
@@ -227,6 +273,33 @@ describe("what the rules admit", () => {
       "tempo_map",
       [...MAP, "tempo_maps", 1, "per"],
       "'hyperbeat' is no layer of an oscillator beginning a reading of the metric map 'metric_map_1': per names 'pulse', a role or a layer name of one",
+    ],
+    [
+      "inner_zero_across_meter_and_hypermeter",
+      (value) => {
+        set(value, [...O1, "hypermeter"], "four_bars");
+        set(value, [...O2, "from"], { "#oscillator_1": { hyperbeat: 1, measure: 0 } });
+      },
+      "metric_address",
+      [...O2, "from", "oscillator_1", "measure"],
+      "measure 0 of oscillator 'oscillator_1' counts inside hyperbeat 1: every count below an address's highest layer is 1 or more, only the highest may be 0",
+    ],
+    [
+      "hypermeter_pulse_named_under_a_meter",
+      (value) => {
+        set(value, [...O1, "hypermeter"], "four_bars");
+        set(value, [...MAP, "hypermeters", "four_bars", "layers", 0, "name"], "pulse");
+      },
+      "metric_definition",
+      [...O1, "hypermeter"],
+      "'pulse' names layer 0 of the meter 'four_four' and layer 0 of the hypermeter 'four_bars' of oscillator 'oscillator_1': an address names a layer by its key, so no two layers of an oscillator share one",
+    ],
+    [
+      "inner_zero_in_counts_alone",
+      (value) => set(value, [...O1, "until"], { measure: 3, beat: 0 }),
+      "metric_address",
+      [...O1, "until", "beat"],
+      "beat 0 of oscillator 'oscillator_1' counts inside measure 3: every count below an address's highest layer is 1 or more, only the highest may be 0",
     ],
     [
       "observed_time_repeated",

@@ -13,13 +13,15 @@ cannot. Metric map by metric map, in document order:
   are a Fraction under a pulse that is a note value and an integer count of
   pulses under a pulse of ``unknown`` note value; no role or name, the roles
   of a list counted one by one, stands on two layers, since an address names
-  a layer by it; the definition's ``start_beat`` is at least 1 (the schema
+  a layer by it, and no layer but the first is named ``pulse``, the key of
+  the first; the definition's ``start_beat`` is at least 1 (the schema
   refuses an integer below 1, the rule a Fraction) (``metric_definition``);
 * its readings, in order: ``varies`` names a reading of the same metric map,
   and no reading varies itself, reading by reading; then oscillator by
   oscillator, each states a meter, a hypermeter or both, each use names a
   definition of its kind, a ``cycle_shift`` it states takes the form its
-  definition's pulse selects and a ``start_beat`` it states is at least 1
+  definition's pulse selects and a ``start_beat`` it states is at least 1,
+  and no key answers to a layer of its meter and to one of its hypermeter
   (``metric_definition``), ``overrides`` stands
   only in a reading that varies another and, where it is a name, names a
   definition of its kind, the first oscillator of a reading that varies
@@ -28,18 +30,25 @@ cannot. Metric map by metric map, in document order:
   and ``until`` names an oscillator of the reading or of a reading it
   varies, reading by reading, earlier in that order (the oscillators of a
   varied reading come first), or for ``until`` the oscillator itself, and
-  counts only on roles and layer names that oscillator's definitions have,
-  as do the counts an ``until`` states alone on the oscillator itself; where
+  counts only on the keys of that oscillator's layers, as do the counts an
+  ``until`` states alone on the oscillator itself, each count but the one on
+  the address's highest layer being 1 or more; where
   ``from`` and ``until`` are both addresses on one oscillator, each with one
   count and the same key, ``until`` counts more than ``from``
   (``metric_address``); every other pair of addresses is left to the
   library, which resolves them;
 * its tempo maps, in order: the address of each entry's ``at`` names an
-  oscillator of the metric map and counts on its roles and layer names
-  (``metric_address``); the ``per`` of an observed tempo map is ``pulse``,
+  oscillator of the metric map and counts on the keys of its layers, as
+  above (``metric_address``); the ``per`` of an observed tempo map is ``pulse``,
   a role or a layer name of the definitions of an oscillator that begins a
   reading (the first oscillator of a reading that varies none), and its
   ``times`` increase strictly (``tempo_map``).
+
+The keys of an oscillator's layers are their roles, their names and
+``pulse``, the key of the oscillator's lowest layer: the first layer of its
+meter, or of its hypermeter where it uses no meter. The layers stand
+bottom-up, its meter's below its hypermeter's, and an address's highest
+layer is the highest its keys name.
 
 The manifest is read with bare IDs; a definition, reading or oscillator
 whose reference names nothing is passed over by the rules reading through
@@ -168,6 +177,13 @@ def _definition_problems(
                     f"layer {index} of {named} has no grouping: every layer but the "
                     "first groups units of the layer below",
                 )
+            if layer.get("name") == "pulse":
+                yield SchemaValidationError(
+                    "metric_definition",
+                    (*at, "name"),
+                    f"layer {index} of {named} is named 'pulse': an address names the "
+                    "first layer by 'pulse'",
+                )
         listed = isinstance(layer.get("role"), list)
         for number, role in enumerate(_roles(layer)):
             if role not in roles:
@@ -259,22 +275,75 @@ def _varies_problems(
     )
 
 
-def _layer_keys(
+def _stack(
     oscillator: Mapping[str, Any], metric_map: Mapping[str, Any]
-) -> set[str]:
-    """The roles and layer names of the definitions an oscillator uses."""
-    found: set[str] = set()
+) -> list[tuple[str, str, int, Mapping[str, Any]]]:
+    """The layers of the definitions an oscillator uses, bottom-up.
+
+    Its meter's layers come first, its hypermeter's above them; each stands
+    with the word of its definition's kind, the definition's name and its
+    index in the definition.
+    """
+    stack: list[tuple[str, str, int, Mapping[str, Any]]] = []
     for key, member in _WORDS.items():
         use = oscillator.get(key)
         name = use if isinstance(use, str) else use.get("use") if use else None
         definition = _definitions(metric_map, member).get(name) if name else None
         if not isinstance(definition, Mapping):
             continue
-        for layer in definition["layers"]:
-            found.update(_roles(layer))
-            if "name" in layer:
-                found.add(layer["name"])
-    return found
+        for index, layer in enumerate(definition["layers"]):
+            stack.append((key, name, index, layer))
+    return stack
+
+
+def _keys(layer: Mapping[str, Any], lowest: bool) -> list[str]:
+    """The keys a layer answers to: its roles, its name, ``pulse`` if ``lowest``."""
+    keys = list(_roles(layer))
+    if "name" in layer:
+        keys.append(layer["name"])
+    if lowest:
+        keys.append("pulse")
+    return keys
+
+
+def _places(
+    oscillator: Mapping[str, Any], metric_map: Mapping[str, Any]
+) -> dict[str, int]:
+    """Each key of an oscillator's layers, with the place of the first answering to it.
+
+    Places count the oscillator's layers bottom-up from 0.
+    """
+    places: dict[str, int] = {}
+    for place, (_, _, _, layer) in enumerate(_stack(oscillator, metric_map)):
+        for key in _keys(layer, place == 0):
+            places.setdefault(key, place)
+    return places
+
+
+def _shared_key_problems(
+    oscillator: Mapping[str, Any], path: InstancePath, metric_map: Mapping[str, Any]
+) -> Iterator[SchemaValidationError]:
+    """Yield the problem of each key a meter layer and a hypermeter layer answer to.
+
+    ``path`` is the oscillator's hypermeter. A key two layers of one
+    definition answer to is that definition's problem.
+    """
+    owners: dict[str, tuple[str, str, int]] = {}
+    reported: set[str] = set()
+    for place, (word, name, index, layer) in enumerate(_stack(oscillator, metric_map)):
+        for key in _keys(layer, place == 0):
+            first = owners.setdefault(key, (word, name, index))
+            if first[0] == word or key in reported:
+                continue
+            reported.add(key)
+            yield SchemaValidationError(
+                "metric_definition",
+                path,
+                f"'{key}' names layer {first[2]} of the {first[0]} '{first[1]}' and "
+                f"layer {index} of the {word} '{name}' of oscillator "
+                f"'{oscillator['id']}': an address names a layer by its key, so no "
+                "two layers of an oscillator share one",
+            )
 
 
 def _counts_problems(
@@ -283,13 +352,26 @@ def _counts_problems(
     oscillator: Mapping[str, Any],
     metric_map: Mapping[str, Any],
 ) -> Iterator[SchemaValidationError]:
-    keys = _layer_keys(oscillator, metric_map)
+    places = _places(oscillator, metric_map)
+    unknown = [key for key in sorted(counts) if key not in places]
+    for key in unknown:
+        yield SchemaValidationError(
+            "metric_address",
+            (*path, key),
+            f"'{key}' is no role or layer name of oscillator '{oscillator['id']}'",
+        )
+    if unknown:
+        return
+    highest = max(places[key] for key in counts)
+    top, *_ = [key for key in sorted(counts) if places[key] == highest]
     for key in sorted(counts):
-        if key not in keys:
+        if places[key] < highest and counts[key] < 1:
             yield SchemaValidationError(
                 "metric_address",
                 (*path, key),
-                f"'{key}' is no role or layer name of oscillator '{oscillator['id']}'",
+                f"{key} {spell(counts[key])} of oscillator '{oscillator['id']}' counts "
+                f"inside {top} {spell(counts[top])}: every count below an address's "
+                "highest layer is 1 or more, only the highest may be 0",
             )
 
 
@@ -427,6 +509,17 @@ def _reading_problems(
                     (*at, key, "overrides"),
                     f"'{overrides}' names no {key} of the metric map '{map_id}'",
                 )
+        if "meter" in oscillator and "hypermeter" in oscillator:
+            use = oscillator["hypermeter"]
+            yield from _shared_key_problems(
+                oscillator,
+                (
+                    (*at, "hypermeter")
+                    if isinstance(use, str)
+                    else (*at, "hypermeter", "use")
+                ),
+                metric_map,
+            )
         begins = index == 0 and "varies" not in reading
         start = oscillator.get("from")
         start_problems: list[SchemaValidationError] = []
@@ -547,7 +640,7 @@ def _metric_map_problems(
     beginning: set[str] = set()
     for reading in entries_of(metric_map, "readings"):
         if "varies" not in reading:
-            beginning |= {"pulse", *_layer_keys(reading["oscillators"][0], metric_map)}
+            beginning |= {"pulse", *_places(reading["oscillators"][0], metric_map)}
     for index, tempo_map in enumerate(entries_of(metric_map, "tempo_maps")):
         for number, entry in enumerate(entries_of(tempo_map, "entries")):
             at = entry["at"]

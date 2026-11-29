@@ -14,13 +14,15 @@
  *   under a pulse that is a note value and an integer count of pulses under a
  *   pulse of `unknown` note value; no role or name, the roles of a list
  *   counted one by one, stands on two layers, since an address names a layer
- *   by it; the definition's `start_beat` is at least 1 (the schema refuses an
+ *   by it, and no layer but the first is named `pulse`, the key of the first;
+ *   the definition's `start_beat` is at least 1 (the schema refuses an
  *   integer below 1, the rule a Fraction) (`metric_definition`);
  * - its readings, in order: `varies` names a reading of the same metric map,
  *   and no reading varies itself, reading by reading; then oscillator by
  *   oscillator, each states a meter, a hypermeter or both, each use names a
  *   definition of its kind, a `cycle_shift` it states takes the form its
- *   definition's pulse selects and a `start_beat` it states is at least 1
+ *   definition's pulse selects and a `start_beat` it states is at least 1,
+ *   and no key answers to a layer of its meter and to one of its hypermeter
  *   (`metric_definition`), `overrides` stands only
  *   in a reading that varies another and, where it is a name, names a
  *   definition of its kind, the first oscillator of a reading that varies
@@ -29,17 +31,24 @@
  *   `until` names an oscillator of the reading or of a reading it varies,
  *   reading by reading, earlier in that order (the oscillators of a varied
  *   reading come first), or for `until` the oscillator itself, and counts
- *   only on roles and layer names that oscillator's definitions have, as do
- *   the counts an `until` states alone on the oscillator itself; where `from`
+ *   only on the keys of that oscillator's layers, as do the counts an `until`
+ *   states alone on the oscillator itself, each count but the one on the
+ *   address's highest layer being 1 or more; where `from`
  *   and `until` are both addresses on one oscillator, each with one count and
  *   the same key, `until` counts more than `from` (`metric_address`); every
  *   other pair of addresses is left to the library, which resolves them;
  * - its tempo maps, in order: the address of each entry's `at` names an
- *   oscillator of the metric map and counts on its roles and layer names
- *   (`metric_address`); the `per` of an observed tempo map is `pulse`, a role
+ *   oscillator of the metric map and counts on the keys of its layers, as
+ *   above (`metric_address`); the `per` of an observed tempo map is `pulse`, a role
  *   or a layer name of the definitions of an oscillator that begins a reading
  *   (the first oscillator of a reading that varies none), and its `times`
  *   increase strictly (`tempo_map`).
+ *
+ * The keys of an oscillator's layers are their roles, their names and
+ * `pulse`, the key of the oscillator's lowest layer: the first layer of its
+ * meter, or of its hypermeter where it uses no meter. The layers stand
+ * bottom-up, its meter's below its hypermeter's, and an address's highest
+ * layer is the highest its keys name.
  *
  * The manifest is read with bare IDs; a definition, reading or oscillator
  * whose reference names nothing is passed over by the rules reading through
@@ -176,6 +185,13 @@ function* definitionProblems(
           `layer ${index} of ${named} has no grouping: every layer but the first groups units of the layer below`,
         );
       }
+      if (layer.name === "pulse") {
+        yield new SchemaValidationError(
+          "metric_definition",
+          [...at, "name"],
+          `layer ${index} of ${named} is named 'pulse': an address names the first layer by 'pulse'`,
+        );
+      }
     }
     const listed = Array.isArray(layer.role);
     for (const [number, role] of rolesOf(layer).entries()) {
@@ -263,19 +279,79 @@ function* variesProblems(
   );
 }
 
-/** The roles and layer names of the definitions an oscillator uses. */
-function layerKeys(oscillator: JsonObject, metricMap: JsonObject): Set<string> {
-  const found = new Set<string>();
+/** One layer of an oscillator, with its definition's kind, its definition's name and its index there. */
+interface Placed {
+  readonly word: string;
+  readonly name: string;
+  readonly index: number;
+  readonly layer: JsonObject;
+}
+
+/**
+ * The layers of the definitions an oscillator uses, bottom-up: its meter's
+ * first, its hypermeter's above them.
+ */
+function stackOf(oscillator: JsonObject, metricMap: JsonObject): Placed[] {
+  const stack: Placed[] = [];
   for (const [key, member] of WORDS) {
     if (!Object.hasOwn(oscillator, key)) continue;
-    const definition = definitionsOf(metricMap, member)[usedName(oscillator[key])];
+    const name = usedName(oscillator[key]);
+    const definition = definitionsOf(metricMap, member)[name];
     if (!isJsonObject(definition)) continue;
-    for (const layer of entries(definition, "layers")) {
-      for (const role of rolesOf(layer)) found.add(role as string);
-      if (typeof layer.name === "string") found.add(layer.name);
+    for (const [index, layer] of entries(definition, "layers").entries()) {
+      stack.push({ word: key, name, index, layer });
     }
   }
-  return found;
+  return stack;
+}
+
+/** The keys a layer answers to: its roles, its name, `pulse` if `lowest`. */
+function keysOf(layer: JsonObject, lowest: boolean): string[] {
+  const keys = rolesOf(layer).map((role) => role as string);
+  if (typeof layer.name === "string") keys.push(layer.name);
+  if (lowest) keys.push("pulse");
+  return keys;
+}
+
+/**
+ * Each key of an oscillator's layers, with the place of the first layer
+ * answering to it; places count the oscillator's layers bottom-up from 0.
+ */
+function placesOf(oscillator: JsonObject, metricMap: JsonObject): Map<string, number> {
+  const places = new Map<string, number>();
+  for (const [place, { layer }] of stackOf(oscillator, metricMap).entries()) {
+    for (const key of keysOf(layer, place === 0)) {
+      if (!places.has(key)) places.set(key, place);
+    }
+  }
+  return places;
+}
+
+/**
+ * The problem of each key a meter layer and a hypermeter layer answer to;
+ * `path` is the oscillator's hypermeter. A key two layers of one definition
+ * answer to is that definition's problem.
+ */
+function* sharedKeyProblems(
+  oscillator: JsonObject,
+  path: readonly PathSegment[],
+  metricMap: JsonObject,
+): Generator<SchemaValidationError> {
+  const owners = new Map<string, Placed>();
+  const reported = new Set<string>();
+  for (const [place, placed] of stackOf(oscillator, metricMap).entries()) {
+    for (const key of keysOf(placed.layer, place === 0)) {
+      const first = owners.get(key) ?? placed;
+      if (!owners.has(key)) owners.set(key, placed);
+      if (first.word === placed.word || reported.has(key)) continue;
+      reported.add(key);
+      yield new SchemaValidationError(
+        "metric_definition",
+        path,
+        `'${key}' names layer ${first.index} of the ${first.word} '${first.name}' and layer ${placed.index} of the ${placed.word} '${placed.name}' of oscillator '${text(oscillator, "id")}': an address names a layer by its key, so no two layers of an oscillator share one`,
+      );
+    }
+  }
 }
 
 function* countsProblems(
@@ -284,13 +360,26 @@ function* countsProblems(
   oscillator: JsonObject,
   metricMap: JsonObject,
 ): Generator<SchemaValidationError> {
-  const keys = layerKeys(oscillator, metricMap);
-  for (const key of Object.keys(counts).sort(compareCodePoints)) {
-    if (keys.has(key)) continue;
+  const places = placesOf(oscillator, metricMap);
+  const sorted = Object.keys(counts).sort(compareCodePoints);
+  const unknown = sorted.filter((key) => !places.has(key));
+  for (const key of unknown) {
     yield new SchemaValidationError(
       "metric_address",
       [...path, key],
       `'${key}' is no role or layer name of oscillator '${text(oscillator, "id")}'`,
+    );
+  }
+  if (unknown.length > 0) return;
+  const placeOf = (key: string): number => places.get(key) as number;
+  const highest = Math.max(...sorted.map(placeOf));
+  const top = sorted.find((key) => placeOf(key) === highest) as string;
+  for (const key of sorted) {
+    if (placeOf(key) === highest || (counts[key] as number) >= 1) continue;
+    yield new SchemaValidationError(
+      "metric_address",
+      [...path, key],
+      `${key} ${spell(counts[key])} of oscillator '${text(oscillator, "id")}' counts inside ${top} ${spell(counts[top])}: every count below an address's highest layer is 1 or more, only the highest may be 0`,
     );
   }
 }
@@ -439,6 +528,14 @@ function* readingProblems(
         );
       }
     }
+    if (Object.hasOwn(oscillator, "meter") && Object.hasOwn(oscillator, "hypermeter")) {
+      const use = oscillator.hypermeter;
+      yield* sharedKeyProblems(
+        oscillator,
+        typeof use === "string" ? [...at, "hypermeter"] : [...at, "hypermeter", "use"],
+        metricMap,
+      );
+    }
     const begins = index === 0 && !Object.hasOwn(reading, "varies");
     const start = oscillator.from;
     const startProblems: SchemaValidationError[] = [];
@@ -568,7 +665,7 @@ function* metricMapProblems(
     if (Object.hasOwn(reading, "varies")) continue;
     const [first] = entries(reading, "oscillators") as [JsonObject];
     beginning.add("pulse");
-    for (const key of layerKeys(first, metricMap)) beginning.add(key);
+    for (const key of placesOf(first, metricMap).keys()) beginning.add(key);
   }
   for (const [index, tempoMap] of entries(metricMap, "tempo_maps").entries()) {
     for (const [number, entry] of entries(tempoMap, "entries").entries()) {

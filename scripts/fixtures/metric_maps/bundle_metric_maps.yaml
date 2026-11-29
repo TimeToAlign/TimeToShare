@@ -128,7 +128,8 @@ metric_maps:
           - id: "#oscillator_6s0d4f8g2hj5k"
             meter: three_two
             from: {"#oscillator_5t9y3u7i1op4a": {measure: 2}}
-            until: {measure: 2}
+            # Its own pulse 7, the downbeat of its second measure.
+            until: {pulse: 7}
     tempo_maps:
       - id: "#tempo_map_7l1z5x9c3vb6n"
         kind: modelled

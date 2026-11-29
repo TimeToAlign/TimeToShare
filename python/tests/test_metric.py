@@ -191,6 +191,37 @@ def _tempo_indication_as_text(value: dict[str, Any]) -> None:
     )
 
 
+def _pulse_addresses(value: dict[str, Any]) -> None:
+    _set(value, (*O1, "until"), {"pulse": 9})
+    _set(value, (*O2, "from"), {"#oscillator_1": {"measure": 3, "pulse": 1}})
+    _set(
+        value,
+        (*MAP, "tempo_maps", 0, "entries", 0, "at"),
+        {"#oscillator_1": {"pulse": 5}},
+    )
+
+
+def _pulse_of_a_hypermeter(value: dict[str, Any]) -> None:
+    _set(value, (*O3, "until"), {"#oscillator_3": {"pulse": 5}})
+
+
+def _first_layer_named_pulse(value: dict[str, Any]) -> None:
+    _set(value, (*FOUR, "layers", 0, "name"), "pulse")
+
+
+def _pickup_on_the_highest_layer(value: dict[str, Any]) -> None:
+    _at(value, (*MAP, "tempo_maps", 0, "entries")).append(
+        {"at": {"#oscillator_1": {"measure": 0, "beat": 2}}, "text": "Allegro"}
+    )
+
+
+def _pickup_across_meter_and_hypermeter(value: dict[str, Any]) -> None:
+    _set(value, (*O1, "hypermeter"), "four_bars")
+    _at(value, (*MAP, "tempo_maps", 0, "entries")).append(
+        {"at": {"#oscillator_1": {"hyperbeat": 0, "measure": 1}}, "text": "Allegro"}
+    )
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -208,6 +239,11 @@ def _tempo_indication_as_text(value: dict[str, Any]) -> None:
         _until_past_from,
         _observed_on_beginning_layers,
         _tempo_indication_as_text,
+        _pulse_addresses,
+        _pulse_of_a_hypermeter,
+        _first_layer_named_pulse,
+        _pickup_on_the_highest_layer,
+        _pickup_across_meter_and_hypermeter,
     ],
     ids=lambda change: change.__name__.strip("_"),
 )
@@ -225,6 +261,17 @@ def test_the_fixture_validates() -> None:
     validate(_twin())
 
 
+def test_the_fixture_counts_on_pulse_once() -> None:
+    found = [
+        oscillator["until"]
+        for metric_map in _fixture()["metric_maps"]
+        for reading in metric_map["readings"]
+        for oscillator in reading["oscillators"]
+        if "pulse" in oscillator.get("until", {})
+    ]
+    assert found == [{"pulse": 7}]
+
+
 def test_the_first_oscillator_of_a_varying_reading_starts_at_an_address() -> None:
     value = base()
     assert "from" in _at(value, O3)
@@ -233,6 +280,16 @@ def test_the_first_oscillator_of_a_varying_reading_starts_at_an_address() -> Non
 
 def _observed(per: str, times: list[Any]) -> dict[str, Any]:
     return {"id": "#tempo_map_2", "kind": "observed", "per": per, "times": times}
+
+
+def _inner_zero_across_meter_and_hypermeter(value: dict[str, Any]) -> None:
+    _set(value, (*O1, "hypermeter"), "four_bars")
+    _set(value, (*O2, "from"), {"#oscillator_1": {"hyperbeat": 1, "measure": 0}})
+
+
+def _hypermeter_pulse_named_under_a_meter(value: dict[str, Any]) -> None:
+    _set(value, (*O1, "hypermeter"), "four_bars")
+    _set(value, (*MAP, "hypermeters", "four_bars", "layers", 0, "name"), "pulse")
 
 
 EDGES: list[tuple[str, Callable[[dict[str, Any]], None], str, tuple, str]] = [
@@ -279,6 +336,32 @@ EDGES: list[tuple[str, Callable[[dict[str, Any]], None], str, tuple, str]] = [
         (*MAP, "tempo_maps", 1, "per"),
         "'hyperbeat' is no layer of an oscillator beginning a reading of the metric "
         "map 'metric_map_1': per names 'pulse', a role or a layer name of one",
+    ),
+    (
+        "inner_zero_across_meter_and_hypermeter",
+        _inner_zero_across_meter_and_hypermeter,
+        "metric_address",
+        (*O2, "from", "oscillator_1", "measure"),
+        "measure 0 of oscillator 'oscillator_1' counts inside hyperbeat 1: every "
+        "count below an address's highest layer is 1 or more, only the highest may "
+        "be 0",
+    ),
+    (
+        "hypermeter_pulse_named_under_a_meter",
+        _hypermeter_pulse_named_under_a_meter,
+        "metric_definition",
+        (*O1, "hypermeter"),
+        "'pulse' names layer 0 of the meter 'four_four' and layer 0 of the "
+        "hypermeter 'four_bars' of oscillator 'oscillator_1': an address names a "
+        "layer by its key, so no two layers of an oscillator share one",
+    ),
+    (
+        "inner_zero_in_counts_alone",
+        lambda value: _set(value, (*O1, "until"), {"measure": 3, "beat": 0}),
+        "metric_address",
+        (*O1, "until", "beat"),
+        "beat 0 of oscillator 'oscillator_1' counts inside measure 3: every count "
+        "below an address's highest layer is 1 or more, only the highest may be 0",
     ),
     (
         "observed_time_repeated",
