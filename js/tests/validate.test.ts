@@ -223,6 +223,7 @@ const REJECTIONS = [
   "metric_map_timeline_unknown",
   "metric_oscillator_id_repeated",
   "metric_oscillator_without_meter",
+  "metric_overrides_false",
   "metric_overrides_unknown",
   "metric_overrides_without_varies",
   "metric_pulse_integer",
