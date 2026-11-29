@@ -61,7 +61,6 @@ from .checks import (
     succession_problems,
 )
 from .columns import (
-    ANCHOR_TYPE,
     BELIEF_KEYS,
     BELIEF_TYPE,
     CHUNK_SENTINEL,
@@ -73,6 +72,8 @@ from .columns import (
     MATCH_CLAIM_COLUMNS,
     MATCH_CLAIM_REQUIRED,
     MATCH_CLAIM_SCHEMA,
+    NODE_KEYS,
+    NODE_TYPE,
     NOMATCH_SENTINEL,
     NON_EVENT_KINDS,
     NUMBER_KEYS,
@@ -127,7 +128,6 @@ __all__ = [
     "is_table_resource",
     "read_table",
     "table_files",
-    "ANCHOR_TYPE",
     "BELIEF_KEYS",
     "BELIEF_TYPE",
     "CHUNK_SENTINEL",
@@ -137,6 +137,8 @@ __all__ = [
     "PARSE_COLUMNS",
     "PARSE_REQUIRED",
     "PARSE_SCHEMA",
+    "NODE_KEYS",
+    "NODE_TYPE",
     "NON_EVENT_KINDS",
     "INTEGRITY_TYPE",
     "LOCATOR_TYPE",

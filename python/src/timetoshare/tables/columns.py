@@ -3,7 +3,7 @@
 A number is three members, filled by its number type and never mirrored:
 an ``int`` is its ``numerator`` alone, a ``fraction`` its ``numerator`` and
 its ``denominator`` (at least 1), a ``float`` its finite ``value`` alone;
-every other member is null. A coordinate cell of the MatchClaim table adds
+every other member is null. A coordinate cell of a MatchClaim's node adds
 the ``unit`` and the ``number_type`` of its coordinate; an event row of the
 registry states them once, in its own ``unit`` and ``number_type`` columns,
 for its ``start`` and its ``duration``. :func:`number_cell` writes a
@@ -36,7 +36,6 @@ from ..validate import (
 )
 
 __all__ = [
-    "ANCHOR_TYPE",
     "BELIEF_KEYS",
     "BELIEF_TYPE",
     "CHUNK_SENTINEL",
@@ -46,6 +45,8 @@ __all__ = [
     "PARSE_COLUMNS",
     "PARSE_REQUIRED",
     "PARSE_SCHEMA",
+    "NODE_KEYS",
+    "NODE_TYPE",
     "NON_EVENT_KINDS",
     "INTEGRITY_TYPE",
     "LOCATOR_TYPE",
@@ -192,10 +193,15 @@ COORDINATE_KEYS = tuple(
 COORDINATE_TYPE = _arrow_type("coordinate")
 """A coordinate on one timeline's axis: a number with its unit and number type."""
 
-ANCHOR_TYPE = _arrow_type("anchor")
-"""An AlignmentAnchor: one coordinate of each of the row's two timelines,
-``coordinate_a`` on its ``timeline_a_id``, ``coordinate_b`` on its
-``timeline_b_id``."""
+NODE_KEYS = tuple(member["name"] for member in _TABLES["types"]["node"]["struct"])
+"""The members of a MatchClaim's node."""
+
+NODE_TYPE = _arrow_type("node")
+"""One node of a MatchClaim: its ``timeline_id``, its ``event_id`` (an
+event's ID, :data:`CHUNK_SENTINEL` or :data:`NOMATCH_SENTINEL`), its
+``event_name``, its ``start`` and ``end`` coordinate cells on the axis of
+its timeline, and the ``parse_id`` of the file it was read from; the
+MatchClaim table's ``nodes`` is a list of it."""
 
 PROVENANCE_TYPE = _arrow_type("provenance")
 """A row's provenance, the members of :data:`PROVENANCE_KEYS` with their types."""
@@ -210,8 +216,8 @@ its ``name`` and its ``value``, both strings, from the outermost step to the
 innermost; the type of the registry's ``locator``."""
 
 MATCH_CLAIM_SCHEMA = _table_schema("MatchClaim")
-"""The MatchClaim table: one row per MatchClaim, one column per property,
-each MatchClaim addressed by its ID alone."""
+"""The MatchClaim table: one row per MatchClaim, addressed by its ID alone,
+its nodes (at least two, in no particular order) in one list column."""
 
 INTEGRITY_TYPE = _arrow_type("integrity")
 """The integrity of a source file: its digest's ``algorithm`` and ``digest``."""

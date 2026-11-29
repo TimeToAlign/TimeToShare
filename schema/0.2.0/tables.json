@@ -20,12 +20,20 @@
         { "name": "number_type", "type": "string" }
       ]
     },
-    "anchor": {
-      "description": "An AlignmentAnchor: one coordinate on each of the row's two timelines, coordinate_a on its timeline_a_id, coordinate_b on its timeline_b_id.",
+    "node": {
+      "description": "One node of a MatchClaim: its timeline, the event it names there (an event's ID, `CHUNK_SENTINEL` or `NOMATCH_SENTINEL`, never null), the event's name (or the name of the position a CHUNK node states; null on a NOMATCH node), its `start` and, for an interval, its `end`, each a coordinate on the axis of `timeline_id` or null, and the parse of the file the node was read from (null for a node made by hand).",
       "struct": [
-        { "name": "coordinate_a", "type": "coordinate" },
-        { "name": "coordinate_b", "type": "coordinate" }
+        { "name": "timeline_id", "type": "string" },
+        { "name": "event_id", "type": "string" },
+        { "name": "event_name", "type": "string" },
+        { "name": "start", "type": "coordinate" },
+        { "name": "end", "type": "coordinate" },
+        { "name": "parse_id", "type": "string" }
       ]
+    },
+    "nodes": {
+      "description": "The nodes of a MatchClaim, at least two, in no particular order.",
+      "list": "node"
     },
     "projection_of": {
       "description": "The event a Projection stands for, by its timeline and its ID.",
@@ -93,21 +101,14 @@
       ]
     },
     "MatchClaim": {
-      "description": "The MatchClaim table: one row per MatchClaim, addressed by its ID alone. A MatchClaim belongs to every manifest of the package holding both its timelines. Each side's `event_a_id` or `event_b_id` holds the ID of an event or the reserved string of a sentinel, never a null: `CHUNK_SENTINEL` on a side of a synchronous MatchClaim, whose timeline holds no event for the coordinate its anchors state there; `NOMATCH_SENTINEL` on one side of a MatchClaim that is not synchronous, which has no anchors. A sentinel side has no name, and no element has a reserved string as its ID.",
+      "description": "The MatchClaim table: one row per MatchClaim, addressed by its ID alone. A MatchClaim relates its `nodes`, at least two and in no particular order, each on one timeline; two or more nodes may lie on one timeline, and no two nodes of one claim are identical (same timeline, event, start and end). Each node's `event_id` holds the ID of an event or the reserved string of a sentinel, never a null: `CHUNK_SENTINEL` on a node of a synchronous MatchClaim whose timeline holds no event for the coordinate the node states there; `NOMATCH_SENTINEL` on a node of a MatchClaim that is not synchronous, which states that its timeline holds nothing for the claim's other nodes, at most one per timeline, never with a coordinate. On a synchronous MatchClaim every node has a `start`, and either every node or none has an `end`. An alignment anchor of a MatchClaim is a pair of its nodes' `start` (or `end`) coordinates; nothing stores anchors. A NOMATCH node has no name, and no element has a reserved string as its ID. The provenance and the certainty are the whole claim's.",
       "status": "stable",
       "columns": [
-        { "name": "timeline_a_id", "type": "string", "nullable": false },
-        { "name": "timeline_b_id", "type": "string", "nullable": false },
-        { "name": "start_anchor", "type": "anchor", "nullable": true },
-        { "name": "end_anchor", "type": "anchor", "nullable": true },
+        { "name": "id", "type": "string", "nullable": false },
         { "name": "is_synchronous", "type": "bool", "nullable": false },
-        { "name": "provenance", "type": "provenance", "nullable": true },
+        { "name": "nodes", "type": "nodes", "nullable": false },
         { "name": "certainty", "type": "float64", "nullable": true },
-        { "name": "event_a_id", "type": "string", "nullable": false },
-        { "name": "event_a_name", "type": "string", "nullable": true },
-        { "name": "event_b_id", "type": "string", "nullable": false },
-        { "name": "event_b_name", "type": "string", "nullable": true },
-        { "name": "id", "type": "string", "nullable": false }
+        { "name": "provenance", "type": "provenance", "nullable": true }
       ]
     }
   }
