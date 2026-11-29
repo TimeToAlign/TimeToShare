@@ -545,12 +545,6 @@ def folder_package(root: Path) -> Path:
     return root
 
 
-PARTS = (
-    "the registry 'registry/' is a folder of parts; the non-event rows are "
-    "rewritten only in a registry that is one file"
-)
-
-
 def test_a_registry_in_parts_is_read_as_one_table(
     tmp_path: Path, capsys: pytest.CaptureFixture
 ) -> None:
@@ -563,10 +557,6 @@ def test_a_registry_in_parts_is_read_as_one_table(
     for id in ("score", "note_1", "proj_1", "claim_1", "ext_1", "ext_2"):
         assert resolve(root / BACH, id) == resolve(whole / BACH, id), id
     assert run(capsys, "--check", str(root)) == (0, [], "")
-    with pytest.raises(ValueError) as raised:
-        write_non_event_rows(root)
-    assert str(raised.value) == PARTS
-    assert run(capsys, str(root)) == (1, [], f"timetoshare: {PARTS}\n")
 
 
 def test_each_stale_row_of_a_registry_in_parts_lies_in_its_part(
@@ -596,6 +586,125 @@ def test_each_stale_row_of_a_registry_in_parts_lies_in_its_part(
     ]
     assert stale_non_event_rows(root) == expected
     assert _the_checks_stale(root) == expected
+
+
+# Writing the non-event rows of a registry in parts -------------------------------
+
+
+def _parts_copy(tmp_path: Path) -> Path:
+    root = tmp_path / "parts"
+    shutil.copytree(package_fixture_path("acceptances/registry_in_parts"), root)
+    return root
+
+
+def _bytes(root: Path) -> dict[str, bytes]:
+    return {
+        name: (root / "registry" / name).read_bytes()
+        for name in ("part_a.parquet", "part_b.parquet")
+    }
+
+
+FIXTURE_NON_EVENTS = [
+    row("clt_1", "Timeline", "bach.tts.yaml"),
+    row("dpt_1", "Timeline", "bach.tts.yaml"),
+    row("region_1", "Region", "bach.tts.yaml", "clt_1"),
+    row("resource_1", "Resource", "bach.tts.yaml"),
+    row("resource_2", "Resource", "bach.tts.yaml"),
+    row("clt_2", "Timeline", "handel.tts.yaml"),
+    row("clt_3", "Timeline", "handel.tts.yaml"),
+    row("dpt_2", "Timeline", "handel.tts.yaml"),
+    row("resource_2", "Resource", "handel.tts.yaml"),
+    row("claim_1", "MatchClaim", "tables/MatchClaim/"),
+    row("claim_2", "MatchClaim", "tables/MatchClaim/"),
+    row("claim_3", "MatchClaim", "tables/MatchClaim/"),
+    row("claim_4", "MatchClaim", "tables/MatchClaim/"),
+    row("claim_5", "MatchClaim", "tables/MatchClaim/"),
+    row("parse_1", "Parse", "tables/parses.parquet"),
+    row("parse_2", "Parse", "tables/parses.parquet"),
+    row("parse_3", "Parse", "tables/parses.parquet"),
+]
+"""The non-event rows of ``registry_in_parts`` with a region added to
+Bach's ``clt_1`` and Handel's MatchClaim resource removed, by hand."""
+
+
+def test_non_event_rows_are_rewritten_in_the_part_holding_them(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    root = _parts_copy(tmp_path)
+    before = _bytes(root)
+    bach_file, handel_file = root / "bach.tts.yaml", root / "handel.tts.yaml"
+    bach_manifest = yaml.safe_load(bach_file.read_text(encoding="utf-8"))
+    bach_manifest["timelines"][0]["regions"] = [
+        {"id": "#region_1", "start": [0, 1], "end": [4, 1]}
+    ]
+    bach_file.write_text(dumps(bach_manifest), encoding="utf-8")
+    handel_manifest = yaml.safe_load(handel_file.read_text(encoding="utf-8"))
+    handel_manifest["resources"] = [
+        resource
+        for resource in handel_manifest["resources"]
+        if resource["id"] != "#resource_1"
+    ]
+    handel_file.write_text(dumps(handel_manifest), encoding="utf-8")
+    assert len(stale_non_event_rows(root)) == 2
+    assert write_non_event_rows(root) == root / "registry/"
+    part_a = pq.read_table(root / "registry" / "part_a.parquet")
+    assert part_a.to_pylist() == FIXTURE_NON_EVENTS
+    assert part_a.schema.metadata == {
+        b"timetoshare:type": b"Registry",
+        b"timetoshare:version": b"0.2.0",
+    }
+    after = _bytes(root)
+    assert after["part_b.parquet"] == before["part_b.parquet"]
+    assert stale_non_event_rows(root) == []
+    assert run(capsys, str(root)) == (0, ["wrote registry"], "")
+    assert _bytes(root) == after
+
+
+def test_an_unchanged_registry_in_parts_is_not_written(tmp_path: Path) -> None:
+    root = _parts_copy(tmp_path)
+    before = _bytes(root)
+    write_non_event_rows(root)
+    assert _bytes(root) == before
+
+
+def test_each_row_stays_in_its_part_and_a_new_one_goes_first(tmp_path: Path) -> None:
+    root = folder_package(tmp_path)
+    gone = row("gone", "Region", BACH, "score")
+    parquet(root / "registry/part_a.parquet", NON_EVENTS[2:], REGISTRY, "Registry")
+    parquet(
+        root / "registry/part_b.parquet",
+        [NON_EVENTS[1], *EVENTS, gone],
+        REGISTRY,
+        "Registry",
+    )
+    write_non_event_rows(root)
+    assert pq.read_table(root / "registry/part_a.parquet").to_pylist() == [
+        NON_EVENTS[0],
+        *NON_EVENTS[2:],
+    ]
+    assert pq.read_table(root / "registry/part_b.parquet").to_pylist() == [
+        NON_EVENTS[1],
+        *EVENTS,
+    ]
+    assert stale_non_event_rows(root) == []
+
+
+EMPTY_FOLDER = (
+    "the registry 'registry/' is a folder holding no part to write the "
+    "non-event rows into"
+)
+
+
+def test_a_registry_folder_without_parts_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    root = folder_package(tmp_path)
+    for part in (root / "registry").iterdir():
+        part.unlink()
+    with pytest.raises(ValueError) as raised:
+        write_non_event_rows(root)
+    assert str(raised.value) == EMPTY_FOLDER
+    assert run(capsys, str(root)) == (1, [], f"timetoshare: {EMPTY_FOLDER}\n")
 
 
 # The order of a registry file ---------------------------------------------------

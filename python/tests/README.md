@@ -4502,12 +4502,34 @@ Bach's manifest (`score`, `note_1`, `proj_1`, `claim_1`, `ext_1`,
 the first non-event row left out and a stale non-event row `gone`
 appended to the event part give two problems, the extra row in its own
 part (`registry/part_b.parquet`, row 3) and the missing one at the folder
-(`registry/`, row null), and the package check gives the same two. Which
-part would hold rewritten non-event rows is a writer's choice, so
-`write_non_event_rows` refuses a registry in parts with `the registry
-'registry/' is a folder of parts; the non-event rows are rewritten only in
-a registry that is one file`, and the command prints it after
-`timetoshare: ` and exits 1.
+(`registry/`, row null), and the package check gives the same two.
+
+**Writing the non-event rows of a registry in parts.** Each row stays in
+the part holding it, a new one goes into the first part in file-name
+order, and a part whose rows do not change is not written. Three proofs:
+- Over a copy of the accepted fixture `registry_in_parts`, a region
+  `region_1` added to Bach's score `clt_1` and Handel's MatchClaim
+  resource `resource_1` removed make two rows stale; `write_non_event_rows`
+  returns the folder, `part_a.parquet` then holds exactly the literal
+  seventeen non-event rows of the test (the region's between `dpt_1` and
+  `resource_1` at `bach.tts.yaml`, Handel's `resource_1` gone), with the
+  file metadata `timetoshare:type` `Registry` and `timetoshare:version`
+  `0.2.0`, and `part_b.parquet`, holding the event rows alone, keeps its
+  bytes. The copy is then not stale, and the command over it prints
+  `wrote registry` and exits 0.
+- A second write over the fresh copy, and a write over an unchanged copy
+  of the fixture, leave both parts' bytes unchanged.
+- The test package of the previous paragraph with its first non-event
+  row in no part, its second in the event part `part_b.parquet` and a
+  stale row `gone` appended there: the write puts the missing row into
+  `part_a.parquet`, which then holds exactly the non-event rows but the
+  second; `part_b.parquet` holds the second non-event row, fresh, then
+  the three event rows in the order of the format, `gone` removed; the
+  two parts together are not stale.
+
+A registry folder holding no Parquet file is refused with `the registry
+'registry/' is a folder holding no part to write the non-event rows
+into`, which the command prints after `timetoshare: `, exit 1.
 
 **The order of a registry file.** `write_registry` writes every row it is
 given, the non-event rows first, by `location`, then `id`, then the event

@@ -10,8 +10,9 @@ its ``location``. The non-event rows are the rows whose ``kind`` is one of
 :data:`~timetoshare.tables.NON_EVENT_KINDS`, a filter on the rows. They
 are derived: :func:`non_event_rows` builds them from the manifests, the
 MatchClaim tables and the Parse table, :func:`write_non_event_rows`
-rewrites them inside a registry file, and :func:`stale_non_event_rows`
-lists where the registry disagrees with them, as the package check does.
+rewrites them inside the registry, a file or the parts holding them,
+and :func:`stale_non_event_rows` lists where the registry disagrees with
+them, as the package check does.
 :func:`write_registry` writes a registry file in the order of the format.
 :func:`resolve` finds every row of an ID, through a package or through one
 of its manifests, each with the content the package holds about the ID.
@@ -538,37 +539,51 @@ def _at_unread(table: pa.Table, unread: Iterable[str]) -> pa.Array:
 
 
 def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
-    """Rewrite the non-event rows inside the registry file from the
-    package's sources.
+    """Rewrite the non-event rows inside the registry from the package's
+    sources.
 
-    The file then holds the non-event rows of :func:`non_event_rows`, with
-    the non-event rows it held at a manifest or table that could not be read,
-    which cannot be rebuilt and are kept as they were; and every row it held
-    that is no non-event row, each with its values unchanged, so that no
-    event row is lost. It is written whole by :func:`write_registry`, in the
-    order of the format; a missing file is written with the non-event rows
-    alone. A registry that is a folder of parts is not rewritten: which part
-    would hold the non-event rows is the writer's choice.
+    The registry then holds the non-event rows of :func:`non_event_rows`,
+    with the non-event rows it held at a manifest or table that could not
+    be read, which cannot be rebuilt and are kept as they were; and every
+    row it held that is no non-event row, each with its values unchanged,
+    so that no event row is lost.
+
+    A registry that is one file is written whole by :func:`write_registry`,
+    in the order of the format; a missing file is written with the non-event
+    rows alone. In a registry that is a folder of parts each row stays in
+    the part holding it: a non-event row still derived is rewritten in that
+    part (the first part holding it, in file-name order, where two do), one
+    no longer derived is removed from it, and a new one goes into the first
+    part in file-name order, where a fresh write would place it, since the
+    non-event rows come first in the order of the format; event rows are
+    never moved. Each part whose rows change is written whole by
+    :func:`write_registry`, its own further columns kept; a part whose rows
+    do not change is not written, its bytes unchanged.
 
     Returns:
-        The path of the registry file.
+        The path of the registry, a file or a folder.
 
     Raises:
         FileNotFoundError: If ``package_root`` holds no ``package.yaml``.
         ValueError: If ``package.yaml`` lists no table, or two tables, of the
-            type ``Registry``, or the registry is a folder of parts or lies
-            outside the package.
+            type ``Registry``, or the registry lies outside the package, or
+            is a folder holding no part, or a file of it is a Git LFS
+            pointer, or its parts cannot be read as one table
+            (``TableError``).
     """
     package = _Package.at(package_root)
     file, at = package.registry_file()
-    if at.endswith("/"):
+    if at.endswith("/") and not (file.is_dir() and table_files(file)):
         raise ValueError(
-            f"the registry '{at}' is a folder of parts; the non-event rows are "
-            "rewritten only in a registry that is one file"
+            f"the registry '{at}' is a folder holding no part to write the "
+            "non-event rows into"
         )
     sources = package.sources()
-    parts = [_as_registry(sources.rows)]
     found = _held_rows(file, at)
+    if at.endswith("/") and found is not None:
+        _write_parts(file, at, found, sources)
+        return file
+    parts = [_as_registry(sources.rows)]
     if found is not None:
         held = found.table.replace_schema_metadata(None)
         non_event = is_non_event(_strings(held, "kind"))
@@ -577,6 +592,77 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
         parts.append(held.filter(pc.invert(non_event)))
     rows = pa.concat_tables(parts, promote_options="default")
     return write_registry(rows, file)
+
+
+_PART = "\x00part"
+"""The column naming each row's part while the parts are rewritten; its NUL
+keeps it apart from the further columns a registry may hold."""
+
+
+def _row_keys(table: pa.Table) -> pa.Array:
+    """A key per non-event row, its ``location`` resolved against the
+    package root and its ``id``; null where either is."""
+    return pc.binary_join_element_wise(
+        _resolved_locations(_strings(table, "location")),
+        _strings(table, "id"),
+        pa.scalar("\x00"),
+    )
+
+
+def _placed(derived: pa.Table, held: pa.Table, first: str) -> pa.Table:
+    """The derived non-event rows, each with the part of the first held row
+    of its key (:func:`_row_keys`), in the parts' order, else ``first``."""
+    keys = _row_keys(held)
+    holding = pa.table({"key": keys, _PART: held[_PART]}).filter(pc.is_valid(keys))
+    firsts = holding.group_by("key", use_threads=False).aggregate([(_PART, "first")])
+    placing = pa.table(
+        {"key": _row_keys(derived), "index": pa.array(range(len(derived)), pa.int64())}
+    ).join(firsts, keys="key", join_type="left outer")
+    placing = placing.sort_by("index")
+    parts = pc.fill_null(placing[f"{_PART}_first"], first)
+    return derived.take(placing["index"]).append_column(_PART, parts)
+
+
+def _of_part(table: pa.Table, part: str) -> pa.Table:
+    return table.filter(pc.equal(table[_PART], part)).drop_columns([_PART])
+
+
+def _same_rows(before: pa.Table, after: pa.Table) -> bool:
+    """Whether two runs of non-event rows hold the same rows, cell for cell,
+    in the order of the format."""
+    if len(before) != len(after):
+        return False
+    before = _in_order(before)
+    try:
+        after = _in_order(after).select(before.column_names).cast(before.schema)
+    except (KeyError, pa.ArrowInvalid, pa.ArrowNotImplementedError):
+        return False
+    return before.equals(after)
+
+
+def _write_parts(folder: Path, at: str, found: _Held, sources: _Sources) -> None:
+    """Rewrite the non-event rows of a registry in parts, in the parts
+    holding them (:func:`write_non_event_rows`)."""
+    held = found.table.replace_schema_metadata(None).append_column(_PART, found.files)
+    non_event = is_non_event(_strings(held, "kind"))
+    non_events = held.filter(non_event)
+    events = held.filter(pc.invert(non_event))
+    kept = non_events.filter(_at_unread(non_events, sources.unread))
+    files = table_files(folder)
+    names = [f"{at}{file.name}" for file in files]
+    placed = _placed(_as_registry(sources.rows), non_events, names[0])
+    for file, name in zip(files, names, strict=True):
+        before = _of_part(non_events, name)
+        after = pa.concat_tables(
+            [_of_part(kept, name), _of_part(placed, name)], promote_options="default"
+        )
+        if _same_rows(before, after):
+            continue
+        own = set(pq.read_schema(file).names) | set(REGISTRY_SCHEMA.names)
+        rows = pa.concat_tables(
+            [after, _of_part(events, name)], promote_options="default"
+        )
+        write_registry(rows.select([n for n in rows.column_names if n in own]), file)
 
 
 def stale_non_event_rows(

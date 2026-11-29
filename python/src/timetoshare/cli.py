@@ -27,8 +27,10 @@ appends the report to FILE as Markdown, the job summary of a workflow.
 ``timetoshare registry [--check] [PACKAGE]`` rewrites the non-event rows of
 the registry of the package PACKAGE (a folder holding ``package.yaml``, the
 current directory without it) from its manifests, MatchClaim tables and
-Parse table, inside the one registry file, its event rows kept with
-their values unchanged and the file written in the order of the format;
+Parse table, inside the registry: a file is written whole in the order
+of the format, a folder of parts has each row kept in the part holding it,
+a new one written into the first part and a part whose rows do not change
+left as it is; its event rows are kept with their values unchanged;
 with ``--check`` it writes
 nothing and lists every non-event row that is missing, extra or differs, one
 line each, exiting 1 when there is one: the check of the pre-commit hook
