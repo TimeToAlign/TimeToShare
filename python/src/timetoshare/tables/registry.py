@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import base64
 import dataclasses
+import hashlib
 import os
 import re
 from collections.abc import Iterable, Iterator, Mapping
@@ -535,7 +536,9 @@ def _at_unread(table: pa.Table, unread: Iterable[str]) -> pa.Array:
     return pc.fill_null(pc.is_in(paths, value_set=gone), False)
 
 
-def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
+def write_non_event_rows(
+    package_root: str | os.PathLike[str], *, max_bytes: int | None = None
+) -> Path:
     """Rewrite the non-event rows inside the registry from the package's
     sources.
 
@@ -559,6 +562,27 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
     rows in their order, its own further columns kept; a part whose rows do
     not change is not written, its bytes unchanged.
 
+    With ``max_bytes``, a part written anew is rolled over into further
+    parts as it is written: once the bytes written to it
+    (:attr:`RegistryWriter.bytes_written`) reach ``max_bytes`` after a row
+    group of 65,536 rows is flushed, its next rows go into a new part. The
+    part keeps its name, so that the first part (``part_0000000000000`` in
+    a folder whose parts are named so) goes on taking every new non-event
+    row; each further part is named from its content: ``part_``, then the
+    first 13 characters of the SHA-256 digest of the finished file's bytes
+    written in base 36 (``0-9a-z``, the digest read as a big-endian integer
+    and left-padded with ``0`` to 50 digits), then ``.parquet``, the name
+    given when the file is closed. A part may thus exceed ``max_bytes`` by
+    at most one row group and its footer. Every part is written under a
+    name starting with ``.`` and renamed into place once all its rows are
+    written. A registry that is one file is written whole whatever
+    ``max_bytes``.
+
+    Args:
+        package_root: The folder holding ``package.yaml``.
+        max_bytes: The bytes after which a part written anew rolls over
+            into a further part; ``None`` writes each part whole.
+
     Returns:
         The path of the registry, a file or a folder.
 
@@ -570,8 +594,12 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
             is a folder holding no part, or a file of it is a Git LFS
             pointer, or its parts cannot be read as one table
             (``TableError``), or a column of the registry's has another
-            type than the format's, which no rewrite converts.
+            type than the format's, which no rewrite converts, or
+            ``max_bytes`` is not positive, or a part named from its content
+            would replace a part already there.
     """
+    if max_bytes is not None and max_bytes <= 0:
+        raise ValueError(f"max_bytes must be positive, not {max_bytes}")
     package = _Package.at(package_root)
     file, at = package.registry_file()
     folder = at.endswith("/")
@@ -586,7 +614,7 @@ def write_non_event_rows(package_root: str | os.PathLike[str]) -> Path:
     held = _held_schema(file, at)
     derived = _as_registry(sources.rows)
     if folder:
-        _write_parts(file, at, derived, sources.unread)
+        _write_parts(file, at, derived, sources.unread, max_bytes)
         return file
     schema = REGISTRY_SCHEMA if held is None else _with_registry_fields(held)
     with RegistryWriter(file) as writer:
@@ -722,8 +750,107 @@ def _same_rows(before: pa.Table, after: pa.Table) -> bool:
     return before.equals(after)
 
 
+_BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def _content_name(file: Path) -> str:
+    """The name of a part from its bytes: ``part_``, the first 13 base-36
+    digits of the SHA-256 digest of the file (a big-endian integer, 50
+    digits left-padded with ``0``), ``.parquet``."""
+    with file.open("rb") as handle:
+        value = int.from_bytes(hashlib.file_digest(handle, "sha256").digest(), "big")
+    digits = []
+    for _ in range(50):
+        value, digit = divmod(value, 36)
+        digits.append(_BASE36[digit])
+    return f"part_{''.join(reversed(digits))[:13]}.parquet"
+
+
+class _RollingPart:
+    """Write a part of a registry folder through :class:`RegistryWriter`,
+    rolling over into further parts once ``max_bytes`` are written
+    (:func:`write_non_event_rows`).
+
+    Rows are handed to the open writer no further than the end of its
+    current row group, so that its bytes are measured after each flushed
+    row group. Every file is written under a name starting with ``.``; on
+    success the first is renamed to the part's own name, the others to
+    their content's names (:func:`_content_name`); on an error every file
+    written is removed.
+    """
+
+    def __init__(self, part: Path, max_bytes: int | None) -> None:
+        self._part = part
+        self._max = max_bytes
+        self._writer: RegistryWriter | None = None
+        self._rows = 0
+        self._closed: list[Path] = []
+
+    def __enter__(self) -> _RollingPart:
+        return self
+
+    def __exit__(self, kind: type[BaseException] | None, *_: object) -> None:
+        if kind is None:
+            self._finish()
+        else:
+            self._abandon()
+
+    def write(self, rows: pa.Table) -> None:
+        while len(rows) or self._writer is None:
+            if self._writer is None:
+                hidden = f".rolling-{len(self._closed)}-{self._part.name}"
+                self._writer = RegistryWriter(self._part.with_name(hidden))
+                self._rows = 0
+            room = (
+                len(rows)
+                if self._max is None
+                else _ROW_GROUP_SIZE - self._rows % _ROW_GROUP_SIZE
+            )
+            head, rows = rows.slice(0, room), rows.slice(room)
+            self._writer.write(head)
+            self._rows += len(head)
+            if (
+                self._max is not None
+                and self._rows % _ROW_GROUP_SIZE == 0
+                and self._writer.bytes_written >= self._max
+            ):
+                self._closed.append(self._writer.close())
+                self._writer = None
+
+    def _finish(self) -> None:
+        try:
+            if self._writer is not None and (self._rows or not self._closed):
+                self._closed.append(self._writer.close())
+            elif self._writer is not None:
+                self._writer._discard()
+            first, *further = self._closed
+            named = [(file, file.with_name(_content_name(file))) for file in further]
+            for _, target in named:
+                if target.exists():
+                    raise ValueError(
+                        f"a part named '{target.name}' from its content "
+                        "already lies in the registry folder"
+                    )
+            for file, target in named:
+                os.replace(file, target)
+            os.replace(first, self._part)
+        except BaseException:
+            self._abandon()
+            raise
+
+    def _abandon(self) -> None:
+        if self._writer is not None:
+            self._writer._discard()
+        for file in self._closed:
+            file.unlink(missing_ok=True)
+
+
 def _write_parts(
-    folder: Path, at: str, derived: pa.Table, unread: Iterable[str]
+    folder: Path,
+    at: str,
+    derived: pa.Table,
+    unread: Iterable[str],
+    max_bytes: int | None,
 ) -> None:
     """Rewrite the non-event rows of a registry in parts, in the parts
     holding them (:func:`write_non_event_rows`), holding the parts'
@@ -752,7 +879,7 @@ def _write_parts(
         if _same_rows(before, after):
             continue
         schema = _with_registry_fields(pq.read_schema(file).remove_metadata())
-        with RegistryWriter(file) as writer:
+        with _RollingPart(file, max_bytes) as writer:
             writer.write(_aligned(after, schema))
             for rows in _batches(file):
                 events = pc.invert(is_non_event(_strings(rows, "kind")))

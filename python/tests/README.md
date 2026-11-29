@@ -4643,6 +4643,32 @@ order, and a part whose rows do not change is not written. Three proofs:
   the three event rows in their order, `gone` removed; the
   two parts together are not stale.
 
+**Rolling a part over by its bytes.** With `max_bytes`, a part written
+anew is never written whole and then cut: it rolls over into a further part
+as soon as the bytes written to it reach the limit after a flushed row
+group, the first part keeping its name, every further one named from its
+own bytes. The proof uses the test package's registry in parts with its
+non-event part replaced by an empty `part_0000000000000.parquet` (so all
+27 non-event rows are new and go to it) and the event rows in
+`part_b.parquet`, row groups of 4 rows (the module's row-group size
+lowered for the test, so that rolling needs no corpus) and `max_bytes` 1,
+so that every flushed row group rolls. The folder then holds exactly 8
+files: `part_0000000000000.parquet` with the first 4 rows of
+`non_event_rows` in its order, 6 further parts holding 4, 4, 4, 4, 4 and 3
+rows, each a consecutive run of that order, their runs together the
+remaining 23 rows (the 27 rows of the literal list), and `part_b.parquet`
+with its bytes unchanged. Each further part's name is recomputed from the
+file on disk by an oracle apart from the module: the 13 characters
+between `part_` and `.parquet` are lowercase, and read back by `int` in
+base 36 they equal the file's SHA-256 digest (`hashlib`) divided by
+36^37, the first 13 of its 50 base-36 digits. A name that followed the rows rather than the bytes,
+or a part cut after being written, fails this. The registry is then not
+stale, and a second write leaves every file's bytes unchanged (rows stay
+in their parts; an unchanged part is not written). Without `max_bytes`
+the same package gets one part holding all 27 rows, the event part
+unchanged; `max_bytes` 0 is refused with `max_bytes must be positive, not
+0` before anything is written.
+
 A registry folder holding no Parquet file is refused with `the registry
 'registry/' is a folder holding no part to write the non-event rows
 into`, which the command prints after `timetoshare: `, exit 1. A registry

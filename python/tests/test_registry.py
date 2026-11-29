@@ -7,6 +7,7 @@ the registry command and version steps".
 from __future__ import annotations
 
 import copy
+import hashlib
 import shutil
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,7 @@ from timetoshare.tables import (  # noqa: E402
     PackageProblem,
     package_fixture_path,
     package_problems,
+    registry,  # noqa: E402
 )
 from timetoshare.tables.columns import REGISTRY_SCHEMA  # noqa: E402
 from timetoshare.tables.registry import (  # noqa: E402
@@ -812,6 +814,93 @@ def test_each_row_stays_in_its_part_and_a_new_one_goes_first(tmp_path: Path) -> 
         *EVENTS,
     ]
     assert stale_non_event_rows(root) == []
+
+
+FIRST_PART = "part_0000000000000.parquet"
+
+
+def _rolling_package(root: Path) -> Path:
+    """The registry in parts with an empty first part named as the package
+    writer names it, the event rows in ``part_b.parquet``."""
+    folder_package(root)
+    (root / "registry/part_a.parquet").unlink()
+    parquet(root / "registry" / FIRST_PART, [], REGISTRY, "Registry")
+    return root
+
+
+def _files(root: Path) -> dict[str, bytes]:
+    return {
+        file.name: file.read_bytes() for file in sorted((root / "registry").iterdir())
+    }
+
+
+def _named_from(name: str, content: bytes) -> bool:
+    """Whether ``name`` is ``part_``, the top 13 of the 50 base-36 digits of
+    the SHA-256 digest of ``content``, ``.parquet``: read back by ``int``'s
+    own base 36 and compared with the digest divided by 36^37."""
+    digest = int.from_bytes(hashlib.sha256(content).digest(), "big")
+    digits = name.removeprefix("part_").removesuffix(".parquet")
+    return (
+        name == f"part_{digits}.parquet"
+        and len(digits) == 13
+        and digits == digits.lower()
+        and int(digits, 36) == digest // 36**37
+    )
+
+
+def test_a_part_rolls_over_by_its_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(registry, "_ROW_GROUP_SIZE", 4)
+    root = _rolling_package(tmp_path)
+    events = (root / "registry/part_b.parquet").read_bytes()
+    assert write_non_event_rows(root, max_bytes=1) == root / "registry/"
+    order = non_event_rows(root).to_pylist()
+    files = _files(root)
+    assert len(files) == 8
+    assert files.pop("part_b.parquet") == events
+    first = files.pop(FIRST_PART)
+    assert pq.read_table(root / "registry" / FIRST_PART).to_pylist() == order[:4]
+    assert first
+    runs = {}
+    for name, content in files.items():
+        assert _named_from(name, content)
+        rows = pq.read_table(root / "registry" / name).to_pylist()
+        start = order.index(rows[0])
+        assert rows == order[start : start + len(rows)]
+        runs[start] = len(rows)
+    assert sorted(runs.items()) == [(4, 4), (8, 4), (12, 4), (16, 4), (20, 4), (24, 3)]
+    assert sorted(map(str, order)) == sorted(map(str, NON_EVENTS))
+    assert stale_non_event_rows(root) == []
+    written = _files(root)
+    write_non_event_rows(root, max_bytes=1)
+    assert _files(root) == written
+
+
+def test_without_max_bytes_a_part_is_written_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(registry, "_ROW_GROUP_SIZE", 4)
+    root = _rolling_package(tmp_path)
+    events = (root / "registry/part_b.parquet").read_bytes()
+    write_non_event_rows(root)
+    files = _files(root)
+    assert sorted(files) == [FIRST_PART, "part_b.parquet"]
+    assert files["part_b.parquet"] == events
+    assert (
+        pq.read_table(root / "registry" / FIRST_PART).to_pylist()
+        == non_event_rows(root).to_pylist()
+    )
+    assert len(non_event_rows(root)) == 27
+
+
+def test_max_bytes_must_be_positive(tmp_path: Path) -> None:
+    root = _rolling_package(tmp_path)
+    before = _files(root)
+    with pytest.raises(ValueError) as raised:
+        write_non_event_rows(root, max_bytes=0)
+    assert str(raised.value) == "max_bytes must be positive, not 0"
+    assert _files(root) == before
 
 
 EMPTY_FOLDER = (
