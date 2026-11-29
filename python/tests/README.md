@@ -3118,6 +3118,29 @@ extraction's are without fontTools. What proves them:
   no element's are no fault. Exactly these four problems come out, in the
   order of their rows, and they equal what the check of the whole table,
   read at once, gives.
+- **A MatchClaim table is checked batch by batch, with the same
+  problems.** A MatchClaim table may hold millions of rows, so its check
+  reads them in batches and carries from batch to batch only what a rule
+  compares across rows: the IDs, and, without a manifest, the axis of
+  each timeline's first coordinate cell. The proof is the registry's: a
+  folder of three parts of 6 rows each, in row groups of 4, read as the
+  package check reads it in exactly six batches of 4, 2, 4, 2, 4 and 2
+  rows, and checked without a manifest. Every row is a synchronous
+  MatchClaim `claim_<row>` from `note_<row>` on `clt_1` to `onset_<row>`
+  on `dpt_1`, its start anchor at `<row>` quarters (`fraction`) and
+  `<row>` samples (`int`), but for the faults: the ID `claim_1` at rows 1
+  and 13 (`duplicate_id` at 13, "the ID 'claim_1' is given twice");
+  `dpt_1`'s first cell at row 0 in `samples` (`int`), its cell at row 6,
+  the first of its batch and of its file, at `6.0` `seconds` (`float`)
+  (`axis_mismatch` at 6, column `start_anchor`, `coordinate_b`, "the
+  timeline 'dpt_1' has coordinates in samples (int) and in seconds
+  (float)"); and, a rule of one row read in the fifth batch, the
+  certainty `1.5` at row 11 (`invalid_certainty` at 11, "the certainty
+  1.5 lies outside [0, 1]"), which proves a batch's rows are numbered
+  from the rows before. Exactly these three problems come out, in the
+  order of their rows, and they equal what the check of the whole table,
+  read at once, gives; a check that dropped the IDs or the axes between
+  batches would miss the first two.
 - **The sentinels are reserved strings, read by `is_synchronous`.** An
   event ID column holds an event's ID or one of the two strings
   `timetoshare.tables` exports, `NOMATCH_SENTINEL` and `CHUNK_SENTINEL`

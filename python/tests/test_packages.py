@@ -43,6 +43,7 @@ from timetoshare.tables import (  # noqa: E402
     check_match_claims,
     check_registry,
     is_table_resource,
+    match_claim_problems,
     package_fixture_path,
     package_problems,
     read_table,
@@ -1783,3 +1784,89 @@ def test_the_fixture_files_are_the_scripts() -> None:
             ("note_7", 71, 64),
         )
     ]
+
+
+def _claim_row(row: int) -> dict[str, Any]:
+    """Row ``row`` of the MatchClaim folder the batch test reads."""
+    samples = {
+        "numerator": row,
+        "denominator": None,
+        "value": None,
+        "unit": "samples",
+        "number_type": "int",
+    }
+    seconds = {
+        "numerator": None,
+        "denominator": None,
+        "value": float(row),
+        "unit": "seconds",
+        "number_type": "float",
+    }
+    quarters = {
+        "numerator": row,
+        "denominator": 1,
+        "value": None,
+        "unit": "quarters",
+        "number_type": "fraction",
+    }
+    return {
+        **dict.fromkeys(MATCH_CLAIM_SCHEMA.names),
+        "id": f"claim_{1 if row == 13 else row}",
+        "timeline_a_id": "clt_1",
+        "timeline_b_id": "dpt_1",
+        "event_a_id": f"note_{row}",
+        "event_b_id": f"onset_{row}",
+        "is_synchronous": True,
+        "start_anchor": {
+            "coordinate_a": quarters,
+            "coordinate_b": seconds if row == 6 else samples,
+        },
+        "certainty": 1.5 if row == 11 else 1.0,
+    }
+
+
+def test_a_match_claim_table_is_checked_batch_by_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "match_claims"
+    folder.mkdir()
+    for part in range(3):
+        rows = [_claim_row(row) for row in range(6 * part, 6 * part + 6)]
+        pq.write_table(
+            pa.Table.from_pylist(rows, schema=MATCH_CLAIM_SCHEMA),
+            folder / f"part_{part}.parquet",
+            row_group_size=4,
+        )
+    files = table_files(folder)
+    schema = package_module._table_schema(
+        files, [pq.read_schema(file) for file in files], "MatchClaim"
+    )
+    monkeypatch.setattr(package_module, "_BATCH_ROWS", 4)
+    check = package_module._MatchClaimCheck(schema)
+    lengths = []
+    for batch in package_module._batches(files, schema, MATCH_CLAIM_SCHEMA.names):
+        lengths.append(len(batch))
+        check.feed(batch)
+    assert lengths == [4, 2, 4, 2, 4, 2]
+    expected = [
+        (
+            "axis_mismatch",
+            6,
+            ("start_anchor", "coordinate_b"),
+            "the timeline 'dpt_1' has coordinates "
+            "in samples (int) and in seconds (float)",
+        ),
+        (
+            "invalid_certainty",
+            11,
+            ("certainty",),
+            "the certainty 1.5 lies outside [0, 1]",
+        ),
+        ("duplicate_id", 13, ("id",), "the ID 'claim_1' is given twice"),
+    ]
+    found = check.problems()
+    assert [
+        (problem.code, problem.row, problem.column, problem.message)
+        for problem in found
+    ] == expected
+    assert found == match_claim_problems(read_table(folder, type="MatchClaim"))
