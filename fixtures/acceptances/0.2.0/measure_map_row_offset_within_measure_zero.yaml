@@ -38,6 +38,7 @@ manifest:
           next: ["5", "6", "7"]
           nominal_length: [4, 1]
           number: 2
+          offset_within_measure: null
           qstamp: [6, 1]
           start_repeat: true
           time_signature: "4/4"
@@ -325,4 +326,4 @@ manifest:
       regions: []
       unit: quarters
   timetoshare: "0.2.0"
-reason: "A row stating offset_within_measure 0 begins where its measure begins, as its source states (an mc_offset of 0); the value is accepted and kept as stated, apart from a row stating none, and a row omitted after it as its default successor states 0 too."
+reason: "A row stating offset_within_measure 0 begins where its measure begins, as its source states (an mc_offset of 0); the value is accepted and kept as stated, and the row after it (count 4) states null, no offset, which a row leaving the key out there would not: as the default successor of a row stating 0 it states 0 too."

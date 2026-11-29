@@ -864,7 +864,7 @@ def test_the_offset_zero_acceptance_is_canonical_and_validates() -> None:
     value = case["manifest"]
     rows = value["measure_maps"][0]["rows"]
     assert [row.get("offset_within_measure") for row in rows[:3]] == [[3, 1], 0, None]
-    assert "offset_within_measure" not in rows[2]
+    assert "offset_within_measure" in rows[2]
     timetoshare.validate(value)
     assert timetoshare.unknown_keys(value) == []
     assert timetoshare.manifest_warnings(value) == [
@@ -893,7 +893,8 @@ def test_a_stated_offset_of_zero_is_kept_as_written(offset: Any) -> None:
         assert rows[1]["offset_within_measure"] == offset
         assert type(rows[1]["offset_within_measure"]) is type(offset)
         assert rows[0]["offset_within_measure"] == [3, 1]
-        assert "offset_within_measure" not in rows[2]
+        assert "offset_within_measure" in rows[2]
+        assert rows[2]["offset_within_measure"] is None
 
 
 @pytest.mark.parametrize(

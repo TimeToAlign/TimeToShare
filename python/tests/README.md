@@ -792,13 +792,14 @@ otherwise (`0` as `[0, 1]`, `[0, 1]` as `0`). The acceptance case
 `{manifest, reason}` in canonical YAML, holds the manifest of the
 MeasureMap rejection cases in the complete form with `0` at the second
 row's `offset_within_measure` (its first row states `[3, 1]`, its third
-none). What proves it (`test_validate.py`): the file is what `dumps`
+null: no offset, which leaving the key out after a row stating 0 would not
+say). What proves it (`test_validate.py`): the file is what `dumps`
 writes of what `loads` reads; its manifest validates, reports no unknown
 key, and warns only `context_absent`, as every manifest without
 `@context`; and
 with `0` and with `[0, 1]` at that place the second row reads back with
 that very value (an integer stays an integer, a pair a pair), the first
-row's `[3, 1]` beside it and the third still without the key, from
+row's `[3, 1]` beside it and the third still keeping the key with null, from
 `minimal`, `complete`, `canonical_order` and from `loads` of the text
 `dumps` writes in each of the three serializations. The bound on the other
 side: `-1` at that place is one `schema` problem at the

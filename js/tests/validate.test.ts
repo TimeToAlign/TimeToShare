@@ -918,7 +918,7 @@ describe("a MeasureMap row's offset_within_measure", () => {
         .map((row) =>
           "offset_within_measure" in row ? compactJson(row.offset_within_measure as Json) : null,
         ),
-    ).toEqual(["[3,1]", "0", null]);
+    ).toEqual(["[3,1]", "0", "null"]);
     timetoshare.validate(value);
     expect(timetoshare.unknownKeys(value)).toEqual([]);
     expect(timetoshare.manifestWarnings(value)).toEqual([
@@ -940,7 +940,8 @@ describe("a MeasureMap row's offset_within_measure", () => {
       const rows = rowsOf(written);
       expect(compactJson(rows[1]?.offset_within_measure as Json)).toBe(offset);
       expect(compactJson(rows[0]?.offset_within_measure as Json)).toBe("[3,1]");
-      expect("offset_within_measure" in (rows[2] as JsonObject)).toBe(false);
+      expect("offset_within_measure" in (rows[2] as JsonObject)).toBe(true);
+      expect(compactJson(rows[2]?.offset_within_measure as Json)).toBe("null");
     }
   });
 

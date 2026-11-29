@@ -413,13 +413,14 @@ it, 0 included (the Python README's "What proves the rules" describes the
 acceptance case `measure_map_row_offset_within_measure_zero` under
 `fixtures/acceptances/0.2.0/`). The same file is read here
 (`validate.test.ts`): it is what `dumps` writes of what `loads` reads, its
-keys are `manifest` and `reason`, its rows state `[3, 1]`, `0` and no
-offset, and its manifest validates with no unknown key and the one warning
+keys are `manifest` and `reason`, its rows state `[3, 1]`, `0` and null
+(no offset, which leaving the key out after a row stating 0 would not
+say), and its manifest validates with no unknown key and the one warning
 `context_absent`. With `0` and with `[0, 1]` in the second row, the row
 reads back with that very value, as compact JSON spells it, from
 `minimal`, `complete`, `canonicalOrder` and from `loads` of the text
 `dumps` writes in each of the three serializations, the first row's
-`[3, 1]` beside it and the third still without the key; `-1` there is one
+`[3, 1]` beside it and the third still keeping the key with null; `-1` there is one
 `schema` problem at the `offset_within_measure` and `[-1, 4]` one at its
 member 0, each worded `-1 is less than the minimum of 0`, as in Python.
 A row states no offset with `offset_within_measure: null`, where leaving
