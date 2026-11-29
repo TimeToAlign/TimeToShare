@@ -2861,9 +2861,10 @@ development dependency; without it they are skipped, as the font
 extraction's are without fontTools. What proves them:
 
 - **The columns are the declared ones.** `MATCH_CLAIM_COLUMNS` names, in
-  this order, `timeline_a_id`, `timeline_b_id`, `start_anchor`,
-  `end_anchor`, `is_synchronous`, `provenance`, `certainty`,
-  `event_a_id`, `event_a_name`, `event_b_id`, `event_b_name`, `id`;
+  this order, `id`, `is_synchronous`, `nodes`, `certainty`,
+  `provenance`; `NODE_KEYS`, the members of a node (`NODE_TYPE`, the
+  items of `nodes`), `timeline_id`, `event_id`, `event_name`, `start`,
+  `end`, `parse_id`;
   `REGISTRY_COLUMNS` `id`,
   `kind`, `location`, `timeline_id`, `unit`, `number_type`, `start`,
   `duration`, `parse_id`, `locator`, `projection_of` (no
@@ -2881,10 +2882,7 @@ extraction's are without fontTools. What proves them:
   number is the struct `numerator`, `denominator` (int64), `value`
   (float64), the type of an event row's `start` and `duration`; a
   coordinate cell is a number followed by `unit`
-  and `number_type` (strings); an anchor the struct `coordinate_a`,
-  `coordinate_b`, its timelines the
-  row's `timeline_a_id` and `timeline_b_id` (an anchor cell holding the
-  timeline IDs as well is another type, `schema_violation`);
+  and `number_type` (strings), the type of a node's `start` and `end`;
   `projection_of` the struct `timeline_id`, `event_id`, the registry's
   last column; `locator` (`LOCATOR_TYPE`) a list of the struct `name`,
   `value` (strings), one item per step. The

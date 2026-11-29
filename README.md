@@ -2145,8 +2145,8 @@ tables hold together, a registry row and the content its `location`
 names, is checked by the package check ([Packages](#packages)). Each
 problem is a `TableProblem` of a `code`, a `row`
 (its index from 0, or `None` for the whole table), a `column` (a tuple
-path such as `("start_anchor", "coordinate_a")`, written
-`start_anchor.coordinate_a` below) and a `message`. A table missing a
+path such as `("nodes", 1, "start")`, written
+`nodes[1].start` below) and a `message`. A table missing a
 column of its type, or holding one of another type, is
 reported for those alone, column by column in the type's order; next, a
 table holding a null where its type allows none is reported for those
@@ -2203,28 +2203,30 @@ The MatchClaim table:
 | Rule | Code | Column | Message |
 | --- | --- | --- | --- |
 | A column of the type is missing, or of another type | `schema_violation` | the column, row `None` | `the table has no column '<name>'`, `the column '<name>' is <type>, not <type>` |
-| `timeline_a_id`, `timeline_b_id`, `is_synchronous`, `event_a_id`, `event_b_id` or `id` is null | `schema_violation` | the column | `'<name>' is null` |
+| `id`, `is_synchronous` or `nodes` is null | `schema_violation` | the column | `'<name>' is null` |
+| A node is null, else its `timeline_id`, else its `event_id`, node by node | `schema_violation` | `nodes[<i>]`, `nodes[<i>].timeline_id`, `nodes[<i>].event_id` | `'nodes[<i>]' is null`, `'nodes[<i>].timeline_id' is null`, `'nodes[<i>].event_id' is null` |
 | An ID is empty or holds a control character | `invalid_id` | `id` | `the ID is empty`, `the ID '<id>' holds a control character` |
-| An ID is a reserved string, `NOMATCH_SENTINEL` or `CHUNK_SENTINEL` (in an event ID column such a string is its sentinel) | `invalid_id` | `id` | `'<string>' is reserved for a sentinel` |
+| An ID is a reserved string, `NOMATCH_SENTINEL` or `CHUNK_SENTINEL` (in a node's `event_id` such a string is its sentinel) | `invalid_id` | `id` | `'<string>' is reserved for a sentinel` |
 | An ID repeats the ID of an earlier row | `duplicate_id` | `id` | `the ID '<id>' is given twice` |
-| A timeline names no timeline and no virtual timeline of the manifest | `unknown_timeline` | `timeline_a_id`, `timeline_b_id` | `the manifest has no timeline '<id>'` |
-| Both timelines are one | `claim_timelines` | `timeline_b_id` | `both sides are '<id>'` |
-| An event ID that is not a reserved string is empty or holds a control character | `invalid_id` | `event_a_id`, `event_b_id` | `the event ID is empty`, `the event ID '<id>' holds a control character` |
-| `CHUNK_SENTINEL` on a row that is not synchronous | `claim_events` | the side's `event_a_id` or `event_b_id`, A before B | `CHUNK_SENTINEL stands only on a synchronous MatchClaim` |
-| `NOMATCH_SENTINEL` on a synchronous row | `claim_events` | the side's `event_a_id` or `event_b_id`, A before B | `NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous` |
-| `NOMATCH_SENTINEL` on both sides | `claim_events` | `event_b_id` | `a NOMATCH MatchClaim names an event on its other side` |
-| A NOMATCH side has a name | `claim_events` | the side's `event_a_name` or `event_b_name` | `a NOMATCH side has no name` |
-| A NOMATCH has an anchor | `claim_anchors` | `start_anchor`, else `end_anchor` | `a NOMATCH MatchClaim has no anchors` |
-| A synchronous row has no start anchor | `claim_anchors` | `start_anchor` | `a synchronous MatchClaim has a start anchor` |
-| A conceptual row has an anchor | `claim_anchors` | `start_anchor`, else `end_anchor` | `a conceptual MatchClaim has no anchors` |
-| An end anchor has no start anchor | `claim_anchors` | `end_anchor` | `an end anchor needs a start anchor` |
-| A coordinate of an anchor (the start anchor's before the end anchor's, `coordinate_a` before `coordinate_b`) is null or malformed | `invalid_coordinate` | the cell, such as `start_anchor.coordinate_b` | a cell's message (below) |
+| A MatchClaim holds fewer than two nodes | `claim_nodes` | `nodes` | `a MatchClaim has at least two nodes, this one <count>` |
+| Then node by node, in their order: a node's timeline names no timeline and no virtual timeline of the manifest | `unknown_timeline` | `nodes[<i>].timeline_id` | `the manifest has no timeline '<id>'` |
+| A node's event ID that is not a reserved string is empty or holds a control character | `invalid_id` | `nodes[<i>].event_id` | `the event ID is empty`, `the event ID '<id>' holds a control character` |
+| `NOMATCH_SENTINEL` on a node of a synchronous MatchClaim | `claim_events` | `nodes[<i>].event_id` | `NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous` |
+| A NOMATCH node has a name | `claim_events` | `nodes[<i>].event_name` | `a NOMATCH node has no name` |
+| A second NOMATCH node on one timeline of a MatchClaim that is not synchronous | `claim_events` | the later node's `nodes[<i>].event_id` | `a second NOMATCH node on the timeline '<id>'` |
+| A NOMATCH node of a MatchClaim that is not synchronous has a coordinate | `claim_anchors` | `nodes[<i>].start`, else `nodes[<i>].end` | `a NOMATCH node has no coordinates` |
+| A CHUNK node has no start | `claim_anchors` | `nodes[<i>].start` | `the CHUNK node nodes[<i>] has no start` |
+| Another node of a synchronous MatchClaim has no start | `claim_anchors` | `nodes[<i>].start` | `a node of a synchronous MatchClaim has a start` |
+| A node has an end and no start | `claim_anchors` | `nodes[<i>].end` | `an end needs a start` |
+| A node's coordinate (its start before its end) is malformed | `invalid_coordinate` | the cell, such as `nodes[1].start` | a cell's message (below) |
 | Such a coordinate lies off its timeline's axis | `axis_mismatch` | the cell | an axis message (below) |
+| A node repeats an earlier node of its MatchClaim: the same timeline, event, start and end | `claim_nodes` | the later node, `nodes[<i>]` | `the node repeats nodes[<j>]` |
+| Then the whole MatchClaim: some nodes of a synchronous MatchClaim have an end, others none | `claim_anchors` | its first node without one, `nodes[<i>].end` | `the nodes of a synchronous MatchClaim have an end all or none` |
+| Every node of a MatchClaim that is not synchronous is NOMATCH | `claim_events` | `nodes` | `a NOMATCH MatchClaim names an event on one of its nodes` |
 | `certainty` lies outside [0, 1] | `invalid_certainty` | `certainty` | `the certainty <value> lies outside [0, 1]` |
 | A row's provenance is no provenance entry | `invalid_provenance` | `provenance` | `the provenance <pointer>: <problem>` |
 
-A cell's message names the first of: an anchor's coordinate that is null
-(`the coordinate is null`); a null `unit`, then a null `number_type`
+A cell's message names the first of: a null `unit`, then a null `number_type`
 (`the coordinate has no unit`, `the coordinate has no number_type`); a
 unit that is none of the format's (`'<unit>' is no unit`); a number type
 other than `int`, `float` and `fraction` (`'<number type>' is no number
@@ -2363,7 +2365,7 @@ open:
   package may hold a timeline of one ID, such as two layers stating the
   same score; they then share that timeline's event rows, and each is
   checked against them on its own axis. A MatchClaim belongs to every
-  manifest holding both its timelines.
+  manifest holding all its nodes' timelines.
 - **A file's metadata** states its type (`timetoshare:type`, such as
   `Registry`) and its format version (`timetoshare:version`). Nothing
   else of a file's metadata is read.
@@ -2405,7 +2407,7 @@ columns=None, type=None)` reads a table, a file or a folder of files, as one Arr
 table through `pyarrow.dataset`; `table_files(path)` lists a folder's
 files, sorted by code point. Given `timelines`, bare IDs, the reader
 keeps the rows of those timelines: an event's whose `timeline_id` is
-listed, a MatchClaim's either of whose timelines is, so that a check
+listed, a MatchClaim's any of whose nodes' timelines is, so that a check
 against the manifest sees a MatchClaim reaching outside it. Given `ids`,
 it keeps the rows whose `id` is listed, a filter `pyarrow.dataset`
 applies to the row groups of the files, so that a lookup of a few IDs
@@ -2645,8 +2647,8 @@ order:
    `unit`, `number_type`, `parse_id` and `projection_of` of the registry
    (read whole once, for these columns and its table check), `id` of the
    Parse table and of the pre-parsed
-   tables, and `id`, `timeline_a_id` and `timeline_b_id` of the
-   MatchClaim tables. The
+   tables, and `id` and `nodes` of the MatchClaim tables (of each node
+   its `timeline_id` and `parse_id`). The
    non-event rows are compared as `timetoshare registry --check` compares them, by
    one function, by `location`, resolved against the package root (so
    that `./bach.tts.yaml` and `bach.tts.yaml` are one
@@ -2681,17 +2683,17 @@ order:
 | A table of another type than `Registry`, `Parse` and `MatchClaim` holds no `id` column of strings without a null | `foreign_table` | the table's file or folder, `[]` | `the table '<path>' of type '<type>' has no 'id' column: a package's tables hold the registry, the Parse table, MatchClaim tables and pre-parsed tables of events keyed by 'id'` |
 | A table resource's URL names no table entry of its type, or leads outside the package | `unknown_table` | the manifest, the resource's `url` | `the resource '<id>' names '<url>', which is no table of the type <type> in the package` |
 | In the registry, an event, MatchClaim or parse ID held by an earlier row of these, or a manifest element's ID held by an earlier row of the same `location`; an event ID held twice among the rows of the pre-parsed tables, of every type and file; a MatchClaim ID held twice among the MatchClaims | `duplicate_id` | the later row's file and row, `id` | `the ID '<id>' is given twice, first in '<file>' at row <row>` (`the ID '<id>' is given twice at '<location>', first in …` for an element, `the event ID …` in the pre-parsed tables, `the MatchClaim ID …`) |
-| An event row's timeline, or a MatchClaim's either, column by column, is null, where the file holds the column as strings | `schema_violation` | the row, the column | `'<column>' is null` |
-| Such a timeline is held by no manifest | `unknown_timeline` | the row, the column | `no manifest of the package has the timeline '<id>'` |
-| An event row's timeline is listed by no manifest's `Registry` resource naming the registry, a MatchClaim's by no manifest's `MatchClaim` resource naming its table | `unlisted_timeline` | the row, the column | `the timeline '<id>' of '<manifest>' is listed by no resource of the type <type> naming this table` |
+| An event row's timeline is null, where the file holds the column as strings; a MatchClaim's node is null, else its timeline, node by node | `schema_violation` | the row, `timeline_id`, `nodes[<i>]` or `nodes[<i>].timeline_id` | `'timeline_id' is null`, `'nodes[<i>]' is null`, `'nodes[<i>].timeline_id' is null` |
+| Such a timeline is held by no manifest | `unknown_timeline` | the row, `timeline_id` or `nodes[<i>].timeline_id` | `no manifest of the package has the timeline '<id>'` |
+| An event row's timeline is listed by no manifest's `Registry` resource naming the registry, a MatchClaim node's by no manifest's `MatchClaim` resource naming its table | `unlisted_timeline` | the row, `timeline_id` or `nodes[<i>].timeline_id` | `the timeline '<id>' of '<manifest>' is listed by no resource of the type <type> naming this table` |
 | An event row states a unit and a number type the format admits that are not its timeline's in a manifest holding it, its root's axis, reported once per distinct axis | `axis_mismatch` | the row, `unit` where the units differ, else `number_type` | `a coordinate in <unit> (<number type>) on the timeline '<id>' in <unit> (<number type>)` |
-| An event row's `parse_id` names no row of the Parse table | `unknown_parse` | the row, `parse_id` | `no parse of the package has the ID '<id>'` |
+| An event row's `parse_id`, or a MatchClaim node's, names no row of the Parse table | `unknown_parse` | the row, `parse_id` or `nodes[<i>].parse_id` | `no parse of the package has the ID '<id>'` |
 | An event row's `location`, a relative reference, names no table entry of its `kind` (an absolute URI names a resource outside the package and is not checked) | `unknown_location` | the row, `location` | `the location '<location>' names no table of the type <kind> in the package` |
 | An event row's `location` names a table that holds no row of its `id` | `missing_content` | the row, `location` | `the table '<location>' holds no row of the ID '<id>'` |
 | A row of a pre-parsed table has an `id` no event row of the table's type has | `unregistered_id` | that table's file and row, `id` | `no event row of the type <type> in the registry has the ID '<id>'` |
 | A Projection row's `projection_of` names a timeline no manifest holds | `unknown_timeline` | the registry's row, `projection_of.timeline_id` | `no manifest of the package has the timeline '<id>'` |
 | A non-event row stands for nothing a manifest element, a MatchClaim or a parse gives at its `location`, or repeats an earlier non-event row there; its `kind` or `timeline_id` differs from what they give; or a row they give is missing, one problem per row | `stale_non_event_row` | the registry's file holding the row, at that row, or the registry itself for a missing row, row `None`; `id` for an extra or a missing row, else the differing column | `the registry holds the non-event row of the ID '<id>' at '<location>', which no manifest or table holds there`, `the non-event row of the ID '<id>' at '<location>' has the <column> <value>, not <value>`, `the registry lacks the non-event row of the ID '<id>' at '<location>'` |
-| No manifest holds both timelines of a MatchClaim | `claim_across_manifests` | the row, `timeline_b_id` | `no manifest of the package holds both the timeline '<id>' and the timeline '<id>'` |
+| Every timeline of a MatchClaim's nodes is held by a manifest of the package, but no one manifest holds them all | `claim_across_manifests` | the row, `nodes` | `no manifest of the package holds every timeline of the MatchClaim: '<id>', '<id>'` (each timeline once, in the order of the nodes) |
 
 In the message of a differing non-event row, each `<value>` is written as
 Python's `repr` writes it: a string in single quotes, a missing value

@@ -539,21 +539,27 @@ the timelines its table holds data for: `resource_1`, the MatchClaim
 table, names `clt_1`, `clt_2`, `dpt_1` and `cpt_1`; `resource_2`, the
 registry, names `clt_2`, `dpt_1` and `cpt_1`, the timelines its event
 rows lie on. The Parse table is named by the registry's rows, not by
-the manifest. The MatchClaim table holds 18 rows; an event ID column holds
+the manifest. The MatchClaim table holds 20 rows; a node's `event_id` holds
 an event's ID or a sentinel's reserved string, never a null: `claim_12` is
-a NOMATCH (`NOMATCH_SENTINEL` on its `dpt_1` side), `claim_11` a
-synchronous MatchClaim with `CHUNK_SENTINEL` on both sides (`dpt_1` and
-`cpt_1`, whose anchor joins the set of `claim_13`), its `dpt_1` side named
-`downbeat 3` (a CHUNK side may name the position it states), and `claim_16` an
-instant MatchClaim between `CHUNK_SENTINEL` on `cpt_1` (side A) and the
+a NOMATCH (`NOMATCH_SENTINEL` on its node on `dpt_1`), `claim_11` a
+synchronous MatchClaim with `CHUNK_SENTINEL` on both its nodes (`dpt_1` and
+`cpt_1`, whose anchor joins the set of `claim_13`), its node on `dpt_1` named
+`downbeat 3` (a CHUNK node may name the position it states), and `claim_16` an
+instant MatchClaim between `CHUNK_SENTINEL` on `cpt_1` (its first node) and the
 note at the quarter 1 of `clt_1`, whose anchor joins `claim_2`'s start into
 one potential MatchStamp; `claim_17` joins the note at the quarter 45/4 of
 `clt_1` and its Projection `projection_12` at the second 11.25 of `cpt_1`;
 `claim_18` is a NOMATCH stated from `inserted_1`, a Projection on `dpt_1`
 under the source's ID for a note the package does not hold
-(`NOMATCH_SENTINEL` on its `clt_1` side), which states no anchor.
+(`NOMATCH_SENTINEL` on its node on `clt_1`), which states no anchor;
+`claim_19` is a synchronous MatchClaim of three nodes on three timelines
+(`onset_6` at the second 12 of `cpt_1`, `note_15` at the quarter 12 of
+`clt_1`, `CHUNK_SENTINEL` at the sample 529200 of `dpt_1`), which gives
+its three pairs as anchors and one potential MatchStamp; `claim_20` is a
+MatchClaim that is not synchronous of two nodes on `clt_1` (`note_18` at
+the quarter 13 and `note_19` at the quarter 15), which gives no anchor.
 
-The registry holds 11 event rows, one per Projection, none where a side
+The registry holds 11 event rows, one per Projection, none where a node
 is CHUNK (a CHUNK is no Projection; the Projections keep their numbers, so
 `projection_6` and `projection_7` are not held), and each number type:
 ints on `dpt_1` (instants and one interval), a float instant and a float
@@ -678,6 +684,13 @@ order (`code`, `file` from the package's root, `row` in that file or null,
 | `unknown_location` | a score note's event row names `tables/Box/`, which `package.yaml` does not list, as its content's table | `unknown_location` |
 | `missing_content` | a score note's event row names the pre-parsed score notes, which hold no row of its ID | `missing_content` |
 | `unregistered_id` | a pre-parsed score note has an ID no event row of the registry has | `unregistered_id` |
+| `claim_of_one_node` | a MatchClaim of Bach's keeps one node | `claim_nodes` |
+| `claim_repeating_a_node` | a MatchClaim of Bach's holds its first node twice | `claim_nodes` |
+| `second_nomatch_on_a_timeline` | a MatchClaim of Bach's that is not synchronous states the absence of `note_2` twice on `dpt_1` | `claim_events`, `claim_nodes` |
+| `nomatch_with_coordinates` | a MatchClaim of Bach's that is not synchronous holds NOMATCH on `dpt_1` with a start | `claim_anchors` |
+| `end_on_some_nodes` | an interval MatchClaim of Handel's holds an end on its first node alone | `claim_anchors` |
+| `chunk_without_start` | a MatchClaim of Bach's holds CHUNK on `dpt_1` without a start | `claim_anchors` |
+| `unknown_node_parse` | a node of a MatchClaim of Bach's names `parse_9`, which the Parse table does not hold | `unknown_parse` |
 | `locator_twice` | two event rows of Bach's parse give the locator `[{name: row, value: "1"}]`, which the message writes `row=1` | `duplicate_locator` |
 | `registry_id_twice` | an onset of Handel's has the ID `claim_1`, a MatchClaim's | `duplicate_id` |
 | `non_event_row_with_a_position` | a non-event row states a position | `schema_violation` |
