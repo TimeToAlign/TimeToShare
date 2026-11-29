@@ -1114,6 +1114,9 @@ class _Check:
             (entry for entry in entries if entry.kind == "Registry"), None
         )
         self.parse = next((entry for entry in entries if entry.kind == "Parse"), None)
+        self.parses_unread = any(
+            kind == "Parse" and (url, kind) not in read for url, kind in listed
+        )
 
     def run(self) -> None:
         self._timelines()
@@ -1129,7 +1132,8 @@ class _Check:
         self._unknown(events, ("timeline_id",))
         self._unlisted(events, ("timeline_id",))
         self._axes(events)
-        self._parses(events, parses)
+        if not self.parses_unread:
+            self._parses(events, parses)
         located = self._locations(events)
         self._content(events, located, contents)
         self._stale(registry, claims, parses)
@@ -1483,7 +1487,9 @@ class _Check:
             )
 
     def _parses(self, events: pa.Table, parses: pa.Table) -> None:
-        """An event row's ``parse_id`` naming no parse."""
+        """An event row's ``parse_id`` naming no parse; not checked while a
+        Parse table listed is unread (``missing_file``, ``lfs_pointer``),
+        whose problem is then reported alone."""
         values = _array(events, "parse_id")
         unknown = pc.and_(
             pc.is_valid(values),

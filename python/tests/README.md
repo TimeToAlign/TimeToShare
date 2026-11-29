@@ -3556,7 +3556,13 @@ What proves them (`test_packages.py`, needs pyarrow):
   part; that first line padded to 1024 bytes, and a first line naming
   another version (`.../spec/v2`), are no pointer and are read as Parquet,
   raising `pyarrow.ArrowInvalid` as every other file that is no Parquet
-  file does (the check reports no unreadable file of another kind); a missing
+  file does (the check reports no unreadable file of another kind); the
+  Parse table a pointer gives `lfs_pointer` alone, at `[tables, 1, url]`
+  (`the file 'tables/parses.parquet' is a Git LFS pointer: …`), and the
+  Parse table missing gives `missing_file` alone, at the same place (`no
+  file lies at 'tables/parses.parquet' in the package`): while a listed
+  Parse table is unread no event row's `parse_id` is checked, so no
+  `unknown_parse` follows for want of its rows; a missing
   manifest (`missing_file`, `package.yaml`, `[manifests, 2, url]`, `no
   manifest lies at 'gone.yaml' in the package`), a missing folder
   (`missing_file`, `[tables, 4, url]`, `no folder lies at 'tables/Box/' in

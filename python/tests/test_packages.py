@@ -1023,6 +1023,32 @@ def test_a_part_that_is_a_git_lfs_pointer_leaves_its_table_unread(
     assert [problem["code"] for problem in _problems(directory)] == ["lfs_pointer"]
 
 
+def test_an_unread_parse_table_is_its_one_problem(tmp_path: Path) -> None:
+    pointed = _copied(tmp_path / "pointer")
+    (pointed / "tables" / "parses.parquet").write_bytes(POINTER)
+    assert _problems(pointed) == [
+        {
+            "code": "lfs_pointer",
+            "file": "package.yaml",
+            "row": None,
+            "path": ["tables", 1, "url"],
+            "message": "the file 'tables/parses.parquet' is a Git LFS pointer: "
+            "its content was not fetched; run git lfs pull",
+        }
+    ]
+    missing = _copied(tmp_path / "missing")
+    (missing / "tables" / "parses.parquet").unlink()
+    assert _problems(missing) == [
+        {
+            "code": "missing_file",
+            "file": "package.yaml",
+            "row": None,
+            "path": ["tables", 1, "url"],
+            "message": "no file lies at 'tables/parses.parquet' in the package",
+        }
+    ]
+
+
 def test_another_unreadable_parquet_file_is_no_pointer(tmp_path: Path) -> None:
     directory = _copied(tmp_path)
     part = directory / "tables" / "Note" / "part_b.parquet"
