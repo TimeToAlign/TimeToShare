@@ -3292,6 +3292,19 @@ extraction's are without fontTools. What proves them:
   `timeline_a_id`. A MatchClaim is its ID
   alone: a column the type does not declare takes no part, so a successor
   adding a `scope` column, or changing its values, breaks nothing.
+- **A claim of many nodes gives the anchors of its pairs.** Tables
+  written inline in `test_tables_anchors.py` pin the derivation over
+  `nodes`: a synchronous claim of three nodes on three timelines gives
+  exactly its three pairs as anchors, each stated by that claim alone,
+  and the same three anchors and the one potential MatchStamp that the
+  claim written as three two-node claims gives, so that a reader that
+  pairs only the first two nodes, or the first node with the others,
+  fails; an interval claim gives the anchor of its starts and the anchor
+  of its ends, never a start with an end; two nodes on one timeline (a
+  repeat) give no anchor between them, each pairs with the node of the
+  other timeline, and the three coordinates are one potential MatchStamp;
+  a claim that is not synchronous gives no anchor, whether its nodes hold
+  coordinates, hold none, or are NOMATCH.
 - **The derivation is checked against values written by hand.** The
   fixture's expected file (`expected.yaml`) is written in
   `scripts/emit_tables.py` as literal data, never computed by the

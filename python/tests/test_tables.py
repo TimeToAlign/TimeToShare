@@ -38,6 +38,8 @@ from timetoshare.tables import (  # noqa: E402
     MATCH_CLAIM_COLUMNS,
     MATCH_CLAIM_REQUIRED,
     MATCH_CLAIM_SCHEMA,
+    NODE_KEYS,
+    NODE_TYPE,
     NOMATCH_SENTINEL,
     NON_EVENT_KINDS,
     NUMBER_KEYS,
@@ -334,22 +336,22 @@ def put(*path: Any, value: Any) -> Callable[[list[dict]], None]:
 
 def test_the_match_claim_columns() -> None:
     assert MATCH_CLAIM_COLUMNS == (
-        "timeline_a_id",
-        "timeline_b_id",
-        "start_anchor",
-        "end_anchor",
-        "is_synchronous",
-        "provenance",
-        "certainty",
-        "event_a_id",
-        "event_a_name",
-        "event_b_id",
-        "event_b_name",
         "id",
+        "is_synchronous",
+        "nodes",
+        "certainty",
+        "provenance",
     )
-    anchor_type = MATCH_CLAIM_SCHEMA.field("start_anchor").type
-    assert [field.name for field in anchor_type] == ["coordinate_a", "coordinate_b"]
-    assert MATCH_CLAIM_SCHEMA.field("end_anchor").type == anchor_type
+    assert NODE_KEYS == (
+        "timeline_id",
+        "event_id",
+        "event_name",
+        "start",
+        "end",
+        "parse_id",
+    )
+    assert MATCH_CLAIM_SCHEMA.field("nodes").type == pa.list_(NODE_TYPE)
+    assert [field.name for field in NODE_TYPE] == list(NODE_KEYS)
 
 
 def test_the_registry_and_parse_columns() -> None:
@@ -412,7 +414,16 @@ _NUMBER = pa.struct(
     [("numerator", pa.int64()), ("denominator", pa.int64()), ("value", pa.float64())]
 )
 _COORDINATE = pa.struct([*_NUMBER, ("unit", pa.string()), ("number_type", pa.string())])
-_ANCHOR = pa.struct([("coordinate_a", _COORDINATE), ("coordinate_b", _COORDINATE)])
+_NODE = pa.struct(
+    [
+        ("timeline_id", pa.string()),
+        ("event_id", pa.string()),
+        ("event_name", pa.string()),
+        ("start", _COORDINATE),
+        ("end", _COORDINATE),
+        ("parse_id", pa.string()),
+    ]
+)
 _BELIEF = pa.struct([(key, pa.string()) for key in ("actor", "belief", "date", "note")])
 _PROVENANCE = pa.struct(
     [
@@ -432,19 +443,13 @@ def test_the_match_claim_schema_field_by_field() -> None:
     assert [
         (field.name, field.type, field.nullable) for field in MATCH_CLAIM_SCHEMA
     ] == [
-        ("timeline_a_id", pa.string(), True),
-        ("timeline_b_id", pa.string(), True),
-        ("start_anchor", _ANCHOR, True),
-        ("end_anchor", _ANCHOR, True),
-        ("is_synchronous", pa.bool_(), True),
-        ("provenance", _PROVENANCE, True),
-        ("certainty", pa.float64(), True),
-        ("event_a_id", pa.string(), True),
-        ("event_a_name", pa.string(), True),
-        ("event_b_id", pa.string(), True),
-        ("event_b_name", pa.string(), True),
         ("id", pa.string(), True),
+        ("is_synchronous", pa.bool_(), True),
+        ("nodes", pa.list_(_NODE), True),
+        ("certainty", pa.float64(), True),
+        ("provenance", _PROVENANCE, True),
     ]
+    assert NODE_TYPE == _NODE
 
 
 def test_the_registry_and_parse_schemas_field_by_field() -> None:
@@ -495,11 +500,12 @@ def test_the_column_types_are_published_as_data() -> None:
     assert sorted(document) == ["$id", "description", "tables", "types"]
     types = document["types"]
     assert sorted(types) == [
-        "anchor",
         "coordinate",
         "integrity",
         "locator",
         "locator_step",
+        "node",
+        "nodes",
         "number",
         "projection_of",
         "provenance",
@@ -508,11 +514,12 @@ def test_the_column_types_are_published_as_data() -> None:
         name: sorted(set(declared) - {"description"})
         for name, declared in types.items()
     } == {
-        "anchor": ["struct"],
         "coordinate": ["struct"],
         "integrity": ["struct"],
         "locator": ["list"],
         "locator_step": ["struct"],
+        "node": ["struct"],
+        "nodes": ["list"],
         "number": ["struct"],
         "projection_of": ["struct"],
         "provenance": ["schema"],
@@ -532,10 +539,15 @@ def test_the_column_types_are_published_as_data() -> None:
         ("unit", "string"),
         ("number_type", "string"),
     ]
-    assert members["anchor"] == [
-        ("coordinate_a", "coordinate"),
-        ("coordinate_b", "coordinate"),
+    assert members["node"] == [
+        ("timeline_id", "string"),
+        ("event_id", "string"),
+        ("event_name", "string"),
+        ("start", "coordinate"),
+        ("end", "coordinate"),
+        ("parse_id", "string"),
     ]
+    assert types["nodes"]["list"] == "node"
     assert members["projection_of"] == [
         ("timeline_id", "string"),
         ("event_id", "string"),
@@ -565,18 +577,11 @@ def test_the_column_types_are_published_as_data() -> None:
         for name, table in tables.items()
     }
     assert columns["MatchClaim"] == [
-        ("timeline_a_id", "string"),
-        ("timeline_b_id", "string"),
-        ("start_anchor", "anchor"),
-        ("end_anchor", "anchor"),
-        ("is_synchronous", "bool"),
-        ("provenance", "provenance"),
-        ("certainty", "float64"),
-        ("event_a_id", "string"),
-        ("event_a_name", "string"),
-        ("event_b_id", "string"),
-        ("event_b_name", "string"),
         ("id", "string"),
+        ("is_synchronous", "bool"),
+        ("nodes", "nodes"),
+        ("certainty", "float64"),
+        ("provenance", "provenance"),
     ]
     assert columns["Registry"] == [
         ("id", "string"),
@@ -608,25 +613,11 @@ def test_the_column_types_are_published_as_data() -> None:
         for name, table in tables.items()
     }
     assert required == {
-        "MatchClaim": [
-            "timeline_a_id",
-            "timeline_b_id",
-            "is_synchronous",
-            "event_a_id",
-            "event_b_id",
-            "id",
-        ],
+        "MatchClaim": ["id", "is_synchronous", "nodes"],
         "Registry": ["id", "kind"],
         "Parse": ["id", "parser", "parser_version", "minter", "id_length", "date"],
     }
-    assert MATCH_CLAIM_REQUIRED == (
-        "timeline_a_id",
-        "timeline_b_id",
-        "is_synchronous",
-        "event_a_id",
-        "event_b_id",
-        "id",
-    )
+    assert MATCH_CLAIM_REQUIRED == ("id", "is_synchronous", "nodes")
     assert REGISTRY_REQUIRED == ("id", "kind")
     assert REGISTRY_EVENT_REQUIRED == (
         "timeline_id",
@@ -688,8 +679,8 @@ def test_a_number_and_a_coordinate_cell() -> None:
         ("unit", "string"),
         ("number_type", "string"),
     ]
-    anchor_type = MATCH_CLAIM_SCHEMA.field("start_anchor").type
-    assert [field.type for field in anchor_type] == [COORDINATE_TYPE, COORDINATE_TYPE]
+    assert NODE_TYPE.field("start").type == COORDINATE_TYPE
+    assert NODE_TYPE.field("end").type == COORDINATE_TYPE
 
 
 @pytest.mark.parametrize(

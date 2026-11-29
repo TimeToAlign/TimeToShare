@@ -1,6 +1,7 @@
 """The derivation of AlignmentAnchors and potential MatchStamps, checked
 against the fixture's expected values, written by hand (see "From
-MatchClaims to anchors" in README.md)."""
+MatchClaims to anchors" in README.md), and over inline tables of claims
+of two and more nodes."""
 
 from __future__ import annotations
 
@@ -14,7 +15,9 @@ pq = pytest.importorskip("pyarrow.parquet")
 
 from timetoshare import BELIEF_STATES, DEFAULT_BELIEFS, loads  # noqa: E402
 from timetoshare.tables import (  # noqa: E402
+    CHUNK_SENTINEL,
     MATCH_CLAIM_SCHEMA,
+    NOMATCH_SENTINEL,
     AlignmentAnchor,
     TimelineCoordinate,
     alignment_anchors,
@@ -300,3 +303,129 @@ def test_a_believer_under_two_spellings_takes_the_most_critical_belief(
     assert [kept for kept in BELIEF_STATES if believed_rows(table, ACTOR, [kept])] == [
         absolute
     ]
+
+
+def _node(
+    timeline_id: str,
+    event_id: str,
+    start: int | None = None,
+    end: int | None = None,
+) -> dict[str, Any]:
+    """A node whose coordinates are ints in beats."""
+
+    def cell(value: int | None) -> dict[str, Any] | None:
+        if value is None:
+            return None
+        return {
+            "numerator": value,
+            "denominator": None,
+            "value": None,
+            "unit": "beats",
+            "number_type": "int",
+        }
+
+    return {
+        "timeline_id": timeline_id,
+        "event_id": event_id,
+        "event_name": None,
+        "start": cell(start),
+        "end": cell(end),
+        "parse_id": None,
+    }
+
+
+def _claims(*rows: tuple[str, bool, list[dict[str, Any]]]) -> Any:
+    return pa.Table.from_pylist(
+        [
+            {
+                "id": claim_id,
+                "is_synchronous": synchronous,
+                "nodes": nodes,
+                "certainty": None,
+                "provenance": None,
+            }
+            for claim_id, synchronous, nodes in rows
+        ],
+        schema=MATCH_CLAIM_SCHEMA,
+    )
+
+
+def _at(timeline_id: str, value: int) -> TimelineCoordinate:
+    return TimelineCoordinate(timeline_id, Fraction(value))
+
+
+def test_a_synchronous_claim_gives_an_anchor_per_pair_of_nodes() -> None:
+    # Three nodes on three timelines: three pairs, one anchor each; the
+    # same claim written as three two-node claims gives the same anchors.
+    many = _claims(
+        (
+            "claim_1",
+            True,
+            [_node("a", "e1", 1), _node("b", CHUNK_SENTINEL, 2), _node("c", "e3", 3)],
+        )
+    )
+    pairs = _claims(
+        ("claim_1", True, [_node("a", "e1", 1), _node("b", CHUNK_SENTINEL, 2)]),
+        ("claim_2", True, [_node("b", CHUNK_SENTINEL, 2), _node("c", "e3", 3)]),
+        ("claim_3", True, [_node("a", "e1", 1), _node("c", "e3", 3)]),
+    )
+    expected = [
+        AlignmentAnchor((_at("a", 1), _at("b", 2))),
+        AlignmentAnchor((_at("a", 1), _at("c", 3))),
+        AlignmentAnchor((_at("b", 2), _at("c", 3))),
+    ]
+    assert list(alignment_anchors(many).items()) == [
+        (anchor, ("claim_1",)) for anchor in expected
+    ]
+    assert list(alignment_anchors(pairs)) == expected
+    [stamp] = potential_matchstamps(many)
+    assert stamp.coordinates == (_at("a", 1), _at("b", 2), _at("c", 3))
+    assert stamp.alignment_anchors == tuple(expected)
+    assert stamp.match_claims == ("claim_1",)
+    assert [
+        (s.coordinates, s.alignment_anchors) for s in potential_matchstamps(pairs)
+    ] == [(stamp.coordinates, stamp.alignment_anchors)]
+
+
+def test_an_interval_claim_gives_the_anchors_of_its_starts_and_its_ends() -> None:
+    table = _claims(("claim_1", True, [_node("a", "e1", 1, 2), _node("b", "e2", 5, 7)]))
+    assert list(alignment_anchors(table)) == [
+        AlignmentAnchor((_at("a", 1), _at("b", 5))),
+        AlignmentAnchor((_at("a", 2), _at("b", 7))),
+    ]
+
+
+def test_two_nodes_on_one_timeline_give_no_anchor_between_them() -> None:
+    # A repeat: the timeline a holds two nodes, each paired with b alone;
+    # both join one potential MatchStamp through b.
+    table = _claims(
+        (
+            "claim_1",
+            True,
+            [_node("a", "e1", 1), _node("a", "e5", 9), _node("b", "e2", 4)],
+        )
+    )
+    assert list(alignment_anchors(table)) == [
+        AlignmentAnchor((_at("a", 1), _at("b", 4))),
+        AlignmentAnchor((_at("a", 9), _at("b", 4))),
+    ]
+    [stamp] = potential_matchstamps(table)
+    assert stamp.coordinates == (_at("a", 1), _at("a", 9), _at("b", 4))
+
+
+def test_a_claim_that_is_not_synchronous_gives_no_anchor() -> None:
+    table = _claims(
+        ("claim_1", False, [_node("a", "e1", 1), _node("b", "e2", 4)]),
+        (
+            "claim_2",
+            False,
+            [
+                _node("a", "e3"),
+                _node("b", NOMATCH_SENTINEL),
+                _node("c", NOMATCH_SENTINEL),
+            ],
+        ),
+        ("claim_3", False, [_node("a", "e4"), _node("b", "e5")]),
+    )
+    assert alignment_anchors(table) == {}
+    assert potential_matchstamps(table) == []
