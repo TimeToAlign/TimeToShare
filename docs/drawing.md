@@ -113,7 +113,8 @@ coordinate it shows, whatever its label's text (section 5.2). A drawing
 of an arranged block, one arranged by default included, also states its
 **arrangement**: its direction, its columns in the order they stand (for
 `horizontal`, the row), each column's items from the top, and the roots
-drawn once, line by line from the top and on each line from the left, or, where
+drawn once, column by column for `vertical`, line by line from the top
+and on each line from the left for `horizontal`, or, where
 `horizontal` is refused, the conflict, its
 groups, its roots and its reason (section 8.8, Drawn once). Canvas units become
 CSS pixels in SVG and points in TikZ (section 7).
@@ -4311,7 +4312,8 @@ the items of a column one under another in the item order:
   on a shared root stand in one column, and so, again and again, do the
   items of two columns whose stretches overlap on one;
 - in a block arranged `vertical`, two groups hanging on one shared root
-  stand in one column.
+  stand in one column, and so, again and again, do the items of two
+  columns hanging on one.
 
 Every other item stands in a column of its own, and a column stands in
 the item order where its first item stands. On each root a column hangs
@@ -4718,9 +4720,10 @@ the mode of all of them, beside the `display` that hides them:
 
 So by default a card draws the elisions stored for it and shortens
 nothing on its own; a rule setting `proportional` or `auto` lets it
-derive elisions. A root drawn once in an arranged block is cut by its
+derive elisions. `elision-mode` never reaches a shared root: drawn
+once in an arranged block, it derives no elisions and is cut by its
 arrangement instead, between its columns and shortly beyond the outer
-ones, whatever its mode (section 8.8, Drawn once).
+ones (section 8.8, Drawn once).
 
 Group elisions are never counted and never switched by a card's mode: an
 ancestor card draws the gaps carried into it in every mode, so a group
@@ -4985,21 +4988,27 @@ fourth with the defaults alone:
   left of the frame less `OL` = 103.70361328125.
   The gaps over `first` cut the rows of `piece` and `first`, that over
   `second` the rows of `piece` and `second`, each gap with one ellipsis.
-- The fixture `bundle_elided_layerit`, the card of the suite `clt_1`
-  (1616 quarters) behind the frame of `clt_8` "Clair de Lune mm. 1–6"
+- The fixture `bundle_elided_layerit` with `group_3` alone, its other
+  three groups removed. In the fixture itself all four groups hang on
+  the suite `clt_1`, a shared root, which the block, arranged by
+  default, draws once behind them, so that `clt_1` reads no
+  `elision-mode` and derives no elision (section 8.8, Drawn once); with
+  `group_3` alone, `clt_1` hangs one group and has an ancestor card
+  behind its frame. That card of `clt_1` (1616 quarters) lies behind the
+  frame of `clt_8` "Clair de Lune mm. 1–6"
   (27 at 0 in `clt_4` "Clair de Lune", 324 at 668): `x0` =
-  182.8037109375, the block's start (`n + N + G' + 8w`, `N` the width
-  134.8037109375 of `Passepied mm. 153–156`), `LA` = 23940.74074074074,
+  176.71826171875, the block's start (`n + N + G' + 8w`, `N` the width
+  128.71826171875 of `Clair de Lune recording`), `LA` = 23940.74074074074,
   `E` = 1589 and `r` = 0.016991818753933293, set by (a): the frame of
-  `clt_8` is `x0 + L + 8w + K + Q` = 622.8037109375 wide, its right edge the
+  `clt_8` is `x0 + L + 8w + K + Q` = 616.71826171875 wide, its right edge the
   outer chevron tip of `clt_1`'s ancestor line, and 171.5625 high as laid
   out before its rows align (drawn 191.5390625 high once they align on
   the card, section 8.3, the four movements forming one row there), so `zG`
-  = 1.6441777433512452 and `c` = 311.40185546875; `σ` = 175.8974609375,
+  = 1.6604016186356874 and `c` = 308.359130859375; `σ` = 175.8974609375,
   `N'` = 159.8974609375 being the width of the movements' row name cut to
   `Prelude, Menuet, Clair de L…` (section 6.6, Names), so `dl` =
-  487.29931640625, `dr` = 319.40185546875 and (b)'s terms are
-  0.023190563087691803 on the left and 0.029125271179000402 on the right.
+  484.256591796875, `dr` = 316.359130859375 and (b)'s terms are
+  0.0234980240325014 on the left and 0.029348272168286844 on the right.
   Depth 2 gives
   the pieces Prelude 0–356, Menuet 0–312, Clair de Lune 27–324 and
   Passepied 0–624, drawn `W` = 89.61611076148522, 78.53996224040277,
@@ -5012,8 +5021,9 @@ fourth with the defaults alone:
   14.81481481481569 and 14.814814814813872 of Clair de Lune, and
   59.259259259259125 on either side of Passepied, the gaps
   59.986481131855626, 48.91033261077412, 45.13437288767693 and
-  38.561405962287324 wide. In the card of `clt_1` behind the frame of
-  `clt_9` (Passepied mm. 153–156) the name labels `Menuet`
+  38.561405962287324 wide. With `group_4` alone instead, in the card
+  of `clt_1` behind the frame of `clt_9` (Passepied mm. 153–156) the
+  name labels `Menuet`
   (33.7763671875 wide) and `Clair de Lune` (59.431640625 wide) of the
   neighbouring gaps over Menuet and Clair de Lune would overlap as
   drawn, so `Clair de Lune` lies in drawn tier 2, one line below the
