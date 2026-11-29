@@ -1116,7 +1116,7 @@ export const schema = {
         },
         "offset_within_measure": {
           "$ref": "#/$defs/NumberNonnegative",
-          "description": "A TimeToShare extension: where this row begins inside its nominal measure, in quarter notes, as the source states it: above 0 when the row represents only part of that measure (an anacrusis, or one constituent of a split measure), 0 when the source states that the row begins where its measure begins. A stated value, 0 included, is kept as stated. Absent, the row states no offset; a reading then takes 0, but for the anacrusis convention of floating measures (FloatingMeasureMap)."
+          "description": "A TimeToShare extension: where this row begins inside its nominal measure, in quarter notes, as the source states it: above 0 when the row represents only part of that measure (an anacrusis, or one constituent of a split measure), 0 when the source states that the row begins where its measure begins. A stated value, 0 included, is kept as stated. Absent, the row states no offset; a reading then takes 0, but for two readings of floating measures (FloatingMeasureMap): the anacrusis convention for the first row, and a row that completes the bar the run before it leaves incomplete, read at that run's end."
         }
       },
       "anyOf": [
