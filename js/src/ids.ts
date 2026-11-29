@@ -39,19 +39,20 @@ import { clone, isJsonObject, type JsonObject, keysOf, objectFrom } from "./json
 export const HASH = "#";
 
 /**
- * The event ID of a NOMATCH side in a MatchClaim table: a MatchClaim that is
- * not synchronous states that the event of its other side has no counterpart
- * on this timeline. It is no event, holds no anchor, and no element has it as
- * its ID. Python's `timetoshare.tables.NOMATCH_SENTINEL` is the same string.
+ * The event ID of a NOMATCH node in a MatchClaim table: a MatchClaim that is
+ * not synchronous states that the events of its other nodes have no
+ * counterpart on this node's timeline. It is no event, holds no coordinate,
+ * and no element has it as its ID. Python's
+ * `timetoshare.tables.NOMATCH_SENTINEL` is the same string.
  */
 export const NOMATCH_SENTINEL = "NOMATCH_SENTINEL";
 
 /**
- * The event ID of a CHUNK side in a MatchClaim table: a synchronous MatchClaim
- * states a coordinate on this timeline, which holds no event for it; the
- * coordinate is the anchor's on this side. It is no event, and no element has
- * it as its ID. Python's `timetoshare.tables.CHUNK_SENTINEL` is the same
- * string.
+ * The event ID of a CHUNK node in a MatchClaim table: a synchronous MatchClaim
+ * states a coordinate on this node's timeline, which holds no event for it;
+ * the coordinate is the node's `start` (and `end`). It is no event, and no
+ * element has it as its ID. Python's `timetoshare.tables.CHUNK_SENTINEL` is
+ * the same string.
  */
 export const CHUNK_SENTINEL = "CHUNK_SENTINEL";
 
