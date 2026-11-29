@@ -951,11 +951,12 @@ def _claim_problems(
     of the manifest's, where one is given; its event ID is an ID or a
     sentinel's string; ``NOMATCH_SENTINEL`` stands only on a MatchClaim that
     is not synchronous, at most once per timeline, without a name and
-    without coordinates; a CHUNK node, on any MatchClaim, and every node of a
-    synchronous MatchClaim have a start; an end needs a start; each coordinate is one, on its timeline's axis; no
-    node repeats an earlier one (same timeline, event, start and end). Then
-    the whole MatchClaim: a synchronous one's nodes have an end all or none;
-    one that is not synchronous holds some node that is no NOMATCH."""
+    without coordinates; a CHUNK node, on any MatchClaim, and every node of
+    a synchronous MatchClaim have a start; an end needs a start; each
+    coordinate is one, on its timeline's axis; no node repeats an earlier
+    one (same timeline, event, start and end). Then the whole MatchClaim: a
+    synchronous one's nodes have an end all or none; one that is not
+    synchronous holds some node that is no NOMATCH."""
     nodes = _Nodes.of(table)
     few = _rows(pc.less(nodes.count, _int(2)))
     for row, count in zip(few, _at(nodes.count, few), strict=True):
