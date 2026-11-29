@@ -89,6 +89,7 @@ def test_a_case_reads_as_its_form_and_comes_back_as_expected(name: str) -> None:
     path = FILE_FORMS / name
     text = _text(path)
     assert file_form(text) == CASES[name]
+    assert file_form(text, loads(text)) == CASES[name]
     assert dumps_file(loads(text), file_form(text)) == _text(_expected(path))
 
 

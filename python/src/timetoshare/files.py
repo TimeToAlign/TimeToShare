@@ -38,7 +38,7 @@ class FileForm:
     serialization: Serialization
 
 
-def file_form(text: str) -> FileForm:
+def file_form(text: str, value: Any = None) -> FileForm:
     """Read the form of a manifest file off its text.
 
     The manifest is minimal when its minimal form writes the same canonical
@@ -53,12 +53,24 @@ def file_form(text: str) -> FileForm:
     value states some defaults and leaves out others is not minimal. The
     value is not validated.
 
+    Args:
+        text: The file's text.
+        value: The value :func:`~timetoshare.serialization.loads` read from
+            *text*, unchanged since, where the caller holds it: the text is
+            then not read again. ``None`` reads it.
+
     Raises:
         ValueError: If :func:`~timetoshare.serialization.loads` refuses the
             text, or canonical YAML cannot write its value.
         TypeError: If ``text`` is not a ``str``.
+
+    Examples:
+        >>> text = "timelines: []"
+        >>> file_form(text) == file_form(text, loads(text))
+        True
     """
-    value = loads(text)
+    if value is None:
+        value = loads(text)
     return FileForm(
         minimal=dumps(minimal(value)) == dumps(value),
         styling=isinstance(value, dict) and "graphical" in value,

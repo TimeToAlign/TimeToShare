@@ -33,7 +33,9 @@ and the same lists; so are the cases of several problems
    serialization and `serialization_of` names a text's.
    `file_form` infers how a manifest file writes its manifest and
    `dumps_file` writes a value back in that form, the same bytes as the
-   JavaScript package's `fileForm` and `dumpsFile`.
+   JavaScript package's `fileForm` and `dumpsFile`; handed the value
+   `loads` read from the text, `file_form` gives for every case the form it
+   reads off the text alone (a caller reading the text once loses nothing).
 6. Schema, fixture, font and catalogue accessors resolve package data
    independently of the working directory; the wheel and the sdist ship the
    schema document, the two specifications `docs/description.md` and
@@ -3078,6 +3080,18 @@ extraction's are without fontTools. What proves them:
   the manifest schema's `Descriptor` does not list (`SHA-3`) or with a
   digest in capitals (`00FF`), and a run without a source are each
   admitted, with no problem.
+- **A locator's key and its text are public, and the check's own.**
+  `timetoshare.tables` exports `locator_keys` and `locator_text`, the
+  functions the `duplicate_locator` check keys and words a locator with,
+  so a writer refusing a repeated locator keys it as the reader does. The
+  keys, written out by hand from the rule (each step's name and value,
+  each with its length before it, joined in order): `row=3` is `3:row1:3`,
+  `ab`/`c` is `2:ab1:c` and `a`/`bc` `1:a2:bc` (two keys), an empty list
+  the empty string, a null locator null, a null step `~`, a null value
+  `-`; a chunked column gives the keys of its chunks joined, a column of
+  nulls of the null type nulls, a column of strings is refused
+  (`TypeError`). `locator_text` writes `row=3, key=n12`, a null locator
+  `-`, a null step `-`.
 - **The sentinels are reserved strings, read by `is_synchronous`.** An
   event ID column holds an event's ID or one of the two strings
   `timetoshare.tables` exports, `NOMATCH_SENTINEL` and `CHUNK_SENTINEL`
