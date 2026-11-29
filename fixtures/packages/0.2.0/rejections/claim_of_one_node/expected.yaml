@@ -1,0 +1,8 @@
+problems:
+  -
+    code: claim_nodes
+    file: tables/MatchClaim/part_a.parquet
+    message: "a MatchClaim has at least two nodes, this one 1"
+    path: [nodes]
+    row: 1
+reason: "A MatchClaim of Bach's keeps one node; a MatchClaim has at least two."

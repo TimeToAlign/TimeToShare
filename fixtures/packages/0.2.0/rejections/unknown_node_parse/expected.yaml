@@ -1,0 +1,8 @@
+problems:
+  -
+    code: unknown_parse
+    file: tables/MatchClaim/part_a.parquet
+    message: "no parse of the package has the ID 'parse_9'"
+    path: [nodes, 1, parse_id]
+    row: 0
+reason: "A node of a MatchClaim of Bach's names parse_9, which the Parse table does not hold."

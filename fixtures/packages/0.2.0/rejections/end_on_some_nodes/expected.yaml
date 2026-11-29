@@ -1,0 +1,8 @@
+problems:
+  -
+    code: claim_anchors
+    file: tables/MatchClaim/part_a.parquet
+    message: "the nodes of a synchronous MatchClaim have an end all or none"
+    path: [nodes, 1, end]
+    row: 3
+reason: "An interval MatchClaim of Handel's holds an end on its first node alone; the nodes of a synchronous MatchClaim have an end all or none."

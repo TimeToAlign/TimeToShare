@@ -1,0 +1,14 @@
+problems:
+  -
+    code: claim_events
+    file: tables/MatchClaim/part_a.parquet
+    message: "a second NOMATCH node on the timeline 'dpt_1'"
+    path: [nodes, 2, event_id]
+    row: 1
+  -
+    code: claim_nodes
+    file: tables/MatchClaim/part_a.parquet
+    message: "the node repeats nodes[1]"
+    path: [nodes, 2]
+    row: 1
+reason: "A MatchClaim of Bach's that is not synchronous states the absence of note_2 twice on dpt_1; at most one NOMATCH node stands on a timeline."

@@ -1,0 +1,8 @@
+problems:
+  -
+    code: claim_anchors
+    file: tables/MatchClaim/part_a.parquet
+    message: "the CHUNK node nodes[1] has no start"
+    path: [nodes, 1, start]
+    row: 1
+reason: "A MatchClaim of Bach's holds CHUNK on dpt_1 without a start; a CHUNK node states a position."

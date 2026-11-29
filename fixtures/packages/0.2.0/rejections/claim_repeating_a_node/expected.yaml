@@ -1,0 +1,8 @@
+problems:
+  -
+    code: claim_nodes
+    file: tables/MatchClaim/part_a.parquet
+    message: "the node repeats nodes[0]"
+    path: [nodes, 2]
+    row: 1
+reason: "A MatchClaim of Bach's holds its first node twice."

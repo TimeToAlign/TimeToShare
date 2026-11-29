@@ -69,7 +69,9 @@ import pyarrow.parquet as pq
 
 from timetoshare import SCHEMA_VERSION, dumps, validate, validate_package, with_file_ids
 from timetoshare.tables import (
+    CHUNK_SENTINEL,
     MATCH_CLAIM_SCHEMA,
+    NOMATCH_SENTINEL,
     PARSE_SCHEMA,
     REGISTRY_SCHEMA,
     TYPE_METADATA_KEY,
@@ -493,6 +495,23 @@ def coordinate(value: Any, axis: tuple[str, str]) -> dict[str, Any]:
     return {**number(value, number_type), "unit": unit, "number_type": number_type}
 
 
+def node(
+    event: tuple[str, str],
+    start: dict[str, Any] | None,
+    end: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """A node of a MatchClaim: an event ``(timeline, event ID)`` and its
+    coordinates, read from no file (no parse)."""
+    return {
+        "timeline_id": event[0],
+        "event_id": event[1],
+        "event_name": None,
+        "start": start,
+        "end": end,
+        "parse_id": None,
+    }
+
+
 def claim(
     identifier: str,
     a: tuple[str, str],
@@ -500,26 +519,18 @@ def claim(
     start: tuple[dict[str, Any], dict[str, Any]],
     end: tuple[dict[str, Any], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """A synchronous MatchClaim between two events, of the aligner's provenance."""
-
-    def anchor(pair: tuple[dict[str, Any], dict[str, Any]] | None) -> Any:
-        return (
-            None if pair is None else {"coordinate_a": pair[0], "coordinate_b": pair[1]}
-        )
-
+    """A synchronous MatchClaim of two nodes, ``a`` then ``b``, each an event
+    with its coordinate of ``start`` and ``end``, of the aligner's
+    provenance."""
     return {
-        "timeline_a_id": a[0],
-        "timeline_b_id": b[0],
-        "start_anchor": anchor(start),
-        "end_anchor": anchor(end),
-        "is_synchronous": True,
-        "provenance": dict(PROVENANCE),
-        "certainty": 1.0,
-        "event_a_id": a[1],
-        "event_a_name": None,
-        "event_b_id": b[1],
-        "event_b_name": None,
         "id": identifier,
+        "is_synchronous": True,
+        "nodes": [
+            node(event, start[index], None if end is None else end[index])
+            for index, event in enumerate((a, b))
+        ],
+        "certainty": 1.0,
+        "provenance": dict(PROVENANCE),
     }
 
 
@@ -556,8 +567,8 @@ CLAIMS: list[dict[str, Any]] = [
         (coordinate(132300, SAMPLES), coordinate(3, QUARTERS)),
     ),
 ]
-"""The MatchClaim file, sorted by its two timelines and ID: Bach's, Handel's,
-then Bach's again, written in the other orientation."""
+"""The MatchClaim file: Bach's, Handel's, then Bach's again, its nodes
+written in the other order."""
 
 READ: dict[str, dict[str, list[str]]] = {
     BACH_FILE: {
@@ -1199,6 +1210,51 @@ def _projection_of_on_another_kind(package: Package) -> None:
     }
 
 
+def _claims(package: Package) -> list[dict[str, Any]]:
+    """The rows of the MatchClaim file, in their order."""
+    return package.tables[CLAIM_FILE][0]
+
+
+def _claim_of_one_node(package: Package) -> None:
+    del _claims(package)[1]["nodes"][1]
+
+
+def _claim_repeating_a_node(package: Package) -> None:
+    nodes = _claims(package)[1]["nodes"]
+    nodes.append(copy.deepcopy(nodes[0]))
+
+
+def _not_synchronous(package: Package) -> list[dict[str, Any]]:
+    """claim_2 made a claim that is not synchronous; its nodes."""
+    row = _claims(package)[1]
+    row["is_synchronous"] = False
+    return row["nodes"]
+
+
+def _second_nomatch(package: Package) -> None:
+    nodes = _not_synchronous(package)
+    for held in nodes:
+        held["start"] = None
+    nodes[1]["event_id"] = NOMATCH_SENTINEL
+    nodes.append(copy.deepcopy(nodes[1]))
+
+
+def _nomatch_with_coordinates(package: Package) -> None:
+    _not_synchronous(package)[1]["event_id"] = NOMATCH_SENTINEL
+
+
+def _end_on_some_nodes(package: Package) -> None:
+    _claims(package)[3]["nodes"][1]["end"] = None
+
+
+def _chunk_without_start(package: Package) -> None:
+    _claims(package)[1]["nodes"][1].update(event_id=CHUNK_SENTINEL, start=None)
+
+
+def _unknown_node_parse(package: Package) -> None:
+    _claims(package)[0]["nodes"][1]["parse_id"] = "parse_9"
+
+
 REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]]] = {
     "row_of_no_manifest": (
         _row_of_no_manifest,
@@ -1222,9 +1278,9 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
                 "claim_across_manifests",
                 CLAIM_FILE,
                 2,
-                ["timeline_b_id"],
-                "no manifest of the package holds both the timeline 'clt_1' and the "
-                "timeline 'dpt_2'",
+                ["nodes"],
+                "no manifest of the package holds every timeline of the MatchClaim: "
+                "'clt_1', 'dpt_2'",
             ),
         ],
     ),
@@ -1657,6 +1713,109 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
                 17,
                 ["projection_of"],
                 "'projection_of' is set on a row of the kind 'ScoreNote'",
+            ),
+        ],
+    ),
+    "claim_of_one_node": (
+        _claim_of_one_node,
+        "A MatchClaim of Bach's keeps one node; a MatchClaim has at least two.",
+        [
+            problem(
+                "claim_nodes",
+                CLAIM_FILE,
+                1,
+                ["nodes"],
+                "a MatchClaim has at least two nodes, this one 1",
+            ),
+        ],
+    ),
+    "claim_repeating_a_node": (
+        _claim_repeating_a_node,
+        "A MatchClaim of Bach's holds its first node twice.",
+        [
+            problem(
+                "claim_nodes",
+                CLAIM_FILE,
+                1,
+                ["nodes", 2],
+                "the node repeats nodes[0]",
+            ),
+        ],
+    ),
+    "second_nomatch_on_a_timeline": (
+        _second_nomatch,
+        "A MatchClaim of Bach's that is not synchronous states the absence of "
+        "note_2 twice on dpt_1; at most one NOMATCH node stands on a timeline.",
+        [
+            problem(
+                "claim_events",
+                CLAIM_FILE,
+                1,
+                ["nodes", 2, "event_id"],
+                "a second NOMATCH node on the timeline 'dpt_1'",
+            ),
+            problem(
+                "claim_nodes",
+                CLAIM_FILE,
+                1,
+                ["nodes", 2],
+                "the node repeats nodes[1]",
+            ),
+        ],
+    ),
+    "nomatch_with_coordinates": (
+        _nomatch_with_coordinates,
+        "A MatchClaim of Bach's that is not synchronous holds NOMATCH on dpt_1 "
+        "with a start; a NOMATCH node has no coordinates.",
+        [
+            problem(
+                "claim_anchors",
+                CLAIM_FILE,
+                1,
+                ["nodes", 1, "start"],
+                "a NOMATCH node has no coordinates",
+            ),
+        ],
+    ),
+    "end_on_some_nodes": (
+        _end_on_some_nodes,
+        "An interval MatchClaim of Handel's holds an end on its first node alone; "
+        "the nodes of a synchronous MatchClaim have an end all or none.",
+        [
+            problem(
+                "claim_anchors",
+                CLAIM_FILE,
+                3,
+                ["nodes", 1, "end"],
+                "the nodes of a synchronous MatchClaim have an end all or none",
+            ),
+        ],
+    ),
+    "chunk_without_start": (
+        _chunk_without_start,
+        "A MatchClaim of Bach's holds CHUNK on dpt_1 without a start; a CHUNK "
+        "node states a position.",
+        [
+            problem(
+                "claim_anchors",
+                CLAIM_FILE,
+                1,
+                ["nodes", 1, "start"],
+                "the CHUNK node nodes[1] has no start",
+            ),
+        ],
+    ),
+    "unknown_node_parse": (
+        _unknown_node_parse,
+        "A node of a MatchClaim of Bach's names parse_9, which the Parse table "
+        "does not hold.",
+        [
+            problem(
+                "unknown_parse",
+                CLAIM_FILE,
+                0,
+                ["nodes", 1, "parse_id"],
+                "no parse of the package has the ID 'parse_9'",
             ),
         ],
     ),

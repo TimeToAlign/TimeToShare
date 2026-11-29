@@ -1,0 +1,8 @@
+problems:
+  -
+    code: claim_anchors
+    file: tables/MatchClaim/part_a.parquet
+    message: "a NOMATCH node has no coordinates"
+    path: [nodes, 1, start]
+    row: 1
+reason: "A MatchClaim of Bach's that is not synchronous holds NOMATCH on dpt_1 with a start; a NOMATCH node has no coordinates."
