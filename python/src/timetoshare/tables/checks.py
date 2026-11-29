@@ -490,6 +490,19 @@ class _BatchedCheck:
     _SCHEMA: ClassVar[pa.Schema]
     """The columns of the table's type."""
 
+    _REQUIRED: ClassVar[tuple[str, ...]] = ()
+    """The columns of the table's type that no row leaves null."""
+
+    @classmethod
+    def problems_of(
+        cls, table: pa.Table, *args: Any, **kwargs: Any
+    ) -> list[TableProblem]:
+        """Every problem of a whole table: one check, made with ``args`` and
+        ``kwargs`` beside the table's schema, fed the table at once."""
+        check = cls(table.schema, *args, **kwargs)
+        check.feed(table)
+        return check.problems()
+
     def __init__(self, schema: pa.Schema) -> None:
         self.schema_problems = _schema_problems(schema.empty_table(), self._SCHEMA)
         """The problems of the schema; where there are any, no batch is read."""
@@ -542,8 +555,9 @@ class _BatchedCheck:
         return self._found.problems()
 
     def _null_problems(self, table: pa.Table) -> None:
-        """Add the nulls of a batch's rows to ``_nulls``."""
-        raise NotImplementedError
+        """Add the nulls of a batch's rows in the columns of ``_REQUIRED``
+        to ``_nulls``."""
+        _add_nulls(self._nulls, table, self._REQUIRED)
 
     def _check(self, table: pa.Table, offset: int) -> None:
         """Add the problems of a batch's rows, starting at row ``offset``,
@@ -1106,9 +1120,7 @@ def match_claim_problems(
     An actor holds one belief in a row; against a manifest, actors are
     compared as the IRIs they stand for under its ``@context``, so a compact
     and an absolute IRI of one actor are one actor, else as written."""
-    check = _MatchClaimCheck(table.schema, manifest)
-    check.feed(table)
-    return check.problems()
+    return _MatchClaimCheck.problems_of(table, manifest)
 
 
 class _MatchClaimCheck(_BatchedCheck):
@@ -1124,6 +1136,7 @@ class _MatchClaimCheck(_BatchedCheck):
     """
 
     _SCHEMA = MATCH_CLAIM_SCHEMA
+    _REQUIRED = MATCH_CLAIM_REQUIRED
 
     def __init__(
         self, schema: pa.Schema, manifest: Mapping[str, Any] | None = None
@@ -1132,9 +1145,6 @@ class _MatchClaimCheck(_BatchedCheck):
         self._value = manifest
         self._manifest: _Manifest | None = None
         self._axes: dict[Any, tuple[Any, Any]] = {}
-
-    def _null_problems(self, table: pa.Table) -> None:
-        _add_nulls(self._nulls, table, MATCH_CLAIM_REQUIRED)
 
     def _check(self, table: pa.Table, offset: int) -> None:
         if self._value is not None and self._manifest is None:
@@ -1329,13 +1339,9 @@ def registry_problems(
     stand for an event of another manifest than the one it is read for, so
     a package's reader gives them. Non-event rows are checked against the
     manifests by the package check."""
-    check = _RegistryCheck(
-        table.schema, manifest, projected_timelines=projected_timelines
+    return _RegistryCheck.problems_of(
+        table, manifest, projected_timelines=projected_timelines
     )
-    if check.schema_problems:
-        return check.schema_problems
-    check.feed(table)
-    return check.problems()
 
 
 class _RegistryCheck(_BatchedCheck):
@@ -1679,9 +1685,7 @@ def parse_problems(table: pa.Table) -> list[TableProblem]:
     spelling (``parameters`` in RFC 8785 JSON, ``date`` in UTC with ``Z``)
     and the algorithm and digest of an integrity are read as given and not
     checked."""
-    check = _ParseCheck(table.schema)
-    check.feed(table)
-    return check.problems()
+    return _ParseCheck.problems_of(table)
 
 
 class _ParseCheck(_BatchedCheck):
@@ -1689,9 +1693,7 @@ class _ParseCheck(_BatchedCheck):
     batches (:class:`_BatchedCheck`); nothing is carried but the IDs."""
 
     _SCHEMA = PARSE_SCHEMA
-
-    def _null_problems(self, table: pa.Table) -> None:
-        _add_nulls(self._nulls, table, PARSE_REQUIRED)
+    _REQUIRED = PARSE_REQUIRED
 
     def _check(self, table: pa.Table, offset: int) -> None:
         found = self._found

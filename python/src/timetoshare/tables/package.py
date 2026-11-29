@@ -1812,8 +1812,8 @@ class _Check:
         checks: Sequence[_BatchedCheck],
         owners: pa.Table | None = None,
     ) -> list[pa.Array]:
-        """Read an entry's rows batch by batch, in the columns its type
-        declares, and feed each check every row; with ``owners`` (a
+        """Read an entry's rows batch by batch, in the columns of the checks'
+        type, and feed each check every row; with ``owners`` (a
         ``timeline`` and the index of a ``check``), feed each check only the
         rows of each batch whose timeline (a MatchClaim's either) one of its
         owners names, in the table's order. Nothing is read where the schema
@@ -1830,7 +1830,7 @@ class _Check:
         ):
             return [_arange(0) for _ in checks]
         start = 0
-        for batch in _batches(entry.files, schema, _DECLARED[entry.kind].names):
+        for batch in _batches(entry.files, schema, checks[0]._SCHEMA.names):
             table = pa.Table.from_batches([batch])
             if owners is None:
                 for check in checks:
