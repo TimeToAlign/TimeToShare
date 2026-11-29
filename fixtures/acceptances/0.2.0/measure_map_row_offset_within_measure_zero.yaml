@@ -325,4 +325,4 @@ manifest:
       regions: []
       unit: quarters
   timetoshare: "0.2.0"
-reason: "A row stating offset_within_measure 0 begins where its measure begins, as its source states (an mc_offset of 0); the value is accepted and kept as stated, apart from a row stating none."
+reason: "A row stating offset_within_measure 0 begins where its measure begins, as its source states (an mc_offset of 0); the value is accepted and kept as stated, apart from a row stating none, and a row omitted after it as its default successor states 0 too."
