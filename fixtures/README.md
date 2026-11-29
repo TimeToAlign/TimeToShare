@@ -34,8 +34,8 @@ lie the expected RDF of the 4 statement fixtures under
 `fixtures/ids/` ([Minted ID vectors](#minted-id-vectors)), the package
 fixtures under `fixtures/packages/0.2.0/` ([The package
 fixtures](#the-package-fixtures)), 303 rejection
-cases, 19 warning cases, one table of acceptances and one accepted
-manifest under `fixtures/acceptances/0.2.0/` ([Acceptance
+cases, 19 warning cases, one table of acceptances and two accepted
+manifests under `fixtures/acceptances/0.2.0/` ([Acceptance
 cases](#acceptance-cases)) and
 one list of cases of several problems under `fixtures/precedence/0.2.0/`
 ([Cases of several problems](#cases-of-several-problems)).
@@ -1034,9 +1034,19 @@ refusal (`length_fraction_member_not_integral`), no row here.
 hand-authored in canonical YAML as `{manifest, reason}`, is an accepted
 manifest in the complete form: the MeasureMap of the rejection cases of
 MeasureMap rows, whose second row states `offset_within_measure` `0`
-beside a first row stating `[3, 1]` and a third stating none. Both
-validators accept it, and every reader and writer keeps the stated `0`
-as it is written, apart from an absent offset, which states none.
+beside a first row stating `[3, 1]` and a third stating `null`, no offset
+(leaving the key out there would state 0, the value of the default
+successor of a row stating 0). Both validators accept it, and every
+reader and writer keeps the stated `0` and the `null` as they are
+written.
+
+`fixtures/acceptances/<version>/measure_map_row_offset_within_measure_null_after_zero.yaml`,
+hand-authored in canonical YAML as `{manifest, reason}`, is an accepted
+manifest in the complete form whose MeasureMap has three full 4/4 bars:
+the first row states `offset_within_measure` `0`, the second leaves the
+key out and so states 0 as the default successor of the first, and the
+third states `null`, no offset. Both validators accept it, and every
+reader and writer keeps the absent key absent and the `null` as `null`.
 
 ## Warning cases
 

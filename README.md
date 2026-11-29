@@ -272,13 +272,18 @@ rows}`. A MeasureMap belongs to no timeline and is not drawn; its
 positions are quarters by definition, so it fits every timeline. `rows` is
 the [Measure Map standard](https://github.com/measure-map/specification)'s
 compressed row array, at least one row: an entry equal to the preceding
-entry's default successor is omitted. A row is the standard's Measure plus
+entry's default successor is omitted, the default successor keeping the
+preceding entry's `offset_within_measure` where that is 0 (a bar following
+one that begins on its downbeat begins on its own downbeat) and stating
+none otherwise; a row stating no offset after a row stating 0 therefore
+writes `offset_within_measure: null`. A row is the standard's Measure plus
 two extensions: `volta`, the pass a volta bracket is played in, an
 integer from 1, or a non-empty list of distinct such passes where the
 bracket stands for several (a bracket printed "1, 3" is `[1, 3]`), kept as
 written (no reader turns `1` into `[1]` or `[1]` into `1`), and `offset_within_measure`, where
 the row begins inside its nominal measure in quarter notes, as the source
-states it (a stated 0 is kept; absent, the source states none). Lengths are
+states it (a stated 0 is kept; `null` states none; absent, the row takes
+the default successor's value, as for every key it leaves out). Lengths are
 strictly positive, `qstamp` and `offset_within_measure` non-negative; exact Fraction pairs are
 permitted wherever the standard uses JSON numbers. A measure view's
 `measure_map` must name an entry of `measure_maps`, which both validators
@@ -4266,8 +4271,9 @@ The [fixture guide](fixtures/README.md) describes the generated manifests
 and the drawings, the hand-authored rejection cases, the warning cases,
 the acceptance table of own-axis values
 (`fixtures/acceptances/0.2.0/numbers.yaml`, [Values on a timeline's own
-axis](#values-on-a-timelines-own-axis)) and the accepted manifest of a
-MeasureMap row stating `offset_within_measure` 0.
+axis](#values-on-a-timelines-own-axis)) and the accepted manifests of
+MeasureMap rows stating `offset_within_measure` 0 and, after a row
+stating 0, `null`.
 Every accepted fixture is written in canonical YAML (`.yaml`), the complete
 form beside its minimal twin (`.minimal.yaml`). The manifests are emitted
 only by timetoalign through the catalogue of builders in
