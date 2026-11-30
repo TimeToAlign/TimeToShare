@@ -1200,7 +1200,10 @@ structure (the drawing specification, sections 8.1, 8.6 and 8.8):
 A tool may record the stacks from MatchClaims. A timeline is **drawn in**
 an item when it is the ungrouped root or the virtual timeline that is the
 item, or a member of the group that is the item, or lies below either at
-any depth; an ancestor card and a once card count for no item. Two items
+any depth, or is an ancestor of a member of that group and of no member of
+any other item (the ancestor card drawn behind that group's frame alone).
+An ancestor of members of two or more items counts for no item, nor does
+a once card. Two items
 are **linked** when one MatchClaim has nodes on timelines drawn in both; each connected component of linked items,
 two or more of them, is one stack, the items that hang on a root (the
 drawing specification, section 8.8) first, then the rest, each part in
