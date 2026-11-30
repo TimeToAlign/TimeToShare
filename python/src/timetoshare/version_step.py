@@ -55,7 +55,7 @@ import re
 import subprocess
 import tempfile
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from fractions import Fraction
 from functools import cache
@@ -1034,22 +1034,15 @@ def _rows(
                 f"{url} changed; tables of the type {kind} are not compared",
             )
         ]
-    try:
-        import pyarrow as pa
-        import pyarrow.parquet  # noqa: F401
-
-        from .tables import row_provenance  # noqa: F401
-    except ImportError:
+    missing = _without_pyarrow()
+    if missing is not None:
         return [
             Finding(
-                "changed_table",
-                UNDETERMINED,
-                path,
-                id,
-                f"{url} changed; comparing its rows needs pyarrow: pip install "
-                f'"timetoshare[tables]"',
+                "changed_table", UNDETERMINED, path, id, f"{url} changed; {missing}"
             )
         ]
+    import pyarrow as pa
+
     compared = {} if compared is None else compared
     key = (old_file, new_file, str(kind))
     if key not in compared:
@@ -1112,60 +1105,34 @@ def _claim_changes(old_file: Path, new_file: Path, kind: str) -> list[_RowChange
 
     old_table = _Columns(old_file, kind, as_stated=True)
     new_table = _Columns(new_file, kind, as_stated=True)
-    for table in (old_table, new_table):
-        if "id" not in table.names:
-            raise KeyError("the table has no column id")
-    old_names, new_names = old_table.names, new_table.names
-    old_ids, new_ids = old_table.column("id"), new_table.column("id")
-    pairs = _paired(_id_keys(old_ids), _id_keys(new_ids), "max")
+    pairs = _Pairs.of(old_table, new_table, lambda t: _id_keys(t.column("id")), "max")
     changes = [
         _RowChange("removed_row", "major", row, ())
-        for row in pairs.filter(pc.is_null(pairs.column("n"))).column("id").to_pylist()
+        for row in pairs.removed.column("id").to_pylist()
     ]
     changes += [
         _RowChange("added_row", "minor", row, ())
-        for row in pairs.filter(pc.is_null(pairs.column("o"))).column("id").to_pylist()
+        for row in pairs.added.column("id").to_pylist()
     ]
-    both = pairs.filter(
-        pc.and_(pc.is_valid(pairs.column("o")), pc.is_valid(pairs.column("n")))
-    )
-    taken_old = both.column("o").combine_chunks()
-    taken_new = both.column("n").combine_chunks()
-    held = {"old": old_names, "new": new_names}
-    rest = {
-        side: [n for n in names if n != "provenance"] for side, names in held.items()
-    }
-    everywhere = pa.repeat(pa.scalar(True), len(both))
-    nowhere = pa.repeat(pa.scalar(False), len(both))
+    old_names, new_names = old_table.names, new_table.names
+    rest = [n for n in old_names if n != "provenance"]
+    everywhere = pa.repeat(pa.scalar(True), len(pairs.ids))
+    nowhere = pa.repeat(pa.scalar(False), len(pairs.ids))
     # A row is a set of named cells: two rows naming other cells differ.
-    if set(rest["old"]) != set(rest["new"]):
+    if set(rest) != {n for n in new_names if n != "provenance"}:
         rest_changed = everywhere
     else:
-        rest_changed = _differs(
-            old_ids.take(taken_old), new_ids.take(taken_new), as_written=True
-        )
-        for name in rest["old"]:
-            if name == "id":
-                continue
-            rest_changed = pc.or_(
-                rest_changed,
-                _differs(
-                    old_table.column(name, taken_old),
-                    new_table.column(name, taken_new),
-                    as_written=True,
-                ),
-            )
-    del old_ids, new_ids
+        rest_changed = pairs.differing(old_table, new_table, rest, as_written=True)
     stated = ("provenance" in old_names, "provenance" in new_names)
     old_provenance = new_provenance = None
     if all(stated):
-        old_provenance = old_table.column("provenance", taken_old)
-        new_provenance = new_table.column("provenance", taken_new)
+        old_provenance = old_table.column("provenance", pairs.old)
+        new_provenance = new_table.column("provenance", pairs.new)
         provenance_changed = _differs(old_provenance, new_provenance, as_written=True)
     else:
         provenance_changed = everywhere if any(stated) else nowhere
     edited = pc.or_(rest_changed, provenance_changed)
-    ids = both.column("id").combine_chunks()
+    ids = pairs.ids
     for index in pc.indices_nonzero(pc.and_(edited, rest_changed)).to_pylist():
         changes.append(_RowChange("edited_row", "minor", ids[index].as_py(), ()))
     # Rows whose other cells are equal: a change of the beliefs alone is a patch.
@@ -1547,25 +1514,79 @@ _TEXT_ROWS = 65_536
 _ONE_FLOAT = 1.0
 
 
-def _paired(old_ids: Any, new_ids: Any, pick: str) -> Any:
-    """The rows of two states of a table paired by their keys: a table of
-    ``id``, ``o`` and ``n``, the row of the key in each state (null where
-    that state lacks it), the first (``pick="min"``) or the last
-    (``"max"``) row of a key; a row of a null key is in no pair."""
-    import pyarrow as pa
-    import pyarrow.compute as pc
+@dataclass(frozen=True)
+class _Pairs:
+    """The rows of two states of a table paired by their keys: ``removed``
+    (``id`` and ``o``, the earlier row) and ``added`` (``id`` and ``n``, the
+    later row), the keys one state lacks; ``ids``, the keys both hold, and
+    ``old`` and ``new``, their rows in each state."""
 
-    def indexed(ids: Any, name: str) -> Any:
-        keyed = pa.table({"id": ids, name: pa.array(range(len(ids)), pa.int64())})
-        keyed = keyed.filter(pc.is_valid(ids))
-        grouped = keyed.group_by("id", use_threads=False).aggregate([(name, pick)])
-        return pa.table(
-            {"id": grouped.column("id"), name: grouped.column(f"{name}_{pick}")}
+    removed: Any
+    added: Any
+    ids: Any
+    old: Any
+    new: Any
+
+    @classmethod
+    def of(
+        cls, old: _Columns, new: _Columns, keys: Callable[[_Columns], Any], pick: str
+    ) -> _Pairs:
+        """Two tables' rows paired by ``keys`` of each, the first
+        (``pick="min"``) or the last (``"max"``) row of a key; a row of a
+        null key is in no pair.
+
+        Raises:
+            KeyError: If a table has no column ``id``.
+        """
+        import pyarrow as pa
+        import pyarrow.compute as pc
+
+        for table in (old, new):
+            if "id" not in table.names:
+                raise KeyError("the table has no column id")
+
+        def indexed(ids: Any, name: str) -> Any:
+            keyed = pa.table({"id": ids, name: pa.array(range(len(ids)), pa.int64())})
+            keyed = keyed.filter(pc.is_valid(ids))
+            grouped = keyed.group_by("id", use_threads=False).aggregate([(name, pick)])
+            return pa.table(
+                {"id": grouped.column("id"), name: grouped.column(f"{name}_{pick}")}
+            )
+
+        pairs = indexed(keys(old), "o").join(
+            indexed(keys(new), "n"), "id", join_type="full outer"
+        )
+        o, n = pairs.column("o"), pairs.column("n")
+        both = pairs.filter(pc.and_(pc.is_valid(o), pc.is_valid(n)))
+        return cls(
+            pairs.filter(pc.is_null(n)).select(["id", "o"]),
+            pairs.filter(pc.is_null(o)).select(["id", "n"]),
+            both.column("id").combine_chunks(),
+            both.column("o").combine_chunks(),
+            both.column("n").combine_chunks(),
         )
 
-    return indexed(old_ids, "o").join(
-        indexed(new_ids, "n"), "id", join_type="full outer"
-    )
+    def differing(
+        self, old: _Columns, new: _Columns, names: Iterable[str], *, as_written: bool
+    ) -> Any:
+        """Whether each pair of rows differs in any of the columns ``names``
+        (:func:`_differs`), one column read at a time; a column a state lacks
+        is null in it."""
+        import pyarrow as pa
+        import pyarrow.compute as pc
+
+        length = len(self.ids)
+        changed = pa.repeat(pa.scalar(False), length)
+        for name in names:
+            kind = (old if name in old.names else new).schema.field(name).type
+            cells = [
+                table.column(name, rows)
+                if name in table.names
+                else pa.nulls(length, kind)
+                for table, rows in ((old, self.old), (new, self.new))
+            ]
+            changed = pc.or_(changed, _differs(*cells, as_written=as_written))
+        return changed
 
 
 @dataclass(frozen=True)
@@ -1580,43 +1601,24 @@ def _row_changes(old: _Columns, new: _Columns) -> list[_RowChange]:
     """The rows of two states of a table paired by ``id``: removed, added,
     or edited, each with its timelines (each row's ``timeline_id``); a
     column a state lacks is null in it."""
-    import pyarrow as pa
     import pyarrow.compute as pc
 
-    for table in (old, new):
-        if "id" not in table.names:
-            raise KeyError("the table has no column id")
-
-    pairs = _paired(old.strings("id"), new.strings("id"), "min")
+    pairs = _Pairs.of(old, new, lambda t: t.strings("id"), "min")
     changes: list[_RowChange] = []
     old_timelines = old.strings("timeline_id")
     new_timelines = new.strings("timeline_id")
-    for row in pairs.filter(pc.is_null(pairs.column("n"))).to_pylist():
+    for row in pairs.removed.to_pylist():
         timeline = old_timelines[row["o"]].as_py()
         changes.append(_RowChange("removed_row", "major", row["id"], (timeline,)))
-    for row in pairs.filter(pc.is_null(pairs.column("o"))).to_pylist():
+    for row in pairs.added.to_pylist():
         timeline = new_timelines[row["n"]].as_py()
         changes.append(_RowChange("added_row", "minor", row["id"], (timeline,)))
-    both = pairs.filter(
-        pc.and_(pc.is_valid(pairs.column("o")), pc.is_valid(pairs.column("n")))
-    )
-    taken_old = both.column("o").combine_chunks()
-    taken_new = both.column("n").combine_chunks()
-    changed = pa.repeat(pa.scalar(False), len(both))
     names = [n for n in old.names if n != "id"]
     names += [n for n in new.names if n != "id" and n not in names]
-    for name in names:
-        kind = (old if name in old.names else new).schema.field(name).type
-        cells = []
-        for table, taken in ((old, taken_old), (new, taken_new)):
-            if name in table.names:
-                cells.append(table.column(name, taken))
-            else:
-                cells.append(pa.nulls(len(both), kind))
-        changed = pc.or_(changed, _differs(*cells, as_written=False))
-    olds = old_timelines.take(taken_old)
-    news = new_timelines.take(taken_new)
-    ids = both.column("id").combine_chunks()
+    changed = pairs.differing(old, new, names, as_written=False)
+    olds = old_timelines.take(pairs.old)
+    news = new_timelines.take(pairs.new)
+    ids = pairs.ids
     for index in pc.indices_nonzero(changed).to_pylist():
         timelines = tuple(dict.fromkeys((news[index].as_py(), olds[index].as_py())))
         changes.append(_RowChange("edited_row", "minor", ids[index].as_py(), timelines))
