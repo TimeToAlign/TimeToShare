@@ -942,6 +942,7 @@ export type CompleteGraphical = {
   order: {
     [k: string]: Order;
   };
+  stacks: [Id, Id, ...Id[]][];
   timestamps: CompleteTimestamp[];
   matchstamps: CompleteMatchStamp[];
   elisions: CompleteElision[];
@@ -1898,7 +1899,7 @@ export interface TempoEntry {
   text?: string;
 }
 /**
- * How the manifest is drawn (`docs/drawing.md`): named styles, an ordered list of rules, the display order of each group's members, the band order of each timeline, the named timestamps, the named MatchStamps and the elisions. A rule selects drawn elements and sets presentation properties on them, either directly or by naming a style of `styles`; a name that `styles` does not hold sets nothing. Writers never reorder the rules or an order. An absent `graphical` object draws every element with the other style layers alone.
+ * How the manifest is drawn (`docs/drawing.md`): named styles, an ordered list of rules, the display order of each group's members, the band order of each timeline, the item order and the stacks of the manifest's block, the named timestamps, the named MatchStamps and the elisions. A rule selects drawn elements and sets presentation properties on them, either directly or by naming a style of `styles`; a name that `styles` does not hold sets nothing. Writers never reorder the rules or an order. An absent `graphical` object draws every element with the other style layers alone.
  *
  * This interface was referenced by `Manifest`'s JSON-Schema
  * via the `definition` "Graphical".
@@ -1920,6 +1921,10 @@ export interface Graphical {
   order?: {
     [k: string]: Order;
   };
+  /**
+   * The stacks of the manifest's block, each a list of the IDs of two or more of its items (its groups, its ungrouped roots and the virtual timelines no group names, each written as every ID is, `#` followed by the ID), top to bottom; an item lies in at most one stack (checked after the schema). The drawing stands the items of a stack one under another in the stack's order, in one column, whatever else the manifest holds, so that items whose timelines MatchClaims relate are drawn together without the MatchClaim table being read. Never reordered by a writer.
+   */
+  stacks?: [Id, Id, ...Id[]][];
   /**
    * The named timestamps, written in canonical order: by timeline (code point), then coordinate, then ID. Readers accept any order.
    */

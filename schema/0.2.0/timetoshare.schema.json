@@ -356,7 +356,7 @@
     },
     "Graphical": {
       "type": "object",
-      "description": "How the manifest is drawn (`docs/drawing.md`): named styles, an ordered list of rules, the display order of each group's members, the band order of each timeline, the named timestamps, the named MatchStamps and the elisions. A rule selects drawn elements and sets presentation properties on them, either directly or by naming a style of `styles`; a name that `styles` does not hold sets nothing. Writers never reorder the rules or an order. An absent `graphical` object draws every element with the other style layers alone.",
+      "description": "How the manifest is drawn (`docs/drawing.md`): named styles, an ordered list of rules, the display order of each group's members, the band order of each timeline, the item order and the stacks of the manifest's block, the named timestamps, the named MatchStamps and the elisions. A rule selects drawn elements and sets presentation properties on them, either directly or by naming a style of `styles`; a name that `styles` does not hold sets nothing. Writers never reorder the rules or an order. An absent `graphical` object draws every element with the other style layers alone.",
       "properties": {
         "styles": {
           "type": "object",
@@ -384,6 +384,18 @@
             "$ref": "#/$defs/Order"
           },
           "default": {}
+        },
+        "stacks": {
+          "type": "array",
+          "description": "The stacks of the manifest's block, each a list of the IDs of two or more of its items (its groups, its ungrouped roots and the virtual timelines no group names, each written as every ID is, `#` followed by the ID), top to bottom; an item lies in at most one stack (checked after the schema). The drawing stands the items of a stack one under another in the stack's order, in one column, whatever else the manifest holds, so that items whose timelines MatchClaims relate are drawn together without the MatchClaim table being read. Never reordered by a writer.",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "default": []
         },
         "timestamps": {
           "type": "array",

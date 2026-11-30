@@ -91,7 +91,7 @@ groups beside ungrouped timelines. The smallest manifest is
 | `@context` | no | the inline JSON-LD context: the format's terms and the prefixes the statements use; required where the manifest, a timeline or a region carries `statements` or `provenance`, and where any provenance entry uses a prefix, and warned of where absent (`context_absent`) ([Describing a manifest](#describing-a-manifest)) |
 | `statements` | no | property–value pairs about the manifest as a whole, among them the work it is about under `schema:about` ([Describing a manifest](#describing-a-manifest)) |
 | `provenance` | no | the annotations of those pairs, how each was made and who believes it, and candidate pairs, which are never stated ([Provenance and beliefs](#provenance-and-beliefs)) |
-| `graphical` | no | the styling of the manifest's drawing, its groups' display orders, its timelines' band orders, its named timestamps, its named MatchStamps and its elisions |
+| `graphical` | no | the styling of the manifest's drawing, its groups' display orders, its timelines' band orders, the item order and the stacks of its block, its named timestamps, its named MatchStamps and its elisions |
 | `$schema` | no | a string naming the schema, for editors; never read |
 
 A single timeline is a bundle of one root, and a group is a bundle of one
@@ -1020,7 +1020,7 @@ both forms.
 | MeasureMap (`measure_map`) | `name`: `null`; `meta`: `{}` |
 | layer of a metric map's meter or hypermeter (`metric_layer`) | `weight`: 1 |
 | group | `name`: `null`; `meta`: `{}` |
-| graphical | `styles`: `{}`; `rules`: `[]`; `order`: `{}`; `timestamps`, `matchstamps`, `elisions`: `[]` |
+| graphical | `styles`: `{}`; `rules`: `[]`; `order`: `{}`; `stacks`, `timestamps`, `matchstamps`, `elisions`: `[]` |
 | named timestamp (`timestamp`) | `matchstamp`, `groupstamp`: `false`; `display`: `["wedge", "name", "cross_section"]`, on a match timestamp `["cross_section"]` |
 | alignment anchor (`alignment_anchor`) | `display`: `["line"]` |
 | elision (`elision`) | `name`, `width`: absent (the timeline's name and the standard gap); `display`: `["ellipsis", "name"]` |
@@ -1077,7 +1077,7 @@ member of a group may name its zero and its known length as groupstamps
 (below), so that their lines cross the frame and the member's ancestor
 lines; the format requires nothing of the kind.
 
-`graphical` is `{styles?, rules?, order?, timestamps?, matchstamps?,
+`graphical` is `{styles?, rules?, order?, stacks?, timestamps?, matchstamps?,
 elisions?}`, at the manifest's top level only, never on a timeline: a
 timeline holds time, and what is graphical lies in this object. `styles`
 and `rules` style the drawing ([Drawing a manifest](#drawing-a-manifest));
@@ -1183,6 +1183,27 @@ too. A manifest holds no MatchClaim: MatchClaims lie in the MatchClaim
 table beside it ([The MatchClaim table](#the-matchclaim-table)), and
 `graphical` holds only the MatchStamps someone named from them, so that
 the manifest draws without the table.
+
+`stacks` lists the **stacks** of the manifest's block (default `[]`), each
+a list of the IDs of two or more of its items (the items of the item
+order above: groups, ungrouped roots, virtual timelines no group names),
+top to bottom, each item in at most one stack, every ID written as every
+ID is (`#` + ID), and never reordered by a writer. The items of a stack
+are drawn together, one under another in the stack's order, in one
+column, and a stack joins the items it holds into one connected
+structure (the drawing specification, sections 8.1, 8.6 and 8.8):
+
+```json
+"stacks": [["#EDM-alig", "#SCORE", "#EDM-orig", "#EDM-corr"]]
+```
+
+A tool may record the stacks from MatchClaims. Two items are **linked**
+when one MatchClaim has nodes on timelines drawn in both; each connected component of linked items,
+two or more of them, is one stack, the items that hang on a root (the
+drawing specification, section 8.8) first, then the rest, each part in
+drawing order. A tool records them once, when the MatchClaims are first
+loaded, and keeps them as written after that, so the drawing never reads
+the MatchClaim table: it reads the manifest alone.
 
 `elisions` lists the **elisions**, each `{id, timeline, start, end,
 name?, width?, display?}`: a stretch of the timeline `timeline` left out
@@ -1305,7 +1326,7 @@ timeline, a reading's `varies` a reading of the same metric map, the key
 of an address an oscillator ([Metric maps](#metric-maps)), a group's `members` name
 timelines of the manifest, a key of `graphical.order` a group, a
 timeline or the manifest itself, the entries of the manifest's item order
-items of its block, a named timestamp's `timeline` a timeline of the manifest, an
+and of its stacks items of its block, a named timestamp's `timeline` a timeline of the manifest, an
 elision's `timeline` a timeline of the manifest, a resource's `timelines`
 timelines of the manifest, and an alignment anchor's `timestamps` named
 timestamps. A MatchStamp's `match_claims`
@@ -1371,8 +1392,8 @@ flow-control elements, resources, FlowMaps, virtual timelines, metric
 maps, readings, oscillators, tempo maps, named timestamps
 (`#timestamp_1`), named MatchStamps, alignment anchors and elisions; and on
 the references: a group's `members`, the keys of
-`graphical.order`, the member IDs of a group's entry and the IDs of the
-manifest's item order, a named
+`graphical.order`, the member IDs of a group's entry, the IDs of the
+manifest's item order, the IDs of its stacks, a named
 timestamp's `timeline`, an elision's `timeline`, a resource's
 `timelines`, an alignment anchor's `timestamps`, an address's `id`, a
 selector's `within`, the `to` of a jump's destination, the `jump` and
@@ -1460,6 +1481,8 @@ stable code:
 | An entry of a display order is not a member of its group | `display_order` | the entry | `'<id>' is not a member of group '<group id>'` |
 | A member of a group is missing from its display order | `display_order` | the order | `member '<id>' of group '<group id>' is missing` |
 | An entry of the item order is not an item of the manifest's block | `item_order` | the entry | `'<id>' is not an item of the bundle '<manifest id>'` |
+| An entry of `graphical.stacks` is not an item of the manifest's block | `stack_item` | the entry | `'<id>' is not an item of the manifest's block` |
+| An item lies in more than one stack, or twice in one | `stack_item` | the later entry | `'<id>' is in more than one stack` |
 | An entry of a band order is neither `line` nor a facet | `band_order` | the entry | `'<entry>' is not 'line' or a facet, in the band order of '<id>'` |
 | `line` is missing from a band order | `band_order` | the order | `'line' is missing from the band order of '<id>'` |
 | A named timestamp's `timeline` names no timeline and no virtual timeline of the manifest | `timestamp_timeline` | the `timeline` | `'<id>' names no timeline or virtual timeline of this manifest` |
@@ -1522,7 +1545,9 @@ manifest's ID; members
 (member by member: dangling, nested); the entries of `graphical.order` in
 code-point order of their keys: an order's strangers first, in its order,
 then what it misses, a display order's members in the order of the group's
-`members` and a band order's `line` (an item order has strangers only); then the named timestamps, in array order, each its
+`members` and a band order's `line` (an item order has strangers only); then the
+entries of `graphical.stacks`, stack by stack and entry by entry, each
+either no item or an item met before; then the named timestamps, in array order, each its
 timeline, its coordinate, then whether it may be a groupstamp; then the
 elisions, in array order, each its timeline, then its start, its end
 against the timeline's length and its end against its start; then the

@@ -66,8 +66,9 @@ containers are the **boxes** of a drawing.
     drawn once (section 8.8, Drawn once); `order` is a list of the IDs of
     groups, ungrouped roots and placed virtual timelines, the order to
     take the items in. With `null`, a block where two or more groups hang
-    on one root is arranged `{"direction": "horizontal", "order": []}`,
-    and in every other block each item lies at its place.
+    on one root, or that holds a stack (section 8.1), is arranged by its
+    connected structures (section 8.8, Connected structures), and in
+    every other block each item lies at its place.
     Like every input here, an arrangement says where the drawing places
     things and is never part of the manifest;
   - `view`, the **view** `{width, height}`, the screen area the drawing
@@ -198,11 +199,12 @@ The object is optional; an absent `graphical` draws with the other layers alone.
 each a selector (`select`, section 2.3) and either a declaration or the name
 of a style in the same layer's `styles` (`set`). The order of the
 rules matters, so writers never reorder them. Every layer of section 1
-has this shape. The manifest's own `graphical` also holds `order`,
+has this shape. The manifest's own `graphical` also holds `order`, `stacks`,
 `timestamps`, `matchstamps` and `elisions`, which no other layer holds. `order` maps a group's ID to the
 display order of the group's members (section 8.1), the ID of a
 timeline or of a virtual timeline to its band order (section 6.4), and
-the manifest's own ID to the item order of its block (section 8.1).
+the manifest's own ID to the item order of its block (section 8.1);
+`stacks` lists the stacks of the block (section 8.1).
 
 `timestamps` is a list of **named timestamps** (default `[]`), each an
 object `{id, timeline, coordinate, name, display?, matchstamp?, groupstamp?}` naming one position of
@@ -3496,6 +3498,15 @@ root of unknown length is drawn with its reach at the shared end (section
   and its entry is skipped. A manifest `bundle_1` with the three
   ungrouped roots `first`, `second` and `third` and the entry
   `"#bundle_1": ["#third"]` draws `third`, `first`, `second`.
+  A **stack** is an entry of `graphical.stacks`, a list of two or more
+  items, top to bottom, each item in at most one stack. After the item
+  order, each stack gathers at the place of its earliest item in the
+  drawing order, its items consecutive there in the stack's order; a
+  stacked virtual timeline that `places` does not hold is skipped. The
+  ungrouped roots `first`, `second` and `third` and the group `g`, drawn
+  `g`, `first`, `second`, `third` without a stack, are drawn `g`,
+  `third`, `first`, `second` with the stack `["#g", "#third", "#first"]`,
+  and `third`, `first`, `g`, `second` with `["#third", "#first", "#g"]`.
   This is the block's **drawing order**; an arrangement takes the items in its own
   order instead (section 8.6).
 - **Frames.** Each group is a **frame**, a `frame` element: a rounded
@@ -4001,13 +4012,16 @@ So with `places` empty the items of a block without a shared root
 (below) lie one under the other, as an editor first shows them.
 
 **Arrangements.** An arrangement (section 1) takes the block's items in
-its own **item order**: the items its `order` names, each at its first
+its own order, **an arrangement's order**: the items its `order` names, each at its first
 mention, an ID that names no item passed over, and then every item it
-leaves out, in drawing order (section 8.1). A block with a **shared
-root**, a root that two or more groups hang on (section 8.8, Drawn
-once), and the arrangement `null` is arranged `horizontal` with an empty
-`order`, so in drawing order; an arrangement stated, `vertical`
-included, applies as stated. An arranged item takes no
+leaves out, in drawing order (section 8.1); the items of a stack then
+gather at the first of them, in the stack's order, as in drawing order.
+Below, "the item order" of an arranged block is the arrangement's order.
+A block with a **shared root**, a root that two or more groups hang on
+(section 8.8, Drawn once), or with a stack, and the arrangement `null`
+is arranged by its connected structures (section 8.8, Connected
+structures); an arrangement stated, `vertical` included, applies as
+stated. An arranged item takes no
 `x` and no `y` from `places`, which keeps them for when the block is
 not arranged; every other member of its place applies as above. The
 items stand in **columns**, one under another in each, every shared
@@ -4323,16 +4337,41 @@ the items of a column one under another in the item order:
   items of two columns whose stretches overlap on one;
 - in a block arranged `vertical`, two groups hanging on one shared root
   stand in one column, and so, again and again, do the items of two
-  columns hanging on one.
+  columns hanging on one;
+- in either, the items of a stack (section 8.1) stand in one column, and
+  two columns holding items of one stack merge.
 
 Every other item stands in a column of its own, and a column stands in
-the item order where its first item stands. On each root a column hangs
+the item order where its first item stands. A stacked item stands in its
+stack's column directly above or below the stack's other items, in the
+stack's order: the stack moves as one unit, side by side along a shared
+root included, its items consecutive among the column's items at the
+place of its first. Only its items that hang on a root have anchors; an
+ungrouped root's card or a placed virtual timeline's card in a stack
+anchors nothing and lies where the stack's order puts it. On each root a column hangs
 on, its **stretch** runs from the earliest start to the latest end of the
 stretches there of its groups, and its **anchor** is the anchor there of
 its first group hanging on it: the column lies on a shared root's line
 through that anchor alone, and its other groups hanging on the root
 stand below, each where its own stretch lies on the root (Horizontally
 first, below).
+
+*Connected structures.* Two items are **connected** when they hang on
+a common root or lie in one stack, and a **connected structure** is a
+maximal set of items connected to each other, again and again. The
+arrangement `null` of a block with a shared root or a stack (section
+8.6) arranges each connected structure on its own, its items in drawing
+order (section 8.1): side by side along its shared roots, as
+`horizontal` arranges a block holding that structure alone, where it has
+a shared root, and one under another, as `vertical` does, otherwise. The
+structures stand one under another in the drawing order of their first
+items, each the block's spacing below the largest bottom edge of the
+structures above it, their once cards and displayed ancestor cards
+included, shadows not counted, the first at the first item's default `y`
+(section 8.6). A structure whose row the rules below refuse is drawn
+`vertical`, and the drawing states why; the other structures keep their
+rows. An item connected to no other is a structure of its own and lies
+at its default `x`.
 
 *The rules.*
 
