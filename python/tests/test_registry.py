@@ -25,6 +25,8 @@ from timetoshare.tables import (  # noqa: E402
     PackageProblem,
     package_fixture_path,
     package_problems,
+    parse_problems,
+    read_table,
     registry,  # noqa: E402
 )
 from timetoshare.tables.columns import REGISTRY_SCHEMA  # noqa: E402
@@ -1369,6 +1371,39 @@ def test_a_parse_table_without_the_log_columns_passes(tmp_path: Path) -> None:
     root = _shared_copy(tmp_path)
     _rewrite_parses(root, lambda table: table.drop_columns(["log", "log_url"]))
     assert package_problems(root / "package.yaml") == []
+
+
+def test_parts_of_a_parse_folder_may_differ_in_the_log_columns(
+    tmp_path: Path,
+) -> None:
+    root = _shared_copy(tmp_path)
+    single = root / "tables" / "parses.parquet"
+    table = pq.read_table(single)
+    log = table.column("log")[0].as_py()
+    folder = root / "tables" / "Parse"
+    folder.mkdir()
+    metadata = table.schema.metadata
+    for name, part, dropped in (
+        ("part_a.parquet", table.slice(0, 1), ["log_url"]),
+        ("part_b.parquet", table.slice(1), ["log", "log_url"]),
+    ):
+        part = part.drop_columns(dropped).replace_schema_metadata(metadata)
+        pq.write_table(part, folder / name)
+    single.unlink()
+    package = yaml.safe_load((root / "package.yaml").read_text(encoding="utf-8"))
+    for entry in package["tables"]:
+        if entry["type"] == "Parse":
+            entry["url"] = "tables/Parse/"
+    (root / "package.yaml").write_text(dumps(package), encoding="utf-8")
+    write_non_event_rows(root)
+
+    for part in ("part_a.parquet", "part_b.parquet"):
+        assert parse_problems(pq.read_table(folder / part)) == []
+    assert package_problems(root / "package.yaml") == []
+    read = read_table(folder)
+    assert read.column("id").to_pylist() == ["parse_1", "parse_2", "parse_3"]
+    assert read.column("log").to_pylist() == [log, None, None]
+    assert "log_url" not in read.schema.names
 
 
 def test_a_log_column_of_another_type_is_refused_by_the_package_check(

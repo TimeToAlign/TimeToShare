@@ -3132,7 +3132,16 @@ extraction's are without fontTools. What proves them:
   `log` and `log_url` (the file a writer of an earlier table wrote) has
   no problem either, and rewritten with `log` as int64 it has exactly one,
   `schema_violation` at `tables/parses.parquet`, row `None`, `[log]`,
-  `the column 'log' is int64, not string`. Resolving `parse_1` gives its row with
+  `the column 'log' is int64, not string`. The parts of a folder may
+  differ in the two columns: the shared Parse table moved into a folder
+  `tables/Parse/` of two parts, `part_a.parquet` holding `parse_1` with
+  `log` but not `log_url` and `part_b.parquet` holding `parse_2` and
+  `parse_3` with neither (the package naming the folder and its
+  registry's non-event rows rewritten for it by `write_non_event_rows`),
+  leaves each part without a problem of its own and the package check
+  without one, and the folder read as one table
+  holds `log` (the log of `parse_1`, then null twice, for the rows of the
+  part that left it out) and no `log_url`, which no part holds. Resolving `parse_1` gives its row with
   `log` and `log_url` among its columns (`test_resolve.py`), and the
   same table without the two columns gives the row without them.
 - **A locator's key and its text are public, and the check's own.**
