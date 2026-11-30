@@ -2205,7 +2205,7 @@ The Parse table:
 
 | Rule | Code | Column | Message |
 | --- | --- | --- | --- |
-| A column of the type is missing, but `log` and `log_url`, which a table may lack, or a column is of another type | `schema_violation` | the column, row `None` | as in the MatchClaim table |
+| A column of the type other than `log` and `log_url` is missing, or a column is of another type | `schema_violation` | the column, row `None` | as in the MatchClaim table |
 | `id`, `parser`, `parser_version`, `minter`, `id_length` or `date` is null | `schema_violation` | the column | `'<name>' is null` |
 | An ID is empty, holds a control character or is a reserved string | `invalid_id` | `id` | as in the MatchClaim table |
 | An ID repeats the ID of an earlier row | `duplicate_id` | `id` | as in the MatchClaim table |
