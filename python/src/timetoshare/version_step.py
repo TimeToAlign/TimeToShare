@@ -48,6 +48,7 @@ them names.
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import re
@@ -1104,25 +1105,15 @@ def _claim_changes(old_file: Path, new_file: Path, kind: str) -> list[_RowChange
     """
     import pyarrow as pa
     import pyarrow.compute as pc
-    import pyarrow.parquet as pq
 
-    from .tables import read_table, row_provenance
-    from .tables.package import _table_schema, table_files
+    from .tables import row_provenance
 
-    def names_of(table: Path) -> list[str]:
-        files = table_files(table)
-        names = _table_schema(files, [pq.read_schema(f) for f in files], kind).names
-        if "id" not in names:
+    old_table, new_table = _Columns(old_file, kind), _Columns(new_file, kind)
+    for table in (old_table, new_table):
+        if "id" not in table.names:
             raise KeyError("the table has no column id")
-        return names
-
-    def column(table: Path, name: str) -> Any:
-        return (
-            read_table(table, columns=[name], type=kind).column(name).combine_chunks()
-        )
-
-    old_names, new_names = names_of(old_file), names_of(new_file)
-    old_ids, new_ids = column(old_file, "id"), column(new_file, "id")
+    old_names, new_names = old_table.names, new_table.names
+    old_ids, new_ids = old_table.column("id"), new_table.column("id")
     pairs = _paired(_id_keys(old_ids), _id_keys(new_ids), "max")
     changes = [
         _RowChange("removed_row", "major", row, ())
@@ -1154,16 +1145,16 @@ def _claim_changes(old_file: Path, new_file: Path, kind: str) -> list[_RowChange
             rest_changed = pc.or_(
                 rest_changed,
                 _differs(
-                    column(old_file, name).take(taken_old),
-                    column(new_file, name).take(taken_new),
+                    old_table.column(name, taken_old),
+                    new_table.column(name, taken_new),
                 ),
             )
     del old_ids, new_ids
     stated = ("provenance" in old_names, "provenance" in new_names)
     old_provenance = new_provenance = None
     if all(stated):
-        old_provenance = column(old_file, "provenance").take(taken_old)
-        new_provenance = column(new_file, "provenance").take(taken_new)
+        old_provenance = old_table.column("provenance", taken_old)
+        new_provenance = new_table.column("provenance", taken_new)
         provenance_changed = _differs(old_provenance, new_provenance)
     else:
         provenance_changed = everywhere if any(stated) else nowhere
@@ -1344,25 +1335,78 @@ def _same_bytes(old: Path, new: Path) -> bool:
     )
 
 
-def _registry_table(root: Path, path: str) -> Any:
-    from .tables import read_table
+class _Columns:
+    """A table, a file or a folder of parts, read one column at a time (as
+    :func:`~timetoshare.tables.read_table` reads it), its rows ``rows`` (all
+    where ``None``): the table never stands whole in memory.
 
-    return read_table(root / path, type="Registry")
+    Raises:
+        FileNotFoundError: If ``path`` is neither a file nor a folder.
+    """
+
+    def __init__(self, path: Path, kind: str, rows: Any = None) -> None:
+        import pyarrow.parquet as pq
+
+        from .tables.package import _table_schema, table_files
+
+        files = table_files(path)
+        self.path, self.kind, self.rows = path, kind, rows
+        self.schema = _table_schema(files, [pq.read_schema(f) for f in files], kind)
+        self.names: list[str] = self.schema.names
+        self._length = sum(pq.read_metadata(f).num_rows for f in files)
+
+    def __len__(self) -> int:
+        return self._length if self.rows is None else len(self.rows)
+
+    def column(self, name: str, rows: Any = None) -> Any:
+        """A column as one array, of the given ``rows`` of this table's rows
+        where given."""
+        from .tables import read_table
+
+        values = read_table(self.path, columns=[name], type=self.kind)
+        values = values.column(name).combine_chunks()
+        index = self.rows
+        if rows is not None:
+            index = rows if index is None else index.take(rows)
+        return values if index is None else values.take(index)
+
+    def strings(self, name: str) -> Any:
+        """A column of strings, null where the table lacks it or holds no
+        strings in it, as the package rules read it."""
+        import pyarrow as pa
+
+        if name in self.names and pa.types.is_string(self.schema.field(name).type):
+            return self.column(name)
+        return pa.nulls(len(self), pa.string())
+
+    def where(self, mask: Any) -> _Columns:
+        """The rows where ``mask`` holds."""
+        import pyarrow.compute as pc
+
+        kept = copy.copy(self)
+        rows = pc.indices_nonzero(mask)
+        kept.rows = rows if self.rows is None else self.rows.take(rows)
+        return kept
+
+    def read(self) -> _Columns:
+        """This table, every column read once, so that a table that cannot be
+        read raises here."""
+        for name in self.names:
+            self.column(name)
+        return self
 
 
-def _event_rows(registry: Any) -> Any:
+def _registry_table(root: Path, path: str) -> _Columns:
+    return _Columns(root / path, "Registry").read()
+
+
+def _event_rows(registry: _Columns) -> _Columns:
     """A registry's event rows: every row whose ``kind`` names no non-event row."""
     import pyarrow.compute as pc
 
     from .tables.checks import is_non_event
 
-    return registry.filter(pc.invert(is_non_event(_strings_of(registry, "kind"))))
-
-
-def _strings_of(table: Any, name: str) -> Any:
-    from .tables.package import _strings
-
-    return _strings(table, name)
+    return registry.where(pc.invert(is_non_event(registry.strings("kind"))))
 
 
 def _differs(old: Any, new: Any) -> Any:
@@ -1461,25 +1505,21 @@ class _RowChange:
     timelines: tuple[Any, ...]
 
 
-def _row_changes(
-    old: Any, new: Any, old_timelines: Any = None, new_timelines: Any = None
-) -> list[_RowChange]:
+def _row_changes(old: _Columns, new: _Columns) -> list[_RowChange]:
     """The rows of two states of a table paired by ``id``: removed, added,
-    or edited, each with its timelines (each row's, the
-    table's ``timeline_id`` unless given)."""
+    or edited, each with its timelines (each row's ``timeline_id``); a
+    column a state lacks is null in it."""
     import pyarrow as pa
     import pyarrow.compute as pc
 
     for table in (old, new):
-        if "id" not in table.column_names:
+        if "id" not in table.names:
             raise KeyError("the table has no column id")
 
-    pairs = _paired(_strings_of(old, "id"), _strings_of(new, "id"), "min")
+    pairs = _paired(old.strings("id"), new.strings("id"), "min")
     changes: list[_RowChange] = []
-    if old_timelines is None:
-        old_timelines = _strings_of(old, "timeline_id")
-    if new_timelines is None:
-        new_timelines = _strings_of(new, "timeline_id")
+    old_timelines = old.strings("timeline_id")
+    new_timelines = new.strings("timeline_id")
     for row in pairs.filter(pc.is_null(pairs.column("n"))).to_pylist():
         timeline = old_timelines[row["o"]].as_py()
         changes.append(_RowChange("removed_row", "major", row["id"], (timeline,)))
@@ -1492,14 +1532,14 @@ def _row_changes(
     taken_old = both.column("o").combine_chunks()
     taken_new = both.column("n").combine_chunks()
     changed = pa.repeat(pa.scalar(False), len(both))
-    names = [n for n in old.column_names if n != "id"]
-    names += [n for n in new.column_names if n != "id" and n not in names]
+    names = [n for n in old.names if n != "id"]
+    names += [n for n in new.names if n != "id" and n not in names]
     for name in names:
-        kind = (old if name in old.column_names else new).schema.field(name).type
+        kind = (old if name in old.names else new).schema.field(name).type
         cells = []
         for table, taken in ((old, taken_old), (new, taken_new)):
-            if name in table.column_names:
-                cells.append(table.column(name).combine_chunks().take(taken))
+            if name in table.names:
+                cells.append(table.column(name, taken))
             else:
                 cells.append(pa.nulls(len(both), kind))
         changed = pc.or_(changed, _differs(*cells))
@@ -2392,6 +2432,8 @@ def git_step(
         read: dict[tuple[str, str], bytes] = {}
         _materialise(root, old_ref, old_dir, read)
         _materialise(root, new_ref, new_dir, read)
+        # The table files are written out; their bytes are not held twice.
+        read.clear()
         report = tree_step(old_dir, new_dir)
         if not history:
             return report

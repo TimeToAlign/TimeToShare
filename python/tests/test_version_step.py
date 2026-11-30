@@ -759,6 +759,47 @@ def test_a_locator_is_compared_step_by_step(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        "registry_non_event_rows_only",
+        "registry_projection_moved",
+        "registry_row_added",
+        "registry_row_removed",
+    ],
+)
+def test_a_registry_of_parts_compares_like_its_file(tmp_path: Path, case: str) -> None:
+    pq = pytest.importorskip("pyarrow.parquet")
+    whole = registry_case(tmp_path / "whole", case)
+    old, new = registry_case(tmp_path / "parts", case)
+    for root, cut in ((old, 1), (new, 2)):
+        table = pq.read_table(root / "registry.parquet")
+        (root / "registry.parquet").unlink()
+        (root / "registry").mkdir()
+        for number, start in enumerate((0, cut)):
+            end = cut if number == 0 else len(table)
+            pq.write_table(
+                table.slice(start, end - start),
+                root / "registry" / f"part_{number}.parquet",
+            )
+        for name in ("score.tts.yaml", "package.yaml"):
+            text = (root / name).read_text(encoding="utf-8")
+            (root / name).write_text(
+                text.replace("registry.parquet", "registry/"), encoding="utf-8"
+            )
+    expected = [
+        Finding(
+            f.kind,
+            f.step,
+            f.path,
+            f.id,
+            f.detail.replace("registry.parquet", "registry/"),
+        )
+        for f in tree_step(*whole).findings
+    ]
+    assert list(tree_step(old, new).findings) == expected
+
+
 def test_a_row_listed_by_no_manifest_lies_at_the_package(tmp_path: Path) -> None:
     pytest.importorskip("pyarrow")
     old, new = registry_case(tmp_path, "registry_row_removed")

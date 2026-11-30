@@ -4422,6 +4422,16 @@ the earlier table whose earlier row differs (`claim_0100`). The findings
 equal a list written out in the test, kind, step, ID and detail, in
 report order.
 
+**A registry of parts.** A registry is read one column at a time, so a
+registry stored as a folder of Parquet parts must compare exactly as the
+same rows in one file. Each of the four registry cases
+(`registry_non_event_rows_only`, `registry_projection_moved`,
+`registry_row_added`, `registry_row_removed`), its `registry.parquet`
+split into a folder `registry/` of two parts (after the first row in the
+earlier state, after the second in the later) and its URLs rewritten to
+`registry/`, gives exactly the findings of the case as written, the URL
+in each detail rewritten alike.
+
 **Git.** `git_step` against a temporary repository: the step between two
 commits equals the step between their trees, the staged change is read
 from the index (a change left unstaged is not seen), and `HEAD` in a
