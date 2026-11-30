@@ -1,0 +1,8 @@
+problems:
+  -
+    code: claim_across_manifests
+    file: tables/MatchClaim/part_a.parquet
+    message: "no manifest of the package holds two of the timelines of the MatchClaim: 'clt_1', 'dpt_2', 'dpt_3'"
+    path: [nodes]
+    row: 5
+reason: "A third manifest, Corelli's, holds a performance dpt_3; a MatchClaim joins Bach's score, Handel's performance and Corelli's: no manifest holds two of its timelines, so it belongs to none."

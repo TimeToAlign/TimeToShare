@@ -2,7 +2,7 @@ problems:
   -
     code: claim_across_manifests
     file: tables/MatchClaim/part_a.parquet
-    message: "no manifest of the package holds every timeline of the MatchClaim: 'clt_1', 'dpt_2'"
+    message: "no manifest of the package holds two of the timelines of the MatchClaim: 'clt_1', 'dpt_2'"
     path: [nodes]
     row: 2
-reason: "A MatchClaim joins Bach's score and Handel's performance; a MatchClaim lies within one manifest."
+reason: "A MatchClaim joins Bach's score and Handel's performance; a MatchClaim belongs to a manifest holding two of its timelines."

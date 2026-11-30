@@ -948,9 +948,8 @@ def _claim_problems(
     MatchClaim and its certainty; ``seen`` as :func:`_mismatched`'s.
 
     A row holds at least two nodes. Each node, in turn: its timeline is one
-    of the manifest's, where one is given and the MatchClaim's nodes lie on
-    at most two distinct timelines (one on more is not yet assigned to
-    manifests, :func:`_on_many_timelines`); its event ID is an ID or a
+    of the manifest's, where one is given and the MatchClaim does not belong
+    to it (:func:`_belonging`); its event ID is an ID or a
     sentinel's string; ``NOMATCH_SENTINEL`` stands only on a MatchClaim that
     is not synchronous, at most once per timeline, without a name and
     without coordinates; a CHUNK node, on any MatchClaim, and every node of
@@ -981,7 +980,7 @@ def _claim_problems(
     if manifest is not None:
         unknown = _all(
             _not(pc.is_in(nodes.timeline, value_set=manifest.ids)),
-            _not(_on_many_timelines(nodes)),
+            _not(_belonging(nodes, manifest)),
         )
         nodes.add(
             found,
@@ -1110,21 +1109,29 @@ def _claim_problems(
         )
 
 
-def _on_many_timelines(nodes: _Nodes) -> pa.Array:
-    """Where a node's MatchClaim names three or more distinct timelines, a
-    null timeline naming none. Which manifests such a MatchClaim belongs to
-    is not yet assigned, so the check states nothing about it."""
-    named = pa.table({"row": nodes.row, "timeline": nodes.timeline}).filter(
-        pc.is_valid(nodes.timeline)
+def _belonging(nodes: _Nodes, manifest: _Manifest) -> pa.Array:
+    """Where a node's MatchClaim belongs to the manifest: the manifest holds
+    at least two of its distinct timelines, or the one timeline all its
+    nodes lie on; a null timeline names none. The other nodes of such a
+    MatchClaim may lie on timelines other manifests of a package hold."""
+    named = pa.table(
+        {
+            "row": nodes.row,
+            "timeline": nodes.timeline,
+            "held": pc.is_in(nodes.timeline, value_set=manifest.ids).cast(pa.int64()),
+        }
+    ).filter(pc.is_valid(nodes.timeline))
+    distinct = named.group_by(["row", "timeline", "held"]).aggregate([])
+    counted = distinct.group_by("row").aggregate(
+        [("timeline", "count"), ("held", "sum")]
     )
-    counted = (
-        named.group_by(["row", "timeline"])
-        .aggregate([])
-        .group_by("row")
-        .aggregate([("timeline", "count")])
+    held = pc.coalesce(counted["held_sum"], _int(0))
+    member = _any(
+        pc.greater_equal(held, _int(2)),
+        _all(pc.equal(counted["timeline_count"], _int(1)), pc.equal(held, _int(1))),
     )
-    many = counted.filter(pc.greater_equal(counted["timeline_count"], _int(3)))
-    return pc.is_in(nodes.row, value_set=many.column("row").combine_chunks())
+    rows = counted.column("row").filter(member)
+    return pc.is_in(nodes.row, value_set=rows.combine_chunks())
 
 
 def _node_cell_codes(cells: pa.Array, alike: pa.Array) -> pa.Array:
@@ -1345,16 +1352,18 @@ def match_claim_problems(
     """Every problem of a MatchClaim table, checked against a manifest (as
     read from its file, IDs written ``#``) where one is given.
 
-    A MatchClaim's ID is unique in the table, which belongs to one manifest:
-    given a manifest, each of a row's nodes' timelines is one of it, else
-    ``unknown_timeline``. The rule covers MatchClaims whose nodes lie on two
-    timelines (or one); a MatchClaim on three or more distinct timelines is
-    not yet assigned to manifests, and this rule checks nothing of it. A
-    file the manifests of a package share is read for one manifest by
-    filtering first (:func:`timetoshare.tables.read_table` with the
-    timelines its resource lists), which keeps a MatchClaim any of whose
-    nodes' timelines is listed, so that one of two timelines reaching
-    another manifest is refused.
+    A MatchClaim's ID is unique in the table. Given a manifest, a
+    MatchClaim belongs to it where the manifest holds at least two of its
+    distinct timelines, or the one timeline all its nodes lie on; the other
+    nodes of such a MatchClaim may lie on timelines another manifest of the
+    package holds (the package check refuses a timeline no manifest holds).
+    Each node of a MatchClaim that does not belong to the manifest names one
+    of its timelines, else ``unknown_timeline``. A file the manifests of a
+    package share is read for one manifest by filtering first
+    (:func:`timetoshare.tables.read_table` with the timelines its resource
+    lists), which keeps a MatchClaim any of whose nodes' timelines is
+    listed, so that one reaching another manifest without belonging to this
+    one is refused.
     An actor holds one belief in a row; against a manifest, actors are
     compared as the IRIs they stand for under its ``@context``, so a compact
     and an absolute IRI of one actor are one actor, else as written."""

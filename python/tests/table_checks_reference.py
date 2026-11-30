@@ -226,8 +226,11 @@ def _claim_problems(
         )
     absent: set[str] = set()
     seen: dict[tuple, int] = {}
-    # A MatchClaim on three or more timelines is not yet assigned to manifests.
-    assigned = len({node["timeline_id"] for node in nodes} - {None}) < 3
+    # A MatchClaim belongs to a manifest holding two of its timelines, or the
+    # one timeline of all its nodes; its other nodes may lie outside it.
+    distinct = {node["timeline_id"] for node in nodes} - {None}
+    held = distinct & set(axes.timelines or ())
+    assigned = not (len(held) >= 2 or (len(distinct) == 1 and held))
     for number, node in enumerate(nodes):
         timeline, event = node["timeline_id"], node["event_id"]
         start, end = node["start"], node["end"]

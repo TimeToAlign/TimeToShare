@@ -791,6 +791,32 @@ def _timeline_in_two_manifests(package: Package) -> None:
     package.registry.insert(6, non_event("dpt_1", "Timeline", HANDEL_FILE))
 
 
+def _three_node_claim(
+    identifier: str, third: tuple[str, str], at: int
+) -> dict[str, Any]:
+    """A synchronous MatchClaim of Bach's fourth note, its performance
+    and Handel's performance at its sample ``132300``, then a node on a
+    third timeline: a CHUNK, a position without an event, at sample ``at``."""
+    return {
+        "id": identifier,
+        "is_synchronous": True,
+        "nodes": [
+            node(("clt_1", "note_4"), coordinate(2, QUARTERS)),
+            node(("dpt_2", "projection_6"), coordinate(132300, SAMPLES)),
+            node(third, coordinate(at, SAMPLES)),
+        ],
+        "certainty": 1.0,
+        "provenance": dict(PROVENANCE),
+    }
+
+
+def _claim_on_three_timelines(package: Package) -> None:
+    _claims(package).append(
+        _three_node_claim("claim_6", ("dpt_1", CHUNK_SENTINEL), 88200)
+    )
+    package.registry.insert(14, non_event("claim_6", "MatchClaim", MATCH_CLAIMS))
+
+
 def _re_parsable_event(package: Package) -> None:
     package.insert_after(
         "projection_7",
@@ -944,6 +970,15 @@ ACCEPTANCES: dict[
         ],
         None,
     ),
+    "claim_on_three_timelines": (
+        _claim_on_three_timelines,
+        "A MatchClaim joins Bach's score and performance with Handel's "
+        "performance: it belongs to Bach's manifest, which holds two of its "
+        "timelines, and to Handel's not, which holds one; its node on "
+        "Handel's timeline is no problem of either manifest.",
+        None,
+        None,
+    ),
     "re_parsable_event": (
         _re_parsable_event,
         "An onset of Bach's parse has no pre-parsed content: its location "
@@ -1010,6 +1045,37 @@ def _claim_across_manifests(package: Package) -> None:
         ),
     )
     package.registry.insert(14, non_event("claim_6", "MatchClaim", MATCH_CLAIMS))
+
+
+CORELLI_FILE = "corelli.tts.yaml"
+
+
+def _claim_across_three_manifests(package: Package) -> None:
+    package.package["manifests"].append(
+        {"url": CORELLI_FILE, "media_type": "application/yaml"}
+    )
+    package.manifests[CORELLI_FILE] = {
+        "timetoshare": SCHEMA_VERSION,
+        "name": "Corelli",
+        "timelines": [{"id": "dpt_3", "unit": "samples", "length": 352800}],
+        "resources": [
+            {
+                "id": "resource_1",
+                "type": "MatchClaim",
+                "timelines": ["dpt_3"],
+                "url": MATCH_CLAIMS,
+                "media_type": PARQUET,
+            }
+        ],
+    }
+    package.registry[4:4] = [
+        non_event("dpt_3", "Timeline", CORELLI_FILE),
+        non_event("resource_1", "Resource", CORELLI_FILE),
+    ]
+    _claims(package).append(
+        _three_node_claim("claim_6", ("dpt_3", CHUNK_SENTINEL), 44100)
+    )
+    package.registry.insert(16, non_event("claim_6", "MatchClaim", MATCH_CLAIMS))
 
 
 def _column_in_two_types(package: Package) -> None:
@@ -1272,15 +1338,31 @@ REJECTIONS: dict[str, tuple[Callable[[Package], None], str, list[dict[str, Any]]
     "claim_across_manifests": (
         _claim_across_manifests,
         "A MatchClaim joins Bach's score and Handel's performance; a MatchClaim "
-        "lies within one manifest.",
+        "belongs to a manifest holding two of its timelines.",
         [
             problem(
                 "claim_across_manifests",
                 CLAIM_FILE,
                 2,
                 ["nodes"],
-                "no manifest of the package holds every timeline of the MatchClaim: "
-                "'clt_1', 'dpt_2'",
+                "no manifest of the package holds two of the timelines of the "
+                "MatchClaim: 'clt_1', 'dpt_2'",
+            ),
+        ],
+    ),
+    "claim_across_three_manifests": (
+        _claim_across_three_manifests,
+        "A third manifest, Corelli's, holds a performance dpt_3; a MatchClaim "
+        "joins Bach's score, Handel's performance and Corelli's: no manifest "
+        "holds two of its timelines, so it belongs to none.",
+        [
+            problem(
+                "claim_across_manifests",
+                CLAIM_FILE,
+                5,
+                ["nodes"],
+                "no manifest of the package holds two of the timelines of the "
+                "MatchClaim: 'clt_1', 'dpt_2', 'dpt_3'",
             ),
         ],
     ),

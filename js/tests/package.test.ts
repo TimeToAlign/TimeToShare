@@ -65,6 +65,7 @@ describe("validatePackage", () => {
 
   it("names the accepted packages", () => {
     expect(accepted).toEqual([
+      "claim_on_three_timelines",
       "external_location",
       "external_table_entry",
       "re_parsable_event",
@@ -79,6 +80,7 @@ describe("validatePackage", () => {
       "axis_mismatch",
       "chunk_without_start",
       "claim_across_manifests",
+      "claim_across_three_manifests",
       "claim_of_one_node",
       "claim_repeating_a_node",
       "column_in_two_types",

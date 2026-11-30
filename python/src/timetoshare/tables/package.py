@@ -654,12 +654,11 @@ def package_problems(path: str | os.PathLike[str]) -> list[PackageProblem]:
       that the registry lacks, by location and ID (a missing row). A
       manifest or table that could not be read gives no row and has none
       compared;
-    - ``claim_across_manifests``: a MatchClaim whose nodes lie on two
-      timelines, both held by manifests of the package, but which belongs
-      to none of them (:meth:`_Check._claim_manifests`). The rule covers
-      claims on two timelines; claims on more are not yet assigned to
-      manifests by the check, which reports neither this nor the table
-      check's ``unknown_timeline`` for their nodes outside a manifest.
+    - ``claim_across_manifests``: a MatchClaim each of whose nodes lies on
+      a timeline a manifest of the package holds, but which belongs to none
+      of them: a MatchClaim belongs to each manifest holding at least two
+      of its distinct timelines, one whose nodes all lie on one timeline to
+      each manifest holding it (:meth:`_Check._claim_manifests`).
 
     These read the identifying columns of each table, column by column, and
     no other. Last, the table checks: of the registry
@@ -1908,13 +1907,11 @@ class _Check:
         """The manifests each MatchClaim belongs to, as pairs of its position
         among the claims (``claim``) and a manifest's index (``manifest``).
 
-        The current rule, kept here alone so that it changes in one place: a
-        MatchClaim belongs to each manifest holding every timeline its nodes
-        name (for a claim of two nodes, both of its timelines); a node whose
-        timeline is null names none. The rule covers MatchClaims whose nodes
-        lie on two timelines (or one); a MatchClaim on three or more distinct
-        timelines is not yet assigned by the check, which reports nothing of
-        its membership (:meth:`_across`)."""
+        The rule, kept here alone so that it changes in one place: a
+        MatchClaim belongs to each manifest holding at least two of its
+        distinct timelines; one whose nodes all lie on one timeline belongs
+        to each manifest holding that timeline. A node whose timeline is
+        null names none."""
         named = nodes.filter(pc.is_valid(nodes.column("timeline_id")))
         pairs = named.group_by(["claim", "timeline_id"]).aggregate([])
         wanted = pairs.group_by("claim").aggregate([("timeline_id", "count")])
@@ -1927,38 +1924,32 @@ class _Check:
             .aggregate([("timeline_id", "count_distinct")])
             .join(wanted, keys="claim", join_type="inner")
         )
-        whole = pc.equal(
-            holding.column("timeline_id_count_distinct"),
-            holding.column("timeline_id_count"),
+        count = holding.column("timeline_id_count_distinct")
+        member = pc.or_(
+            pc.greater_equal(count, _int(2)),
+            pc.equal(holding.column("timeline_id_count"), _int(1)),
         )
-        return holding.filter(whole).select(["claim", "manifest"])
+        return holding.filter(member).select(["claim", "manifest"])
 
     def _across(self, claims: pa.Table, nodes: pa.Table) -> None:
-        """A MatchClaim whose nodes lie on two timelines, both held by
-        manifests of the package, but which belongs to none of them
-        (:meth:`_claim_manifests`); one on three or more distinct timelines
-        is not yet assigned, and none is reported."""
+        """A MatchClaim each of whose nodes lies on a timeline some manifest
+        of the package holds, but which belongs to no manifest
+        (:meth:`_claim_manifests`). A manifest's table check may report a
+        node of a MatchClaim on a timeline outside it (``unknown_timeline``);
+        that is not repeated for a MatchClaim reported here, nor for one
+        belonging to a manifest, whose nodes may lie on timelines other
+        manifests hold."""
         timelines = _array(nodes, "timeline_id")
         unheld = pc.invert(pc.is_valid(self._owners(timelines)))
         claim = _array(nodes, "claim")
         loose = claim.filter(_held(pc.or_(unheld, pc.is_null(timelines))))
-        counted = (
-            nodes.filter(pc.is_valid(timelines))
-            .group_by(["claim", "timeline_id"])
-            .aggregate([])
-            .group_by("claim")
-            .aggregate([("timeline_id", "count")])
-        )
-        many = counted.filter(
-            pc.greater_equal(counted["timeline_id_count"], _int(3))
-        ).column("claim")
         order = _arange(len(claims))
         member = self._claim_manifests(nodes).column("claim").combine_chunks()
+        belongs = pc.is_in(order, value_set=member)
         across = _all(
             pc.is_in(order, value_set=claim),
             pc.invert(pc.is_in(order, value_set=loose)),
-            pc.invert(pc.is_in(order, value_set=many.combine_chunks())),
-            pc.invert(pc.is_in(order, value_set=member)),
+            pc.invert(belongs),
         )
         flagged = nodes.filter(pc.is_in(claim, value_set=order.filter(across)))
         named: dict[int, list[str]] = {}
@@ -1970,13 +1961,14 @@ class _Check:
         def message(row: Mapping[str, Any]) -> str:
             spelled = ", ".join(f"'{timeline}'" for timeline in named[row["claim"]])
             return (
-                "no manifest of the package holds every timeline of the "
+                "no manifest of the package holds two of the timelines of the "
                 f"MatchClaim: {spelled}"
             )
 
         self._add_rows("claim_across_manifests", placed, across, "nodes", message)
-        self.across = {
-            (row["file"], row["row"]) for row in claims.filter(across).to_pylist()
+        self.settled = {
+            (row["file"], row["row"])
+            for row in claims.filter(pc.or_(across, belongs)).to_pylist()
         }
 
     # The table checks.
@@ -2158,7 +2150,7 @@ class _Check:
         """Put each problem of a table check in its file and row, ``located``
         giving the file (an index of :attr:`names`) and the row in the file of
         a row of the table checked, unless a package rule reports it already."""
-        across = {(self.names[file], row) for file, row in self.across}
+        settled = {(self.names[file], row) for file, row in self.settled}
         for problem in checked:
             if problem.row is None:
                 file, row = entry.url, None
@@ -2167,7 +2159,7 @@ class _Check:
                 file = self.names[number]
             if (problem.code, file, row, problem.column) in self.package:
                 continue
-            if problem.code == "unknown_timeline" and (file, row) in across:
+            if problem.code == "unknown_timeline" and (file, row) in settled:
                 continue
             placed = PackageProblem(
                 problem.code, file, row, problem.column, problem.message

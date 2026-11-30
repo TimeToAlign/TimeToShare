@@ -1,0 +1,14 @@
+name: Corelli
+resources:
+  -
+    id: "#resource_1"
+    media_type: application/vnd.apache.parquet
+    timelines: ["#dpt_3"]
+    type: MatchClaim
+    url: tables/MatchClaim/
+timelines:
+  -
+    id: "#dpt_3"
+    length: 352800
+    unit: samples
+timetoshare: "0.2.0"

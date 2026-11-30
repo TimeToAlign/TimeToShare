@@ -680,6 +680,7 @@ def test_the_shared_package_has_no_problem() -> None:
 
 def test_every_acceptance_is_stated() -> None:
     assert ACCEPTED == [
+        "claim_on_three_timelines",
         "external_location",
         "external_table_entry",
         "re_parsable_event",
@@ -694,6 +695,40 @@ def test_each_accepted_package(case: str) -> None:
     directory = package_fixture_path("acceptances", case)
     assert _read(directory / "expected.yaml")["problems"] == []
     assert _problems(directory) == []
+
+
+def test_a_claim_belongs_to_a_manifest_holding_two_of_its_timelines() -> None:
+    # claim_6 lies on clt_1 and dpt_1 (Bach's) and dpt_2 (Handel's). Read for
+    # each manifest, it is read for both, as dpt_2 is Handel's; it belongs to
+    # Bach's manifest, its node on dpt_2 no problem there, and not to
+    # Handel's, which holds one of its timelines: there its two other nodes
+    # name timelines Handel's manifest lacks.
+    directory = package_fixture_path("acceptances", "claim_on_three_timelines")
+    found = {}
+    for name in ("bach.tts.yaml", "handel.tts.yaml"):
+        manifest = _read(directory / name)
+        timelines = with_bare_ids(manifest)["resources"][0]["timelines"]
+        table = read_table(directory / "tables/MatchClaim", timelines=timelines)
+        assert "claim_6" in table.column("id").to_pylist()
+        found[name] = [
+            (problem.code, problem.column, problem.message)
+            for problem in match_claim_problems(table, manifest)
+        ]
+    assert found == {
+        "bach.tts.yaml": [],
+        "handel.tts.yaml": [
+            (
+                "unknown_timeline",
+                ("nodes", 0, "timeline_id"),
+                "the manifest has no timeline 'clt_1'",
+            ),
+            (
+                "unknown_timeline",
+                ("nodes", 2, "timeline_id"),
+                "the manifest has no timeline 'dpt_1'",
+            ),
+        ],
+    }
 
 
 def test_an_external_table_entry_changes_no_read() -> None:
@@ -781,6 +816,7 @@ def test_every_rejection_is_stated() -> None:
         "axis_mismatch",
         "chunk_without_start",
         "claim_across_manifests",
+        "claim_across_three_manifests",
         "claim_of_one_node",
         "claim_repeating_a_node",
         "column_in_two_types",
@@ -829,6 +865,9 @@ EXPECTED = {
     ],
     "claim_across_manifests": [
         ("claim_across_manifests", "tables/MatchClaim/part_a.parquet", 2, ["nodes"])
+    ],
+    "claim_across_three_manifests": [
+        ("claim_across_manifests", "tables/MatchClaim/part_a.parquet", 5, ["nodes"])
     ],
     "claim_of_one_node": [
         ("claim_nodes", "tables/MatchClaim/part_a.parquet", 1, ["nodes"])
@@ -984,7 +1023,7 @@ def test_the_package_check_words_its_new_rules() -> None:
         "'tables/ScoreNote/' already",
     ]
     assert first("claim_across_manifests") == (
-        "no manifest of the package holds every timeline of the MatchClaim: "
+        "no manifest of the package holds two of the timelines of the MatchClaim: "
         "'clt_1', 'dpt_2'"
     )
     assert first("unknown_parse") == ("no parse of the package has the ID 'parse_9'")
