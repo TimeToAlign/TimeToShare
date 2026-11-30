@@ -1365,6 +1365,7 @@ class _Columns:
             TYPE_METADATA_KEY,
             _metadata,
             _table_schema,
+            _table_type,
             table_files,
         )
 
@@ -1376,6 +1377,8 @@ class _Columns:
             stated.discard(None)
             if len(stated) == 1:
                 kind = stated.pop()
+        # The type first, the columns' types after, as the table reader checks.
+        kind = _table_type(files, schemas, kind)
         self.path, self.kind, self.rows = path, kind, rows
         self.schema = _table_schema(files, schemas, kind)
         self.names: list[str] = self.schema.names

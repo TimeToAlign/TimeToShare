@@ -828,6 +828,26 @@ def test_registry_cells_compare_as_arrow_compares_them(
     )
 
 
+def into_parts(root: Path, cut: int) -> None:
+    """Split a package's ``registry.parquet`` into a folder ``registry/`` of
+    two parts, the first ``cut`` rows and the rest, its URLs rewritten."""
+    pq = pytest.importorskip("pyarrow.parquet")
+    table = pq.read_table(root / "registry.parquet")
+    (root / "registry.parquet").unlink()
+    (root / "registry").mkdir()
+    for number, start in enumerate((0, cut)):
+        end = cut if number == 0 else len(table)
+        pq.write_table(
+            table.slice(start, end - start),
+            root / "registry" / f"part_{number}.parquet",
+        )
+    for name in ("score.tts.yaml", "package.yaml"):
+        text = (root / name).read_text(encoding="utf-8")
+        (root / name).write_text(
+            text.replace("registry.parquet", "registry/"), encoding="utf-8"
+        )
+
+
 @pytest.mark.parametrize(
     "case",
     [
@@ -838,24 +858,11 @@ def test_registry_cells_compare_as_arrow_compares_them(
     ],
 )
 def test_a_registry_of_parts_compares_like_its_file(tmp_path: Path, case: str) -> None:
-    pq = pytest.importorskip("pyarrow.parquet")
+    pytest.importorskip("pyarrow")
     whole = registry_case(tmp_path / "whole", case)
     old, new = registry_case(tmp_path / "parts", case)
     for root, cut in ((old, 1), (new, 2)):
-        table = pq.read_table(root / "registry.parquet")
-        (root / "registry.parquet").unlink()
-        (root / "registry").mkdir()
-        for number, start in enumerate((0, cut)):
-            end = cut if number == 0 else len(table)
-            pq.write_table(
-                table.slice(start, end - start),
-                root / "registry" / f"part_{number}.parquet",
-            )
-        for name in ("score.tts.yaml", "package.yaml"):
-            text = (root / name).read_text(encoding="utf-8")
-            (root / name).write_text(
-                text.replace("registry.parquet", "registry/"), encoding="utf-8"
-            )
+        into_parts(root, cut)
     expected = [
         Finding(
             f.kind,
@@ -867,6 +874,35 @@ def test_a_registry_of_parts_compares_like_its_file(tmp_path: Path, case: str) -
         for f in tree_step(*whole).findings
     ]
     assert list(tree_step(old, new).findings) == expected
+
+
+def test_a_registry_of_two_types_and_two_column_types_names_its_type(
+    tmp_path: Path,
+) -> None:
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    old, new = registry_case(tmp_path, "registry_row_removed")
+    for root, cut in ((old, 1), (new, 2)):
+        into_parts(root, cut)
+    part = new / "registry" / "part_1.parquet"
+    table = pq.read_table(part)
+    table = table.set_column(
+        table.schema.get_field_index("unit"), "unit", pa.nulls(len(table), pa.int64())
+    )
+    metadata = {**table.schema.metadata, b"timetoshare:type": b"MatchClaim"}
+    pq.write_table(table.replace_schema_metadata(metadata), part)
+    report = tree_step(old, new)
+    assert report.findings == (
+        Finding(
+            "changed_table",
+            "undetermined",
+            "package.yaml",
+            None,
+            "registry/ cannot be read by rows: 'part_0.parquet' holds the type "
+            "Registry and 'part_1.parquet' the type MatchClaim",
+        ),
+    )
+    assert (report.step, report.undetermined) == ("none", True)
 
 
 def test_a_row_listed_by_no_manifest_lies_at_the_package(tmp_path: Path) -> None:

@@ -4433,7 +4433,13 @@ same rows in one file. Each of the four registry cases
 split into a folder `registry/` of two parts (after the first row in the
 earlier state, after the second in the later) and its URLs rewritten to
 `registry/`, gives exactly the findings of the case as written, the URL
-in each detail rewritten alike.
+in each detail rewritten alike. Reading by columns must also refuse an
+unreadable registry with the table reader's first problem: the later
+registry of `registry_row_removed` so split, its second part made to
+state `MatchClaim` and to hold `unit` as int64 (two defects at once),
+gives one `changed_table`, undetermined, at `package.yaml`, whose detail
+names the two types (`'part_0.parquet' holds the type Registry and
+'part_1.parquet' the type MatchClaim`), not the column's two types.
 
 **Git.** `git_step` against a temporary repository: the step between two
 commits equals the step between their trees, the staged change is read
