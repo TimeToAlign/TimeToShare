@@ -22,12 +22,14 @@ serializations: canonical YAML, which every reader reads and every writer
 writes, and two optional JSON forms, pretty JSON and RFC 8785 JSON. Both
 packages write each serialization to the same bytes and read each without
 losing what it holds; the JSON Schema validates the value a
-text holds, whatever its serialization. It defines the tables of a
-package, the registry of every resolvable ID with the positions of the
+text holds, whatever its serialization. It defines the tables a
+manifest names, the registry of every resolvable ID with the positions of the
 events, the Parse table, the MatchClaim table and the pre-parsed
-tables of event content, which the Python package reads and checks; the package, a folder whose `package.yaml`
-lists manifests and the tables they share, which both packages validate
-and the Python package checks whole and resolves IDs in; and how
+tables of event content, which the Python package reads and checks; the
+package, the format's proposed way of bundling the manifests of one
+dataset or corpus, a folder whose `package.yaml` lists them and the tables they
+share, which both packages validate and the Python package checks whole
+and resolves IDs in; and how
 MatchClaims give alignment anchors and MatchStamps. It also specifies how a manifest
 is drawn and how its elements are described by property–value statements
 in published vocabularies, which make a manifest a YAML-LD document, with
@@ -1298,8 +1300,8 @@ timeline, a named timestamp's `timeline` a timeline of the manifest, an
 elision's `timeline` a timeline of the manifest, a resource's `timelines`
 timelines of the manifest, and an alignment anchor's `timestamps` named
 timestamps. A MatchStamp's `match_claims`
-are no references: they name the package's own MatchClaims in the
-MatchClaim table, whose IDs are not the manifest's ([Named
+are no references: they name MatchClaims in the manifest's
+MatchClaim tables, whose IDs are not the manifest's ([Named
 MatchStamps](#named-matchstamps)).
 An IRI reference of the statements or their provenance that begins with
 `#`, such as the `id` of a value, names an element of any kind
@@ -1318,16 +1320,17 @@ stable location gives every local ID a global identity too: the
 manifest's URI with the ID as its fragment, `<manifest location>#<id>`,
 which is what the written form of the ID resolves to.
 
-The same form identifies what a package holds beside its manifests: an
+The same form identifies what the tables hold beside the manifests: an
 event, a MatchClaim and a parse are identified globally by
 `<manifest location>#<id>` too, the manifest being one that keeps it
 ([The registry](#the-registry)). Their IDs follow the same rules: a given
 ID is kept verbatim, a missing one is minted as above, the prefix being
 the event type for an event (`projection` for a Projection), `claim` for
 a MatchClaim and `parse` for a parse. Their scope is wider than a manifest's:
-an event, MatchClaim or parse ID is held once in the whole package,
-while an element ID is unique within its manifest only and may repeat in
-another manifest of the package. An ID therefore **resolves** in two
+an event, MatchClaim or parse ID is held once among the rows of its
+registry, in a package once in the whole package, while an element ID is
+unique within its manifest only and may repeat in another manifest
+sharing the registry. An ID therefore **resolves** in two
 ways, and the answer is always a list:
 
 - **through a manifest**: the manifest's element with that ID, then the
@@ -1344,7 +1347,7 @@ An ID that nothing holds gives the empty list. Python's
 resolve PATH ID` answer both ways, `path` a manifest file or a package
 root (or a folder without `package.yaml`, through each manifest file
 under it, hidden folders and `node_modules` passed over) and `id` bare or written with its `#`, which is stripped once, each
-answer with the content the package holds about the ID
+answer with the content the manifests and tables hold about the ID
 ([Packages](#packages)).
 
 #### Written in a file
@@ -1614,17 +1617,19 @@ names the tables it reads in its own `resources`, each URL relative to
 the manifest ([Resources](#resources)), so a reader finds them from the
 manifest alone, wherever they lie: the format relies on no folder
 convention. Every table, the registry included, is recommended to lie in
-a folder `tables/`. Manifests and these tables make a **package**,
-optionally listed by a `package.yaml` at the top level of their folder,
-which lets the checks see every manifest at once ([Packages](#packages)).
-Without one, each manifest is read and checked alone, and several
-manifests may still share their tables. The manifest draws and validates
-without them.
+a folder `tables/`. A **package** is the proposed way of bundling the
+manifests of one dataset or corpus with the tables they share: a folder
+with a `package.yaml` at its top level that lists them, which lets the
+checks see every manifest at once ([Packages](#packages)). A manifest no
+`package.yaml` lists stands alone: it is read and checked alone, and
+several such manifests may still share their tables. The manifest draws
+and validates without them.
 
-A package keeps four kinds of table. The **registry** holds one row per
-ID the package can resolve: what every event has, its ID, its type, its
+There are four kinds of table, in a package and beside a manifest
+standing alone alike. The **registry** holds one row per
+ID its manifests can resolve: what every event has, its ID, its type, its
 timeline and its position, and a non-event row for every other ID,
-saying where it lies, so that a manifest URL and an ID reference anything the package holds ([The
+saying where it lies, so that a manifest URL and an ID reference anything the tables hold ([The
 registry](#the-registry)). The **Parse table** records the parses that
 made the events, each a run of a parser over a source file ([The Parse
 table](#the-parse-table)). The **MatchClaim table** holds the
@@ -1696,7 +1701,7 @@ change in any version.
 
 ### The registry
 
-The **registry** of a package holds one row per ID the package can
+The **registry** holds one row per ID the manifests naming it can
 resolve ([Identity](#identity)). An **event row** stands for an event and
 holds what every event has, whatever its type: its ID, its type, its
 timeline, its position and the parse that made it, and for a Projection
@@ -1711,8 +1716,9 @@ rows whose `kind` is one of the registry's `non_event_kinds`, a filter
 on the registry's rows, not a part or a file of their own. A package has
 one registry holding every row, its event rows and its non-event rows,
 named in `package.yaml` by its table entry of type `Registry` (by
-convention `tables/registry.parquet`) and in each manifest
-by a resource of that type ([Resources](#resources)). The registry is
+convention `tables/registry.parquet`); each manifest, in a package or
+standing alone, names its registry by a resource of that type
+([Resources](#resources)). The registry is
 one Parquet file, or a folder, its `url` ending in `/`, whose Parquet
 files are its **parts**, read as one table as every folder is: every
 rule of the registry holds over the rows of all its parts together, so
@@ -1726,8 +1732,8 @@ Null is "event row" holds a value in every event row:
 | --- | --- | --- | --- |
 | `id` | string | never | the ID of the event, the element, the MatchClaim or the parse |
 | `kind` | string | never | an event row's event type, such as `Projection` or `MidiNote`; a non-event row's `MatchClaim`, `Parse` or the name of the manifest element's definition in the schema: `Manifest`, `Timeline`, `VirtualTimeline`, `Group`, `MeasureMap`, `ConversionMap`, `Region`, `FlowControlElement`, `Resource`, `FlowMap`, `Timestamp`, `MatchStamp`, `AlignmentAnchor`, `Elision`, `MetricMap`, `MetricReading`, `MetricOscillator` or `TempoMap`, the kinds `tables.json` lists as the registry's `non_event_kinds` |
-| `location` | string | allowed | where the row's content lies, a URI reference resolved against the package root (below): an element's manifest; the MatchClaim table entry holding a MatchClaim; the Parse table entry holding a parse; the pre-parsed table entry holding an event's content, or null where that content lies nowhere but the event's registry row, as a Projection's does, or is only re-parsable from its parse's source file. Never null on a non-event row |
-| `timeline_id` | string | event row | an event's timeline, a timeline of a manifest of the package; for the non-event row of a region, a flow-control element, an elision or a named timestamp the one timeline it lies on; null for every other non-event row |
+| `location` | string | allowed | where the row's content lies, a URI reference resolved against the root (below): an element's manifest; the MatchClaim table entry holding a MatchClaim; the Parse table entry holding a parse; the pre-parsed table entry holding an event's content, or null where that content lies nowhere but the event's registry row, as a Projection's does, or is only re-parsable from its parse's source file. Never null on a non-event row |
+| `timeline_id` | string | event row | an event's timeline, a timeline of a manifest naming the registry; for the non-event row of a region, a flow-control element, an elision or a named timestamp the one timeline it lies on; null for every other non-event row |
 | `unit`, `number_type` | string | event row | the unit and the number type of the axis `start` and `duration` lie on, the axis of the root of the event's timeline; null on a non-event row |
 | `start` | number | event row | the event's position on the axis of the root of its timeline; null on a non-event row |
 | `duration` | number | allowed | the event's duration on the same axis, never negative; null for an instant and on a non-event row |
@@ -1777,7 +1783,7 @@ has no event of its own is a Projection or the sentinel CHUNK:
 - **Another node has an event.** The Projection names it in
   `projection_of`: score notes aligned to a recording whose alignment
   gives onsets only are projected onto the recording's axis as instants.
-- **The source names an event the package does not hold**, such as a
+- **The source names an event the tables do not hold**, such as a
   note a performance inserts: a Projection under the source's ID,
   `projection_of` null. In a NOMATCH the node of the other timeline stays
   the sentinel `NOMATCH_SENTINEL`, which is never an event.
@@ -1794,17 +1800,19 @@ has no event of its own is a Projection or the sentinel CHUNK:
   beyond them is invented.
 
 **Locations.** A `location` is a URI reference resolved against the
-**package root**, the folder of `package.yaml`, or, for a manifest no
-`package.yaml` lists, the nearest folder holding the manifest and every
-table its resources name ([Packages](#packages)): a path such as
+**root**: in a package the **package root**, the folder of
+`package.yaml`; for a manifest standing alone the **root of the
+manifest**, the nearest folder holding the manifest and every table its
+resources name ([Packages](#packages)). It is a path such as
 `bach.tts.yaml` or
 `tables/MidiNote/`, and equally the URI of a service or of another
 serialization of the table, such as a database file. A relative
-reference names a table entry of `package.yaml`, resolved as its URL is,
-so that a manifest, a MatchClaim table, the Parse table or a
+reference names a table entry of `package.yaml`, resolved as its URL is
+(for a manifest standing alone, a file or folder at that path from its
+root), so that a manifest, a MatchClaim table, the Parse table or a
 pre-parsed table of the row's `kind` lies at it. An absolute URI, one
 with a scheme such as `https://example.org/events/note_1`, names a
-resource outside the package, which the package check does not follow.
+resource outside the root, which the package check does not follow.
 
 **Locators and updates.** A `locator` says where the parser found the
 event in its source file, as a list of **steps** from the outermost to
@@ -1838,7 +1846,7 @@ the dataset ([Versions of a dataset](#versions-of-a-dataset)).
 among all the event rows and the non-event rows of MatchClaims and
 parses (`duplicate_id`). An element ID is held once among the
 non-event rows of one `location`: the same element ID may stand in two manifests
-of the package, as their identity rules allow ([Identity](#identity)), and
+sharing the registry, as their identity rules allow ([Identity](#identity)), and
 resolving it through the package root gives both.
 
 **Order.** A writer of the registry writes each file's non-event rows
@@ -1866,8 +1874,8 @@ parse through the events that name it ([Identity](#identity)):
 
 | Column | Arrow type | Null | Holds |
 | --- | --- | --- | --- |
-| `id` | string | never | the parse's ID, given once in the package |
-| `source` | string | allowed | the source file, a URI reference resolved against the package root; null for events made without a source file |
+| `id` | string | never | the parse's ID, given once in the Parse table |
+| `source` | string | allowed | the source file, a URI reference resolved against the root, as a registry row's `location` is; null for events made without a source file |
 | `source_integrity` | `struct<algorithm: string, digest: string>` | allowed | the digest of the source file's raw bytes, as a descriptor's `integrity` states it ([Resources](#resources)); never null where `source` is given |
 | `parser`, `parser_version` | string | never | the name of the parser or tool and its version |
 | `parameters` | string | allowed | the parameters it ran with, the JSON text of an object, written in RFC 8785 JSON ([RFC 8785 JSON](#rfc-8785-json)); null where it took none |
@@ -1876,7 +1884,7 @@ parse through the events that name it ([Identity](#identity)):
 | `seed` | string | allowed | the seed of the minter, a decimal string, where one was given explicitly; null where the seed is taken from the source file's bytes |
 | `date` | string | never | when it ran, an ISO 8601 date-time in UTC, written such as `2026-11-27T21:04:00Z` |
 | `log` | string | allowed, and the column may be missing | the log of the run as text: the messages the parser or tool gave about the source as it read it, such as events it paired by a rule where the source is ambiguous, or left out; null where none is kept |
-| `log_url` | string | allowed, and the column may be missing | a file holding that log, a URI reference resolved against the package root, as `source` is; null where none is kept |
+| `log_url` | string | allowed, and the column may be missing | a file holding that log, a URI reference resolved against the root, as `source` is; null where none is kept |
 
 Every event row names one parse, the parse that made the event. A parse is what makes the
 events reproducible: run again over a source file of the same digest,
@@ -1952,7 +1960,7 @@ of a FlowMap, the stretches in the order they are played
 structure, and a manifest holds none. They live in the **MatchClaim
 table**, a file or a folder of files that a manifest names by its
 resources of type `MatchClaim`, and it is the one place they live. Every
-MatchClaim is addressed by its ID alone, which the package holds once; the registry holds a
+MatchClaim is addressed by its ID alone, which the tables hold once; the registry holds a
 non-event row of it ([The registry](#the-registry)). It holds one row per MatchClaim, each of
 the Arrow type given; a column whose Null is "never" holds a value in
 every row:
@@ -2050,7 +2058,7 @@ gives their codes and messages):
   ([Identity](#identity)); an ID is given once in the table. The ID is
   no reserved string: `NOMATCH_SENTINEL` and `CHUNK_SENTINEL` stand in a
   node's `event_id` for the sentinels alone. A `parse_id` names a row of
-  the package's Parse table.
+  the Parse table.
 - The provenance is a provenance entry ([Provenance and
   beliefs](#provenance-and-beliefs)): valid against
   `provenance.schema.json`, without a key the entry or a belief does not
@@ -2309,17 +2317,20 @@ columns in the type's order; `check_succession` raises the first.
 
 ### Packages
 
-A **package** is a folder of manifests and the tables of their events
-and MatchClaims. A manifest file is named after the piece or case it
-describes, `<name>.tts.yaml` (`<name>.tts.yml`, `<name>.tts.json`), such
-as `bach.tts.yaml`, which is how a tool finds the manifests in a folder.
-A file `package.yaml` listing the manifests and the tables is optional;
-if there is one, it lies at the top level of the folder. Without it, a
-reader finds every manifest by its file name, at any depth (a tool
-passes over folders whose name starts with `.`, such as `.git` and
-`.venv`, and folders named `node_modules`), and each manifest's tables through its own resources: a tool given a folder
+A **package** is the proposed way of bundling the manifests of one
+dataset or corpus with the tables of their events and MatchClaims: a
+folder with a file `package.yaml` at its top level, which lists the
+manifests and the tables. A folder of manifests without `package.yaml`
+is no package, and each manifest in it stands alone (below). A manifest
+file is named after the piece or case it describes, `<name>.tts.yaml`
+(`<name>.tts.yml`, `<name>.tts.json`), such as `bach.tts.yaml`, which is
+how a tool finds the manifests in a folder. In a folder without
+`package.yaml` a reader finds every manifest by its file name, at any
+depth (a tool passes over folders whose name starts with `.`, such as
+`.git` and `.venv`, and folders named `node_modules`), and each
+manifest's tables through its own resources: a tool given such a folder
 imports every manifest it finds and may write a `package.yaml` for them
-when the whole is exported as a package.
+when it exports the whole as a package.
 
 **Layout.** The format relies on no folder convention, and recommends
 this one, which a dataset repository of the TimeToShare template
@@ -2335,10 +2346,12 @@ follows:
   `story/figures/`;
 - `build/`, the script building the dataset and every file it reads that
   the dataset's authors made or collected;
-- `package.yaml`, where there is one, at the top level.
+- `package.yaml` at the top level where the dataset is packaged, as a
+  dataset of several manifests is; a single manifest at the top level
+  stands alone and needs none.
 
-The `package.yaml` that lists the manifests and tables of the package
-fixture `unlisted/` (below), laid out so:
+The fixture `unlisted/` (below) is a folder of manifests laid out so,
+without a `package.yaml`; this `package.yaml` would make it a package:
 
 ```yaml
 manifests:
@@ -2426,9 +2439,9 @@ open:
 - **A file's metadata** states its type (`timetoshare:type`, such as
   `Registry`) and its format version (`timetoshare:version`). Nothing
   else of a file's metadata is read.
-- **A manifest no `package.yaml` lists stands alone.** Its root, against
-  which its registry's `location`s and its parses' `source`s are
-  resolved, is the nearest folder holding the manifest and every file and
+- **A manifest no `package.yaml` lists stands alone.** Its root, the
+  root of the manifest, against which its registry's `location`s and its
+  parses' `source`s are resolved, is the nearest folder holding the manifest and every file and
   folder its table resources name: the manifest's own folder where its
   tables lie beside it or below, and the top level where a manifest in
   `manifests/` names `../tables/registry.parquet`, the same root and the
@@ -2532,14 +2545,14 @@ through a manifest is kept where an event row of the timelines its
 registry resource lists names it, a read of the `parse_id` column
 alone with those `timelines` pushed into the reader.
 
-A resolution's `content` is everything the package holds about the ID,
+A resolution's `content` is everything the manifests and tables hold about the ID,
 as a JSON value: `registry`, the registry row in JSON forms (`None` where
 `row` is), and for a manifest element `element`, its mapping as its
 manifest writes it, else `table`, the row of the ID in the table its
 `location` names, every column, read with the filter of the ID pushed
 into the reader: an event's row of its pre-parsed table, a MatchClaim's
 row of its MatchClaim table, a parse's row of the Parse table; `None`
-where no such row lies in the package, as for a Projection or an event
+where no such row lies in the tables, as for a Projection or an event
 only re-parsable from its source file. In these JSON forms a number takes
 the form its number type selects, as on a timeline's own axis ([Values on
 a timeline's own axis](#values-on-a-timelines-own-axis)): a JSON integer
@@ -2567,8 +2580,8 @@ bare or written `#id`, prints every resolution as a pretty JSON array of
 `to_dict()` values. It exits 0 when the ID resolves, 1 when nothing holds
 it (the array empty, and one line on standard error saying so), and 2
 when `PATH` is neither a folder nor a file, a folder holding neither
-`package.yaml` nor a manifest file, or the package cannot be read, with
-one line on standard error starting `timetoshare:`. In the shared package fixture,
+`package.yaml` nor a manifest file, or the package or manifest cannot
+be read, with one line on standard error starting `timetoshare:`. In the shared package fixture,
 `fixtures/packages/0.2.0/shared/` (below):
 
 ```console
@@ -2628,7 +2641,7 @@ $ timetoshare resolve . note_1
 ```
 
 **Building the non-event rows.** The non-event rows of the registry follow from the
-manifests, the MatchClaim tables and the Parse table of the package:
+manifests naming it, their MatchClaim tables and, in a package, its Parse table:
 one row per ID of a manifest element (the manifest's own where it has
 one, and every element of [Identity](#identity)'s list, each `kind` the
 name of its definition in the schema), per MatchClaim and per parse,
@@ -2681,7 +2694,8 @@ so that rows no manifest needs are found only by a package. A folder
 holding neither `package.yaml` nor a manifest file, a `package.yaml`
 listing no registry or two, a manifest that is not valid or names no
 `Registry` resource or two, a registry
-outside the package, a registry folder holding no part (to write
+outside the package or, for a manifest standing alone, no file or
+folder under its root, a registry folder holding no part (to write
 into, without `--check`), a file of the
 registry that is a Git LFS pointer, or parts that cannot be read as one
 table exits 1 with one line on standard error
@@ -2805,9 +2819,9 @@ Python's `repr` writes it: a string in single quotes, a missing value
 `fixtures/packages/0.2.0/` holds the package fixtures: `shared/`, two
 manifests sharing one registry file, `registry.parquet`, a Parse
 table, pre-parsed tables of score notes and of MIDI notes and a folder of MatchClaims, beside an `expected.yaml` naming the rows each resource
-reads and what IDs resolve to; `unlisted/`, the same manifests in
-`manifests/` and their tables in `tables/` without a `package.yaml`, the
-source file of a parse in `build/`, with two stray rows of a timeline no manifest holds, which each manifest
+reads and what IDs resolve to; `unlisted/`, no package: the same
+manifests in `manifests/` and their tables in `tables/` without a
+`package.yaml`, so that each manifest stands alone, the source file of a parse in `build/`, with two stray rows of a timeline no manifest holds, which each manifest
 checked alone passes over, beside an `expected.yaml` giving the
 `package.yaml` above and the two `unknown_timeline` problems the package
 check reports once it is added; `acceptances/<case>/`, the shared package
@@ -4257,7 +4271,9 @@ This repository is a pre-commit hook repository: its
 `timetoshare-validate`, which runs `timetoshare validate` on every staged
 file named `*.tts.yaml`, `*.tts.yml` or `*.tts.json`, and
 `timetoshare-registry`, which runs `timetoshare registry --check` on the
-package at the repository's root before every commit, so that the registry's non-event rows agree with the
+repository's root before every commit, on its package where
+`package.yaml` lies there and otherwise on each manifest under it,
+standing alone, so that the registry's non-event rows agree with the
 manifests ([Packages](#packages)). pre-commit installs them by running `pip
 install .` in its clone of this repository; the root `setup.py` is an empty
 distribution, and each hook installs the package from `./python` of the
@@ -4458,9 +4474,10 @@ derivation they test. The package fixtures lie under
 `fixtures/packages/0.2.0/` ([Packages](#packages)): `shared/`, a package
 of two manifests sharing a registry, a Parse table, pre-parsed tables
 of score notes and of MIDI notes and a folder of MatchClaims, `unlisted/`,
-the same without a `package.yaml`, `acceptances/<case>/`, the
+the same manifests and tables without a `package.yaml`, each manifest
+standing alone, `acceptances/<case>/`, the
 shared package changed and still accepted, and `rejections/<case>/`, the
-shared package breaking one rule each, every package beside an
+shared package breaking one rule each, every case beside an
 `expected.yaml` of literal data, the rows read and the resolutions, or the
 problems reported, written by `scripts/emit_packages.py`, which alone
 writes them ([fixture guide](fixtures/README.md#the-package-fixtures)).

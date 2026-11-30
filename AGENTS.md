@@ -12,7 +12,7 @@ These rules apply to every contributor, human or automated.
   `<version>/provenance.schema.json`, the provenance entry that
   statements, flow-control elements, FlowMaps and the MatchClaim table
   share, `<version>/tables.json`,
-  the column types of the three table types of a package as data (the
+  the column types of the three table types as data (the
   registry, the Parse table and the MatchClaim table), and
   `<version>/package.schema.json`, the schema of a package's
   `package.yaml` `{timetoshare, manifests, tables, id?, name?, meta?}`;
@@ -43,8 +43,9 @@ These rules apply to every contributor, human or automated.
   package fixtures under `fixtures/packages/<version>/` (`shared/`, two
   manifests sharing a registry, a Parse table, pre-parsed tables of
   score notes and of MIDI notes and a folder of MatchClaims,
-  `unlisted/`, the same manifests in `manifests/` and their tables in
-  `tables/` without a `package.yaml`, `acceptances/<case>/` and
+  `unlisted/`, a folder of manifests without `package.yaml`, which is
+  no package: the same manifests in `manifests/`, each standing alone,
+  and their tables in `tables/`, `acceptances/<case>/` and
   `rejections/<case>/`, each beside an `expected.yaml` of the rows read
   and the resolutions, or the problems the package check reports,
   emitted), the

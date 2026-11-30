@@ -1,8 +1,9 @@
-"""The registry of a package: its non-event rows, resolving an ID, writing it.
+"""The registry: its non-event rows, resolving an ID, writing it.
 
-A package's registry is the table of the type ``Registry`` its
-``package.yaml`` lists: one Parquet file, or a folder whose Parquet files
-are its parts, read as one table, one row per resolvable ID. An
+A registry is the table of the type ``Registry`` a manifest's resource
+names, the one a package's ``package.yaml`` lists for all its manifests:
+one Parquet file, or a folder whose Parquet files are its parts, read as
+one table, one row per resolvable ID. An
 **event row** gives an event's position on the axis of the root of its
 timeline's family, its parse and its locator; a **non-event row** names
 an element of a manifest, a MatchClaim or a Parse by its ``kind`` and
@@ -16,12 +17,13 @@ them, as the package check does.
 :class:`RegistryWriter` writes a registry file in the order its rows are given,
 :func:`write_registry` a table of them at once.
 :func:`resolve` finds every row of an ID, through a package or through one
-of its manifests, each with the content the package holds about the ID.
+manifest, each with the content the manifests and tables hold about the ID.
 
-A ``location`` is a URI reference resolved against the package root: the
-folder of ``package.yaml``, or, for a manifest no ``package.yaml`` lists,
-the nearest folder holding the manifest and every file and folder its
-table resources name (:func:`package_root_of`).
+A ``location`` is a URI reference resolved against the root: the package
+root, the folder of ``package.yaml``, or, for a manifest standing alone,
+which no ``package.yaml`` lists, the root of the manifest, the nearest
+folder holding the manifest and every file and folder its table resources
+name (:func:`package_root_of`).
 """
 
 from __future__ import annotations
@@ -372,7 +374,7 @@ class _Lone:
         if path is None:
             raise ValueError(
                 f"the registry of the manifest '{self.location}' is no file or "
-                "folder of a package"
+                "folder under its root"
             )
         return self.root / path, path
 

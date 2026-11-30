@@ -24,10 +24,13 @@ release allows a lower step than the change requires. On any other
 ``HEAD`` it reports the same comparison and passes. ``--summary FILE``
 appends the report to FILE as Markdown, the job summary of a workflow.
 
-``timetoshare registry [--check] [PACKAGE]`` rewrites the non-event rows of
-the registry of the package PACKAGE (a folder holding ``package.yaml``, the
-current directory without it) from its manifests, MatchClaim tables and
-Parse table, inside the registry: a file is written whole in the order
+``timetoshare registry [--check] [PATH]`` rewrites the non-event rows of
+a registry, inside it, from the manifests naming it: PATH (by default the
+current directory) is a folder holding ``package.yaml``, whose package's
+manifests, MatchClaim tables and Parse table give the rows; a manifest file,
+standing alone, which gives its own rows; or a folder without
+``package.yaml``, each manifest file under it standing alone. A registry
+file is written whole in the order
 of the format, a folder of parts has each row kept in the part holding it,
 a new one written into the first part and a part whose rows do not change
 left as it is; its event rows are kept with their values unchanged;
@@ -37,11 +40,12 @@ line each, exiting 1 when there is one: the check of the pre-commit hook
 ``timetoshare-registry``.
 
 ``timetoshare resolve PATH ID`` prints, as a pretty JSON array, every
-resolution of the ID through PATH, a package root or a manifest file, each
-with its kind, location, manifest, registry row and the content the
-package holds about the ID (:func:`timetoshare.tables.resolve`). It exits
-0 when the ID resolves, 1 when nothing holds it (the array empty, a line on
-standard error saying so), 2 when PATH is neither or the package cannot be
+resolution of the ID through PATH, a package root, a manifest file or a
+folder of manifests standing alone, each with its kind, location, manifest,
+registry row and the content the manifests and tables hold about the ID
+(:func:`timetoshare.tables.resolve`). It exits 0 when the ID resolves, 1
+when nothing holds it (the array empty, a line on standard error saying
+so), 2 when PATH is none of these or the package or manifest cannot be
 read.
 
 ``timetoshare hook prepare-commit-msg MSGFILE [SOURCE [SHA]]`` writes the
@@ -659,8 +663,8 @@ def _parser() -> argparse.ArgumentParser:
     step.set_defaults(run=_step)
     registry = commands.add_parser(
         "registry",
-        help="rewrite or check the non-event rows of a package's registry, or a "
-        "manifest's own rows",
+        help="rewrite or check the non-event rows of a package's registry, or "
+        "those of a manifest standing alone",
     )
     registry.add_argument(
         "package",
@@ -668,8 +672,9 @@ def _parser() -> argparse.ArgumentParser:
         nargs="?",
         default=".",
         help="a folder holding package.yaml: the package; a manifest file: its "
-        "own rows alone; any other folder: each manifest file under it alone, "
-        "named <name>.tts.yaml, .tts.yml or .tts.json (default: .)",
+        "own rows, standing alone; any other folder: each manifest file under "
+        "it, standing alone, named <name>.tts.yaml, .tts.yml or .tts.json "
+        "(default: .)",
     )
     registry.add_argument(
         "--check",
@@ -681,14 +686,14 @@ def _parser() -> argparse.ArgumentParser:
     resolving = commands.add_parser(
         "resolve",
         help="print as JSON every resolution of an ID and the content the "
-        "package holds about it",
+        "manifests and tables hold about it",
     )
     resolving.add_argument(
         "path",
         metavar="PATH",
         help="a folder holding package.yaml: through its registry; a manifest "
-        "file: through the manifest alone; any other folder: through each "
-        "manifest file under it alone",
+        "file: through the manifest, standing alone; any other folder: through "
+        "each manifest file under it, standing alone",
     )
     resolving.add_argument("id", metavar="ID", help="the ID, bare or written #id")
     resolving.set_defaults(run=_resolve)

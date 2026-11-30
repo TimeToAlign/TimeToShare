@@ -520,7 +520,7 @@ each provenance entry gives one reified statement.
 
 `fixtures/tables/<version>/` holds the fixture of the table types,
 outside `fixtures/<version>/` so that no reader of the manifest fixtures
-takes it for one, a manifest alone with the tables beside it:
+takes it for one, a manifest standing alone with the tables beside it:
 `tables.tts.yaml`, the MatchClaim table `match_claims.parquet`, the registry
 `registry.parquet` (one file), the Parse table `parses.parquet` and
 `expected.yaml`, the AlignmentAnchors and potential MatchStamps expected
@@ -589,9 +589,10 @@ version whose tag `v<version>` exists. Python's
 
 ## The package fixtures
 
-`fixtures/packages/<version>/` holds packages: folders of manifests and
-their tables, each with a `package.yaml` at their root listing them but
-`unlisted/`, which has none.
+`fixtures/packages/<version>/` holds packages, folders of manifests and
+their tables, each with a `package.yaml` at its root listing them, and
+`unlisted/`, a folder of manifests without `package.yaml`, which is no
+package.
 `shared/` is a package of two manifests sharing their registry and their
 tables, both at the package root beside `package.yaml`: `bach.tts.yaml`
 (a score `clt_1` in quarters, a performance `dpt_1` in samples) and
@@ -644,13 +645,15 @@ content of each resolution (`Resolution.content`) is not listed; the
 tests of `resolve` state it.
 
 `unlisted/` holds the manifests and tables of `shared/` without a
-`package.yaml`, laid out as the format recommends: the manifests in
+`package.yaml`, so that each manifest stands alone, laid out as the
+format recommends: the manifests in
 `manifests/` (`manifests/bach.tts.yaml`, `manifests/handel.tts.yaml`),
 every table in `tables/`, the registry the one file
 `tables/registry.parquet` and the MatchClaims the one file
 `tables/MatchClaim.parquet`, which the manifests' resources name as
 `../tables/registry.parquet` and `../tables/MatchClaim.parquet`. Each
-manifest's root is thus the folder `unlisted/`, from which the
+manifest's root, the root of a manifest standing alone, is thus the
+folder `unlisted/`, from which the
 registry's locations are written (`manifests/bach.tts.yaml`,
 `tables/MatchClaim.parquet`). Beside the rows of `shared/` lie two stray
 rows on `dpt_9`, which no manifest holds: the onset `onset_9`, the last
@@ -660,7 +663,8 @@ of the first parse and its log lie in `build/` (`build/alignment.csv`,
 `build/alignment.log`, which its Parse row names as `source` and
 `log_url`), where the recommended layout keeps the files a dataset's
 build reads. Each manifest checked alone passes the stray rows over. `expected.yaml` gives under `package` the
-`package.yaml` that lists the folder's manifests and tables, and under
+`package.yaml` that would make the folder a package, listing its
+manifests and tables, and under
 `problems` exactly what the package check reports once it is added:
 `unknown_timeline` at registry row 34, `timeline_id`, and at MatchClaim
 row 5, `nodes[1].timeline_id`.

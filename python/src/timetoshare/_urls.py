@@ -1,7 +1,8 @@
-"""The addresses inside a package: its root file, the names of manifest files
-and the one reading of a URL.
+"""The addresses under a root, a package's or a manifest's standing alone:
+a package's root file, the names of manifest files and the one reading of a
+URL.
 
-A package's URLs, a table entry's, a resource's, a registry row's
+The URLs under a root, a table entry's, a resource's, a registry row's
 ``location``, are URI references resolved against the document stating
 them. This module holds that one reading, free of pyarrow, for the table
 checks, the registry and the version step alike.

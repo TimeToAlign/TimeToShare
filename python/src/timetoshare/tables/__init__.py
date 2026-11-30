@@ -1,7 +1,7 @@
-"""The table types of a TimeToShare package: the registry, the Parse
-table, the pre-parsed tables and the MatchClaim tables.
+"""The table types of TimeToShare: the registry, the Parse table, the
+pre-parsed tables and the MatchClaim tables.
 
-A package's registry holds one row per resolvable ID: an event row for each
+A registry holds one row per resolvable ID: an event row for each
 event (its timeline, its position on the root's axis, its parse, the
 pre-parsed table holding its content and, for a Projection, the event it
 stands for), a non-event row for each element of the manifests, each
