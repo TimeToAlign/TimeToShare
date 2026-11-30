@@ -1519,16 +1519,29 @@ def _differs(old: Any, new: Any, *, as_written: bool) -> Any:
 
 def _differs_as_text(old: Any, new: Any) -> Any:
     """Whether each pair of cells differs as :func:`_text` reads their Python
-    values: for types Arrow cannot compare, or two types."""
+    values: for types Arrow cannot compare, or two types. Python holds the
+    values of :data:`_TEXT_ROWS` pairs at a time, never a whole column."""
     import pyarrow as pa
 
-    return pa.array(
-        [
-            _text(a) != _text(b)
-            for a, b in zip(old.to_pylist(), new.to_pylist(), strict=True)
-        ],
-        pa.bool_(),
-    )
+    parts = [
+        pa.array(
+            [
+                _text(a) != _text(b)
+                for a, b in zip(
+                    old.slice(start, _TEXT_ROWS).to_pylist(),
+                    new.slice(start, _TEXT_ROWS).to_pylist(),
+                    strict=True,
+                )
+            ],
+            pa.bool_(),
+        )
+        for start in range(0, len(old), _TEXT_ROWS)
+    ]
+    return pa.concat_arrays(parts) if parts else pa.array([], pa.bool_())
+
+
+_TEXT_ROWS = 65_536
+"""The most pairs of cells :func:`_differs_as_text` reads into Python at once."""
 
 
 _ONE_FLOAT = 1.0

@@ -848,6 +848,73 @@ def into_parts(root: Path, cut: int) -> None:
         )
 
 
+def test_a_registry_column_of_two_types_compares_over_many_rows(
+    tmp_path: Path,
+) -> None:
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    old, new = registry_case(tmp_path, "registry_row_removed")
+    shutil.rmtree(new)
+    shutil.copytree(old, new)
+    table = pq.read_table(old / "registry.parquet")
+    count = 70_000
+    events = pa.table(
+        {
+            "id": [f"ev_{index:05d}" for index in range(count)],
+            "kind": ["MidiNote"] * count,
+            "timeline_id": ["score"] * count,
+            "unit": ["quarters"] * count,
+            "number_type": ["fraction"] * count,
+            "start": pa.StructArray.from_arrays(
+                [
+                    pa.array(range(count), pa.int64()),
+                    pa.array([1] * count, pa.int64()),
+                    pa.nulls(count, pa.float64()),
+                ],
+                names=["numerator", "denominator", "value"],
+            ),
+        }
+    )
+    events = pa.table(
+        {
+            name: events.column(name)
+            if name in events.column_names
+            else pa.nulls(count, table.schema.field(name).type)
+            for name in table.column_names
+        },
+        schema=table.schema,
+    )
+    table = pa.concat_tables([table, events])
+    pq.write_table(table, old / "registry.parquet")
+    edited = sorted({*range(0, count, 997), count - 1})
+    start = table.column("start").combine_chunks()
+    numerators = start.field("numerator").to_pylist()
+    first = len(table) - count
+    for index in edited:
+        numerators[first + index] += 1
+    # The later state writes the start's members in another order.
+    reordered = pa.StructArray.from_arrays(
+        [
+            start.field("denominator"),
+            pa.array(numerators, pa.int64()),
+            start.field("value"),
+        ],
+        names=["denominator", "numerator", "value"],
+        mask=start.is_null(),
+    )
+    index = table.schema.get_field_index("start")
+    later = table.set_column(index, "start", reordered)
+    pq.write_table(later, new / "registry.parquet")
+    ids = [f"ev_{index:05d}" for index in edited]
+    assert len(ids) == 72
+    assert tree_step(old, new).findings == tuple(
+        Finding(
+            "edited_row", "minor", "score.tts.yaml", id, f"row {id} of registry.parquet"
+        )
+        for id in ids
+    )
+
+
 @pytest.mark.parametrize(
     "case",
     [

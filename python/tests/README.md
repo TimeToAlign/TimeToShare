@@ -5138,7 +5138,15 @@ what Arrow's comparison gives: `note_1`'s start `value` NaN in both states
 `edited_row`, minor, for `note_1` alone (NaN differs from NaN); that
 `value` 0.0 made -0.0 gives no finding (equal in Arrow); an added column
 holding int64 `1` in the earlier state and float64 `1.0` in the later
-gives none (compared by value); an event row whose timeline no manifest's Registry resource lists
+gives none (compared by value). Where Arrow cannot compare a column of
+two types, its cells are compared by their Python values a bounded
+number of rows at a time, and the result must not depend on where the
+slices fall: that package's registry given 70,000 more MidiNote event
+rows `ev_00000` to `ev_69999` (more pairs than one slice holds), the
+later state writing `start`'s members in another order (`denominator`
+first) and adding 1 to the numerator of every 997th of them and of the
+last (72 rows), gives `edited_row`, minor, for exactly those 72 rows and
+no other; an event row whose timeline no manifest's Registry resource lists
 lies at `package.yaml`; with two manifests listing one timeline, a removed
 row is reported at both; an event a parse of an update no longer finds is
 removed from the registry, a removed row (no column records it); without
