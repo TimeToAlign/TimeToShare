@@ -5160,23 +5160,67 @@ non-event row.
   `clt_2`; the registry holding a row at Bach's location that Bach's
   manifest does not give (`ghost`, `Timeline`) is extra for Bach alone
   and passed over for Handel.
-- **Writing alone touches one manifest's rows.** In a copy whose registry
-  lacks every non-event row at `manifests/bach.tts.yaml` and the rows of
-  `claim_1`, `timetoshare registry manifests/bach.tts.yaml` (run from
-  the copy) prints `wrote tables/registry.parquet` and exits 0; the
-  registry then holds Bach's four element rows (`clt_1`, `dpt_1`,
-  `resource_1`, `resource_2`) and `claim_1`, `claim_2`
-  and `claim_5` again, and every other row as before, the stray
-  MatchClaim's and every event row included, compared as the set of
-  rows other than Bach's before and after; each manifest alone is then
-  not stale. `timetoshare registry` of the folder prints one `wrote
-  tables/registry.parquet` per manifest, in the order of their paths, and
-  changes no row a second time. A manifest naming no `Registry` resource
-  (`manifests/lone.tts.yaml`, its resources removed, its root its own
-  folder) has no registry rows: the folder's `--check` passes it over
-  (exit 0), while the manifest file given itself exits 1 with
-  `timetoshare: the manifest 'lone.tts.yaml' names no resource of the
-  type Registry`.
+- **Writing alone touches one manifest's rows, in their places.** In a
+  copy whose registry lacks Bach's four element rows at
+  `manifests/bach.tts.yaml` (`clt_1`, `dpt_1`, `resource_1`,
+  `resource_2`) and the row of `claim_1`, `timetoshare registry
+  manifests/bach.tts.yaml` (run from the copy) prints `wrote
+  tables/registry.parquet` and exits 0; the registry is then, as a list,
+  the held rows in their order (the stray MatchClaim's and every event
+  row included) followed by the five missing rows, each equal to the
+  fixture's row, in the order `non_event_rows` of the manifest gives
+  them; each manifest alone is then not stale, and `timetoshare registry`
+  of the folder prints one `wrote tables/registry.parquet` per manifest,
+  in the order of their paths, and leaves the file's bytes as they were.
+  A comparison of the rows as a set, or of sorted rows, would let a
+  write that reorders the shared registry pass; the list comparison and
+  the bytes do not.
+- **A consistent registry is not written.** On an untouched copy of
+  `unlisted/`, whose registry file is byte-equal to the fixture's,
+  `timetoshare registry` of the folder, then `write_non_event_rows` of
+  each manifest file, leave the file's bytes unchanged: each manifest's
+  rows are rebuilt in place, and a file whose rows do not change is not
+  written. A write that put the manifest's own rows first (or last) would
+  change the bytes at the first manifest whose rows are not already
+  there.
+- **A rebuilt row takes the place of the first held row of its key.** In
+  a copy whose registry holds Handel's `clt_2` row twice in a row, the
+  first with the `kind` `Region`, writing Handel's rows alone gives back
+  the fixture's registry exactly: the first row of the key takes the
+  rebuilt row, the second is removed, every other row keeps its place.
+- **Writing alone into a registry in parts.** In a copy whose registry is
+  the folder `tables/registry/` of two parts (`part_a.parquet` the
+  non-event rows without Bach's `clt_1` and `claim_1`, `part_b.parquet`
+  the event rows), named so by both manifests,
+  `stale_non_event_rows` of Bach's manifest gives exactly the two missing
+  rows and of Handel's none; writing Handel's rows alone writes no part
+  (bytes unchanged); writing Bach's appends the two rows, each the
+  fixture's, to `part_a.parquet` and leaves `part_b.parquet` byte for
+  byte; the folder then holds the same two part files, both manifests are
+  not stale, and the folder read as one table is the first part's rows,
+  the two restored rows, then the event rows, as a list.
+- **A manifest without a registry.** A manifest naming no `Registry`
+  resource has no registry rows, whether its `resources` is empty
+  (`manifests/lone.tts.yaml`) or absent (`manifests/bare.tts.yaml`, as a
+  new dataset's example manifest has none): the folder's `--check`
+  passes both over (exit 0, nothing printed) and its write prints one
+  `wrote tables/registry.parquet` per manifest naming the registry; a
+  folder holding only a manifest without `resources` (`example.tts.yaml`)
+  exits 0 and prints nothing, checked or written; the manifest file given
+  itself exits 1 with `timetoshare: the manifest '<name>' names no
+  resource of the type Registry`. Taking an absent `resources` for one
+  naming a registry would make the folder exit 1.
+- **A folder walk passes over hidden folders and `node_modules`.** A copy
+  of `unlisted/` with a manifest at `.venv/lib/site-packages/x/x.tts.yaml`
+  and one at `manifests/node_modules/y/x.tts.yaml` (Bach's, with a further
+  timeline `clt_8`, its resources leading up to the copy's `tables/`),
+  each of which, given itself, fails `--check` with exactly five missing
+  rows: the walk finds only the two manifests of `manifests/`, the
+  folder's `--check` prints nothing and exits 0, and `resolve` of the
+  folder and `clt_8` gives `[]`; a manifest inside `.git` is found in no
+  walk either. A walk entering such folders acts on manifests that are
+  not the dataset's, such as the fixtures a wheel installs into a
+  project's `.venv`.
 - **Resolving without a `package.yaml`.** `resolve` of Bach's manifest
   file and `note_1` gives one resolution, `ScoreNote` at
   `tables/ScoreNote/`, `manifest` `manifests/bach.tts.yaml`, its content

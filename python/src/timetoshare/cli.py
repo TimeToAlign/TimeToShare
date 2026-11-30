@@ -437,12 +437,18 @@ def _targets(path: Path) -> list[Path]:
 
 def _names_registry(file: Path) -> bool:
     """Whether a manifest file names a resource of the type ``Registry``; a
-    file that cannot be read is taken to, so that its error is reported."""
+    manifest without ``resources`` names none, and a file that cannot be read
+    or whose ``resources`` is not a list is taken to, so that its error is
+    reported."""
     try:
         value = loads(file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return True
-    resources = value.get("resources") if isinstance(value, dict) else None
+    if not isinstance(value, dict):
+        return True
+    if "resources" not in value:
+        return False
+    resources = value["resources"]
     return not isinstance(resources, list) or any(
         isinstance(resource, dict) and resource.get("type") == "Registry"
         for resource in resources

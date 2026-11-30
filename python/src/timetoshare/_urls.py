@@ -44,13 +44,18 @@ def is_manifest_name(path: str) -> bool:
 
 
 def manifest_files(root: Path) -> list[Path]:
-    """The files under ``root``, at any depth and outside ``.git``, named like
-    manifest files (:data:`MANIFEST_SUFFIXES`), sorted by path."""
+    """The files under ``root``, at any depth, named like manifest files
+    (:data:`MANIFEST_SUFFIXES`), sorted by path; folders whose name starts
+    with ``.`` (``.git``, ``.venv``) and folders named ``node_modules`` are
+    passed over, at any depth."""
     return sorted(
         file
         for file in root.rglob("*")
         if is_manifest_name(file.name)
-        and ".git" not in file.relative_to(root).parts
+        and not any(
+            part.startswith(".") or part == "node_modules"
+            for part in file.relative_to(root).parts[:-1]
+        )
         and file.is_file()
     )
 

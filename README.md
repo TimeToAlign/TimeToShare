@@ -1343,7 +1343,7 @@ An ID that nothing holds gives the empty list. Python's
 `timetoshare.tables.resolve(path, id)` and the command `timetoshare
 resolve PATH ID` answer both ways, `path` a manifest file or a package
 root (or a folder without `package.yaml`, through each manifest file
-under it) and `id` bare or written with its `#`, which is stripped once, each
+under it, hidden folders and `node_modules` passed over) and `id` bare or written with its `#`, which is stripped once, each
 answer with the content the package holds about the ID
 ([Packages](#packages)).
 
@@ -2315,8 +2315,9 @@ describes, `<name>.tts.yaml` (`<name>.tts.yml`, `<name>.tts.json`), such
 as `bach.tts.yaml`, which is how a tool finds the manifests in a folder.
 A file `package.yaml` listing the manifests and the tables is optional;
 if there is one, it lies at the top level of the folder. Without it, a
-reader finds every manifest by its file name, at any depth, and each
-manifest's tables through its own resources: a tool given a folder
+reader finds every manifest by its file name, at any depth (a tool
+passes over folders whose name starts with `.`, such as `.git` and
+`.venv`, and folders named `node_modules`), and each manifest's tables through its own resources: a tool given a folder
 imports every manifest it finds and may write a `package.yaml` for them
 when the whole is exported as a package.
 
@@ -2635,8 +2636,9 @@ each with the `location` and, for an element, the `timeline_id`
 [The registry](#the-registry) gives them. `timetoshare registry
 [--check] [PATH]` (by default the current folder) acts on a package
 where `PATH` is a folder holding `package.yaml`, on one manifest alone
-where `PATH` is a manifest file, and on each manifest file under it,
-alone and in the order of their paths, where `PATH` is a folder without
+where `PATH` is a manifest file, and on each manifest file under it
+(found as [Packages](#packages) says, hidden folders and `node_modules`
+passed over), alone and in the order of their paths, where `PATH` is a folder without
 `package.yaml` (a manifest naming no `Registry` resource has no registry
 rows and is passed over there). On a package it rebuilds the non-event rows and rewrites
 them inside the registry, keeping its event rows unchanged in value; the
@@ -2658,9 +2660,15 @@ own rows, those of its elements at its URL from its root and those of
 the MatchClaims belonging to it in the tables its MatchClaim resources
 name, in the registry its one `Registry` resource names, and keeps every
 other row as it is, the rows of other manifests sharing the registry and
-the Parse rows (only a `package.yaml` lists the Parse table) among them;
-it prints the registry's path from the manifest's root as above, one
-line per manifest. With
+the Parse rows (only a `package.yaml` lists the Parse table) among them.
+The rows keep their order: a row the manifest gives takes the place of
+the first row of its key (`id` and `location`) in the registry, in the
+parts' order, its other own rows are removed, and a row no held row has
+goes after the rows of the file, or of the first part; a file or part
+whose rows do not change is not written, so that a run on a registry
+that agrees with the manifest leaves its bytes as they are. It prints
+the registry's path from the manifest's root as above, one line per
+manifest. With
 `--check` it changes nothing; where the non-event rows differ from what it would write, it
 prints one line per `stale_non_event_row` problem (below), `<file>: row
 <row>: stale_non_event_row: <message>` (`<file>: stale_non_event_row:
@@ -4274,8 +4282,9 @@ never reinstalls it.
 
 `timetoshare validate [PATH ...]` validates the files named, whatever
 their names, or, without arguments, every file under the current
-directory outside `.git` whose name ends `.tts.yaml`, `.tts.yml` or
-`.tts.json`, and prints one line per problem, `<path>: <code> at <JSON
+directory whose name ends `.tts.yaml`, `.tts.yml` or `.tts.json`,
+outside folders whose name starts with `.` and folders named
+`node_modules`, and prints one line per problem, `<path>: <code> at <JSON
 pointer>: <message>`, a warning's code preceded by `warning: `. A
 file is a manifest when `loads` reads it as an object holding
 `timetoshare`; other files are skipped. A manifest is refused for its first

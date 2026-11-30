@@ -20,8 +20,10 @@ pq = pytest.importorskip("pyarrow.parquet")
 pc = pytest.importorskip("pyarrow.compute")
 
 from timetoshare import dumps, with_file_ids  # noqa: E402
+from timetoshare._urls import manifest_files  # noqa: E402
 from timetoshare.cli import _parser, main  # noqa: E402
 from timetoshare.tables import (  # noqa: E402
+    NON_EVENT_KINDS,
     PackageProblem,
     package_fixture_path,
     package_problems,
@@ -1959,47 +1961,129 @@ def test_a_manifest_alone_checks_its_own_rows(tmp_path: Path) -> None:
     ]
 
 
+def _keys(rows: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    return [(row["location"], row["id"]) for row in rows]
+
+
 def test_writing_alone_touches_one_manifests_rows(
     tmp_path: Path, capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _unlisted_copy(tmp_path)
     path = root / UNLISTED_REGISTRY
+    original = pq.read_table(path).to_pylist()
     bach_rows = [
         (UNLISTED_BACH, identifier)
         for identifier in ("clt_1", "dpt_1", "resource_1", "resource_2")
     ]
     claims = [("tables/MatchClaim.parquet", "claim_1")]
+    removed = {*bach_rows, *claims}
     others = _rows_without(path, *bach_rows, *claims)
     held = pq.read_table(path)
     pq.write_table(pa.Table.from_pylist(others, schema=held.schema), path)
     monkeypatch.chdir(root)
     assert run(capsys, UNLISTED_BACH) == (0, [f"wrote {UNLISTED_REGISTRY}"], "")
     written = pq.read_table(path).to_pylist()
-    keys = [(row["location"], row["id"]) for row in written]
-    for key in (
-        *bach_rows,
-        *claims,
-        ("tables/MatchClaim.parquet", "claim_2"),
-        ("tables/MatchClaim.parquet", "claim_5"),
-    ):
-        assert keys.count(key) == 1, key
-    rest = [
-        row
-        for row in written
-        if (row["location"], row["id"]) not in {*bach_rows, *claims}
-    ]
-    assert sorted(map(repr, rest)) == sorted(map(repr, others))
-    assert "onset_9" in [row["id"] for row in rest]
-    assert ("tables/MatchClaim.parquet", "claim_7") in keys
+    # Every held row keeps its place; the rows the manifest gives that no
+    # held row had follow them, in the order the manifest gives them.
+    by_key = {(row["location"], row["id"]): row for row in original}
+    given = _keys(non_event_rows(root / UNLISTED_BACH).to_pylist())
+    assert written == [*others, *(by_key[key] for key in given if key in removed)]
+    assert [key for key in given if key in removed] == [*bach_rows, *claims]
+    assert "onset_9" in [row["id"] for row in written]
+    assert ("tables/MatchClaim.parquet", "claim_7") in _keys(written)
     for name in (UNLISTED_BACH, UNLISTED_HANDEL):
         assert stale_non_event_rows(root / name) == []
-    before = sorted(map(repr, written))
+    before = path.read_bytes()
     assert run(capsys, ".") == (
         0,
         [f"wrote {UNLISTED_REGISTRY}", f"wrote {UNLISTED_REGISTRY}"],
         "",
     )
-    assert sorted(map(repr, pq.read_table(path).to_pylist())) == before
+    assert path.read_bytes() == before
+
+
+def test_writing_alone_keeps_an_untouched_registry(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    root = _unlisted_copy(tmp_path)
+    path = root / UNLISTED_REGISTRY
+    before = path.read_bytes()
+    assert before == (UNLISTED / UNLISTED_REGISTRY).read_bytes()
+    assert run(capsys, str(root)) == (
+        0,
+        [f"wrote {UNLISTED_REGISTRY}", f"wrote {UNLISTED_REGISTRY}"],
+        "",
+    )
+    assert path.read_bytes() == before
+    for name in (UNLISTED_BACH, UNLISTED_HANDEL):
+        write_non_event_rows(root / name)
+        assert path.read_bytes() == before
+
+
+def test_writing_alone_rewrites_a_row_in_its_place(tmp_path: Path) -> None:
+    root = _unlisted_copy(tmp_path)
+    path = root / UNLISTED_REGISTRY
+    original = pq.read_table(path).to_pylist()
+    rows = copy.deepcopy(original)
+    (at,) = [
+        index
+        for index, row in enumerate(rows)
+        if (row["location"], row["id"]) == (UNLISTED_HANDEL, "clt_2")
+    ]
+    rows[at]["kind"] = "Region"
+    rows.insert(at + 1, {**rows[at], "kind": "Timeline"})
+    held = pq.read_table(path)
+    pq.write_table(pa.Table.from_pylist(rows, schema=held.schema), path)
+    write_non_event_rows(root / UNLISTED_HANDEL)
+    # The first held row of the key takes the rebuilt row, the second is
+    # removed, and every other row keeps its place.
+    assert pq.read_table(path).to_pylist() == original
+
+
+def test_writing_alone_into_a_registry_in_parts(tmp_path: Path) -> None:
+    root = _unlisted_copy(tmp_path)
+    rows = pq.read_table(root / UNLISTED_REGISTRY).to_pylist()
+    count = sum(row["kind"] in NON_EVENT_KINDS for row in rows)
+    schema = pq.read_table(root / UNLISTED_REGISTRY).schema
+    (root / UNLISTED_REGISTRY).unlink()
+    parts = root / "tables/registry"
+    parts.mkdir()
+    removed = {(UNLISTED_BACH, "clt_1"), ("tables/MatchClaim.parquet", "claim_1")}
+    first = [row for row in rows[:count] if (row["location"], row["id"]) not in removed]
+    write_registry(pa.Table.from_pylist(first, schema=schema), parts / "part_a.parquet")
+    write_registry(
+        pa.Table.from_pylist(rows[count:], schema=schema), parts / "part_b.parquet"
+    )
+    for name in (UNLISTED_BACH, UNLISTED_HANDEL):
+        manifest = _value(root / name)
+        manifest["resources"][1]["url"] = "../tables/registry/"
+        (root / name).write_text(dumps(manifest), encoding="utf-8")
+    second = (parts / "part_b.parquet").read_bytes()
+    assert [
+        problem.message for problem in stale_non_event_rows(root / UNLISTED_BACH)
+    ] == [
+        f"the registry lacks the non-event row of the ID 'clt_1' at '{UNLISTED_BACH}'",
+        "the registry lacks the non-event row of the ID 'claim_1' at "
+        "'tables/MatchClaim.parquet'",
+    ]
+    assert stale_non_event_rows(root / UNLISTED_HANDEL) == []
+    unchanged = (parts / "part_a.parquet").read_bytes()
+    write_non_event_rows(root / UNLISTED_HANDEL)
+    assert (parts / "part_a.parquet").read_bytes() == unchanged
+    write_non_event_rows(root / UNLISTED_BACH)
+    # The missing rows go after the first part's rows, the part holding the
+    # event rows is not written, and the whole holds every row again.
+    by_key = {(row["location"], row["id"]): row for row in rows}
+    given = _keys(non_event_rows(root / UNLISTED_BACH).to_pylist())
+    assert [file.name for file in sorted(parts.iterdir())] == [
+        "part_a.parquet",
+        "part_b.parquet",
+    ]
+    assert (parts / "part_b.parquet").read_bytes() == second
+    assert stale_non_event_rows(root / UNLISTED_BACH) == []
+    assert stale_non_event_rows(root / UNLISTED_HANDEL) == []
+    restored = [by_key[key] for key in given if key in removed]
+    assert read_table(parts).to_pylist() == [*first, *restored, *rows[count:]]
 
 
 def test_resolving_without_a_package_file(capsys: pytest.CaptureFixture) -> None:
@@ -2052,10 +2136,60 @@ def test_a_folder_passes_over_manifests_without_a_registry(
     lone = _value(root / UNLISTED_BACH)
     lone["resources"] = []
     (root / "manifests/lone.tts.yaml").write_text(dumps(lone), encoding="utf-8")
+    bare = _value(root / UNLISTED_BACH)
+    del bare["resources"]
+    (root / "manifests/bare.tts.yaml").write_text(dumps(bare), encoding="utf-8")
     assert run(capsys, "--check", str(root)) == (0, [], "")
+    assert run(capsys, str(root)) == (
+        0,
+        [f"wrote {UNLISTED_REGISTRY}", f"wrote {UNLISTED_REGISTRY}"],
+        "",
+    )
+    # A folder holding only a manifest without resources, as a new dataset
+    # repository holds its example manifest, has nothing to write or check.
+    alone = tmp_path / "alone"
+    alone.mkdir()
+    (alone / "example.tts.yaml").write_text(dumps(bare), encoding="utf-8")
+    assert run(capsys, "--check", str(alone)) == (0, [], "")
+    assert run(capsys, str(alone)) == (0, [], "")
+    status, out, err = run(capsys, "--check", str(alone / "example.tts.yaml"))
+    assert (status, out) == (1, [])
+    assert err == (
+        "timetoshare: the manifest 'example.tts.yaml' names no resource of the "
+        "type Registry\n"
+    )
     status, out, err = run(capsys, "--check", str(root / "manifests/lone.tts.yaml"))
     assert (status, out) == (1, [])
     assert err == (
         "timetoshare: the manifest 'lone.tts.yaml' names no resource of the type "
         "Registry\n"
     )
+
+
+def test_a_folder_walk_passes_over_hidden_folders_and_node_modules(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    root = _unlisted_copy(tmp_path)
+    # A manifest whose registry rows are missing, and which holds an ID of
+    # its own, in places a walk passes over: a project's .venv, which a wheel
+    # bundling manifests fills, and node_modules, deeper down.
+    stray = _value(root / UNLISTED_BACH)
+    stray["timelines"].append({"id": "#clt_8", "unit": "quarters", "length": [4, 1]})
+    for place in (".venv/lib/site-packages/x", "manifests/node_modules/y"):
+        (root / place).mkdir(parents=True)
+        written = copy.deepcopy(stray)
+        for resource in written["resources"]:
+            depth = "../" * place.count("/")
+            resource["url"] = f"{depth}{resource['url']}"
+        (root / place / "x.tts.yaml").write_text(dumps(written), encoding="utf-8")
+        status, out, _ = run(capsys, "--check", str(root / place / "x.tts.yaml"))
+        # Checked itself, it lacks the rows of its five elements at its own
+        # location: Bach's four and clt_8.
+        assert (status, len(out)) == (1, 5)
+    assert manifest_files(root) == [root / UNLISTED_BACH, root / UNLISTED_HANDEL]
+    assert run(capsys, "--check", str(root)) == (0, [], "")
+    assert resolve(root, "clt_8") == []
+    hidden = tmp_path / "hidden"
+    (hidden / ".git").mkdir(parents=True)
+    (hidden / ".git" / "x.tts.yaml").write_text(dumps(stray), encoding="utf-8")
+    assert manifest_files(hidden) == []

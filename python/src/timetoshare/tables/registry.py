@@ -771,7 +771,12 @@ def write_non_event_rows(
     at its location and those it gives (:func:`non_event_rows`); every
     other row is kept as it is, as are the rows at a manifest or table that
     could not be read, so that the rows of other manifests sharing the
-    registry stay untouched.
+    registry stay untouched. The rows keep their held order: a row the
+    manifest gives takes the place of the first held row of its key, in
+    the parts' order, its other own rows are removed, and a row no held row
+    has goes after the rows of the file, or of the first part. A file or
+    part whose rows do not change is not written, so that its bytes stay as
+    they are.
 
     Args:
         path: The folder holding ``package.yaml``, or a manifest file.
@@ -810,6 +815,9 @@ def write_non_event_rows(
         )
     sources = package.sources()
     held = _held_schema(file, at)
+    if sources.own is not None and (folder or held is not None):
+        _write_alone(file, folder, sources, max_bytes)
+        return file
     if folder:
         _write_parts(file, sources, max_bytes)
         return file
@@ -1146,6 +1154,92 @@ def _write_parts(folder: Path, sources: _Sources, max_bytes: int | None) -> None
             for rows in _batches(file):
                 events = pc.invert(is_non_event(_strings(rows, "kind")))
                 writer.write(_aligned(rows.filter(events), schema))
+
+
+class _InPlace:
+    """The rows of a registry rewritten for a manifest alone, in their held
+    order (:func:`write_non_event_rows`): each row the manifest gives in
+    place of the first held row of its key (:func:`_row_keys`), its other
+    own rows removed, every other row kept where it is. The rows it gives,
+    which a manifest's are few, are held, with which of them took a place
+    so far."""
+
+    def __init__(self, sources: _Sources) -> None:
+        self._sources = sources
+        self._given = _as_registry(sources.manifests)
+        self._keys = _row_keys(self._given)
+        self._placed = [False] * len(self._given)
+
+    def rows(self, held: pa.Table, schema: pa.Schema) -> pa.Table:
+        """A batch of held rows, every column, as it is rewritten, in the
+        columns of ``schema``."""
+        count = len(held)
+        own = pc.and_(
+            is_non_event(_strings(held, "kind")), pc.invert(self._sources.kept(held))
+        )
+        found = pc.index_in(_row_keys(held), value_set=self._keys).filter(own)
+        places: list[int | None] = []
+        for given in found.to_pylist():
+            if given is None or self._placed[given]:
+                places.append(None)
+            else:
+                self._placed[given] = True
+                places.append(count + given)
+        order = pc.subtract(
+            pc.cumulative_sum(pa.repeat(pa.scalar(1, pa.int64()), count)), 1
+        )
+        order = pc.replace_with_mask(order, own, pa.array(places, pa.int64()))
+        both = pa.concat_tables([_aligned(held, schema), _aligned(self._given, schema)])
+        return both.take(order.drop_null())
+
+    def rest(self, schema: pa.Schema) -> pa.Table:
+        """The rows the manifest gives that took no place, in its order, in
+        the columns of ``schema``."""
+        unplaced = pa.array([not placed for placed in self._placed], pa.bool_())
+        return _aligned(self._given.filter(unplaced), schema)
+
+
+def _write_alone(
+    path: Path, folder: bool, sources: _Sources, max_bytes: int | None
+) -> None:
+    """Rewrite one manifest's non-event rows in a registry, a file or a
+    folder of parts (``path``), keeping the held order (:class:`_InPlace`);
+    a file whose rows do not change is not written.
+
+    The files are read batch by batch twice: once to find the files that
+    change and the rows that take no place, once to write those files."""
+    files = table_files(path) if folder else [path]
+    schemas = [
+        _with_registry_fields(pq.read_schema(file).remove_metadata()) for file in files
+    ]
+    placing = _InPlace(sources)
+    changed = []
+    for file, schema in zip(files, schemas, strict=True):
+        same = [
+            placing.rows(rows, schema).equals(_aligned(rows, schema))
+            for rows in _batches(file)
+        ]
+        changed.append(not all(same))
+    rest = placing.rest(schemas[0])
+    changed[0] = changed[0] or len(rest) > 0
+    placing = _InPlace(sources)
+    for index, (file, schema) in enumerate(zip(files, schemas, strict=True)):
+        if not changed[index]:
+            for rows in _batches(file):
+                placing.rows(rows, schema)
+            continue
+        with _writer_of(file, folder, max_bytes) as writer:
+            for rows in _batches(file):
+                writer.write(placing.rows(rows, schema))
+            if index == 0:
+                writer.write(rest)
+
+
+def _writer_of(
+    file: Path, part: bool, max_bytes: int | None
+) -> RegistryWriter | _RollingPart:
+    """The writer of a registry's one file, or of one of its parts."""
+    return _RollingPart(file, max_bytes) if part else RegistryWriter(file)
 
 
 def stale_non_event_rows(path: str | os.PathLike[str]) -> list[PackageProblem]:
