@@ -3967,7 +3967,7 @@ too. The ancestor cards written are first the once cards (section 8.8,
 Drawn once), column by column for `vertical`, line by line from the top
 and on each line from the left, each followed by its gaps from the left
 as a card's gaps are, a seam writing nothing, and then the ancestor
-cards of the roots that one group hangs on, frame by frame in that
+cards kept behind their frames (section 8.8, Drawn once), frame by frame in that
 order, each frame's in the order of section 8.8 (Which); a line of the member drawing cut by gaps is written as its
 pieces from the left, in the line's place.
 A title is a text descriptor of section 7.2, anchored at `start`;
@@ -4044,9 +4044,8 @@ root drawn once (section 8.8, Drawn once).
   the groups on their shared roots leave it free. An item's **row
   extent** runs from its drawn left edge to its drawn right edge, `scale` times
   its `b − a` (section 8.4) wide, a card's shadow not counted, and
-  further to either side where a displayed ancestor card of a root that
-  one group hangs on, which stays behind its frame (section 8.8, Drawn
-  once), lies beyond it, that card's shadow not counted either; a
+  further to either side where a displayed kept card, which stays behind
+  its frame (section 8.8, Drawn once), lies beyond it, that card's shadow not counted either; a
   column's row extent runs from the smallest to the largest edge of the
   row extents of its items, each at its `x` in the column (section 8.8,
   Drawn once). The first column's row extent starts at `x = P`, and each
@@ -4312,10 +4311,17 @@ gaps they derive (section 8.9).
 **Drawn once.** In an arranged block (section 8.6), one arranged by
 default included, every **shared root**, a root that two or more groups
 hang on, is drawn once, behind the items, and each of those groups
-stands where its stretch lies on that root. A root that one group hangs
-on is no shared root: it keeps its ancestor card behind that group's
-frame, laid out, placed and drawn as in a block not arranged (Which,
-Geometry, above), and the card moves with its frame.
+stands where its stretch lies on that root. No group is drawn apart from
+a root it hangs on: each of its ancestor cards (Which, above) is either
+the once card it lies on or a **kept card**. A column's anchor on a
+shared root (Columns, below) lies on that root's once card; every other
+ancestor card is kept, behind its own frame, laid out, placed and drawn
+as in a block not arranged (Which, Geometry, above), and moves with its
+frame: the card of a root that one group hangs on, which is no shared
+root, and the card of a shared root behind each group of a column other
+than the column's anchor there, so that a group standing below that
+anchor, where its own stretch lies on the root, lies over its own faded
+card of the root, at its own offset.
 
 *Words.* A group **hangs on** a root `R` when it has an ancestor card of
 `R` (Which, above): when one of its members lies below `R`, a child, a
@@ -4353,7 +4359,10 @@ stretches there of its groups, and its **anchor** is the anchor there of
 its first group hanging on it: the column lies on a shared root's line
 through that anchor alone, and its other groups hanging on the root
 stand below, each where its own stretch lies on the root (Horizontally
-first, below).
+first, below), over its own kept card of the root (Drawn once, above).
+So groups whose frames would overlap along a shared root, their stretches
+overlapping, stand one under another in one column in the arrangement's
+order, none of them apart from the root.
 
 *Connected structures.* Two items are **connected** when they hang on
 a common root or lie in one stack, and a **connected structure** is a
@@ -4385,7 +4394,8 @@ at its default `x`.
    taken group by group from its top and each group's in its display
    order.
 
-A root that one group hangs on is bound by none of them. In a block
+A root that one group hangs on is bound by none of them, and no kept card
+is. In a block
 arranged `vertical` they bind each column holding a group that hangs on a
 shared root as they bind a row of that column alone, so that such a
 block is never refused: no two of its columns share a shared root, and
@@ -4447,7 +4457,12 @@ the x in the column of that group. A run continues to either side of
 its anchor's span, so a group may be placed by one whose stretch does
 not reach its start. Two groups of one scale and one length whose
 stretches start at one position so stand at one x, one frame exactly
-above the other.
+above the other. Every item still without an x then stands at the x in
+the column of the first item of its stack, in the stack's order, that
+these steps placed, the column's first item counted, and at 0 when it lies in no stack or none
+of its stack's items has one: so the items of a stack stand at the x of
+its group that hangs on a root, directly above or below it, wherever a
+run puts that group, and never at the start of the column apart from it.
 
 The **once card** of a shared root `R` is its ancestor card behind the
 group `G1` of the anchor `M1` of the first column of the row hanging on
@@ -4471,8 +4486,8 @@ frame, or of `M`'s line where that ancestor line is not displayed (the
 `yA` of step 2 above). The items of a column stand one under another as
 items lie at their default `y` (section 8.6): the first at 0, each
 further one the block's spacing below the largest bottom edge of the
-items above it and of their displayed ancestor cards of roots one group
-hangs on, and lower still where its own such cards rise above it,
+items above it and of their displayed kept cards, and lower still where
+its own kept cards rise above it,
 shadows not counted. `hG` is so the top of `G` in its column, and `ŷM =
 hG + sG × yM`, `sG` the group's scale, the ordinate of `G`'s anchor `M`
 there; in a column of one group `hG` is 0.
@@ -4504,8 +4519,7 @@ there; in a column of one group `hG` is 0.
    gaps higher, and otherwise the gap above `M'`'s group in the column.
    Everything below that gap moves with it, the cards after it in its
    frame where it lies in one and every item of the column below it, and
-   so does an ancestor card of a root one group hangs on that is aligned
-   to one of those cards (Geometry, step 2); no card changes its height. So
+   so does a kept card that is aligned to one of those cards (Geometry, step 2); no card changes its height. So
    every anchor lies on its root's line, up to the rounding of binary64.
 4. **Tops.** A column hanging on shared roots has its top at `yR − ŷM`
    of its first anchor `M`, on the root `R`, each of its groups that top
@@ -4515,8 +4529,7 @@ there; in a column of one group `hG` is 0.
    at `T0`. Then every ordinate moves by `Y − T`, `Y` the first item's
    default `y` (section 8.6), or in a block arranged `vertical` the top
    section 8.6 gives the column, and `T` the smallest top of the frames,
-   cards and once cards and of the displayed ancestor cards of roots one
-   group hangs on, each of those at its frame's top plus `sG` times its
+   cards and once cards and of the displayed kept cards, each of those at its frame's top plus `sG` times its
    top in the frame's item coordinates (Geometry, step 2), so that the
    highest of them lies where the first item would.
 
