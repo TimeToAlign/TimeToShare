@@ -3816,6 +3816,25 @@ rewrite(text) === text; // true: the text is canonical YAML
   `validatePackage(value)` checks the value of a `package.yaml` as
   Python's `validate_package` does, with the same codes, paths and
   messages ([Packages](#packages)).
+- `createValidator()` returns a `Validator` for a host that checks one
+  manifest after another, each sharing most of its parts, object for
+  object, with those before it (an editor checking the result of each
+  edit). Its `validate(value)` gives what `validate` gives: nothing for a
+  manifest `validate` accepts, else the very error `validate` throws. It
+  remembers by identity every part of the manifests it accepted and reads
+  again only the parts it has not read before; where it cannot prove a
+  manifest valid from its parts, it runs `validate`, whose first problem
+  is the one reported. Its `withFileIds(value)` is `withFileIds`, a part
+  converted before given back as it was converted then. A value given to
+  it, and every value it gives, must never be changed afterwards. It
+  checks each element of a list (a timeline, group, MeasureMap, resource,
+  FlowMap, virtual timeline, region or flow-control element) by its
+  definition once per object, which agrees with the whole schema only
+  while nothing evaluates an element from around it, so its construction
+  throws, naming the keyword and its JSON pointer, for a schema document
+  holding `unevaluatedProperties`, `unevaluatedItems`, `$dynamicRef` or
+  `$recursiveRef`, or a keyword other than `required` and `description`
+  beside a reference to an element.
 - `unknownKeys(value)` returns the same list as Python's `unknown_keys`,
   and `manifestWarnings(value)` the same list as Python's
   `manifest_warnings`.
@@ -3869,6 +3888,24 @@ rewrite(text) === text; // true: the text is canonical YAML
   `loads` reads alike give the same text.
 - `canonicalOrder(value)` returns a deep copy with the manifest's arrays in
   canonical order.
+- `createCompleter()` returns a `Completer`, whose `completeOrdered(value)`
+  gives what `canonicalOrder(complete(value))` gives, `dumps` for `dumps`
+  (a `CompleteManifest` for a `LosslessManifest`), for a host that
+  completes one manifest after another, each sharing most of its parts,
+  object for object, with the one before it. It remembers by identity what
+  every part it read became, with the axis it was read on: a timeline
+  reads its own members and its parent's axis, a region and a
+  flow-control element their timeline's axis, a named timestamp, an
+  elision, a FlowMap and a metric map the axis of the timeline they name,
+  and every other part only itself; a part is read again on another axis.
+  Each part of the result that equals the part of `value` in its place
+  (members, kinds of numbers and key order alike) is that part, so a part
+  already complete and in canonical order comes back as itself, and a
+  list already in canonical order is kept. A value that cannot be put in
+  canonical order, or that is no object holding a `timelines` list, gets
+  what `canonicalOrder(complete(value))` gives, or its `TypeError`. A
+  value given to it, and every value it gives, must never be changed
+  afterwards.
 - `TIMESTAMP_DISPLAY` holds the words of a named timestamp's `display`,
   `["wedge", "name", "id", "coordinate", "cross_section"]`, and
   `ANCHOR_DISPLAY` those of an alignment anchor's, `["line", "name"]`, in
