@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2635.6284" height="315.7227" viewBox="0 0 2635.6284 315.7227" font-family="DejaVu Sans, Noto Music" text-rendering="geometricPrecision" style="font-kerning:none;font-variant-ligatures:none">
+<svg xmlns="http://www.w3.org/2000/svg" width="2018.2383" height="373.1016" viewBox="0 0 2018.2383 373.1016" font-family="DejaVu Sans, Noto Music" text-rendering="geometricPrecision" style="font-kerning:none;font-variant-ligatures:none">
 <g transform="translate(16 16)">
-<rect x="0" y="0" width="2603.6284" height="283.7227" rx="10" fill="#F3F4F6"/>
+<rect x="0" y="0" width="1986.2383" height="341.1016" rx="10" fill="#F3F4F6"/>
 <text data-part="name" x="8" y="18.2104" text-anchor="start" font-size="11" fill="#000000">Arranged</text>
 <rect data-id="score" data-part="card" x="10" y="48.5352" width="1947.5173" height="73.8555" rx="5" fill="#B8BEC8"/>
 <rect data-id="score" data-part="card" x="8" y="46.5352" width="1947.5173" height="73.8555" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
@@ -198,16 +198,16 @@
 <line data-id="timestamp_15" data-part="line" x1="1538.2383" y1="227.7461" x2="1538.2383" y2="253.7461" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <line data-id="timestamp_16" data-part="line" x1="1938.2383" y1="186.3672" x2="1938.2383" y2="202.2695" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <line data-id="timestamp_16" data-part="line" x1="1938.2383" y1="227.7461" x2="1938.2383" y2="253.7461" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<rect data-id="page" data-part="card" x="2028.2383" y="30.8047" width="567.3901" height="49.3789" rx="5" fill="#B8BEC8"/>
-<rect data-id="page" data-part="card" x="2026.2383" y="28.8047" width="567.3901" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="page" x1="2153.6284" y1="43.207" x2="2553.6284" y2="43.207" stroke="#FF0000" stroke-width="3" stroke-dasharray="3 3"/>
-<circle data-id="page" cx="2153.6284" cy="43.207" r="3" fill="#FF0000"/>
-<polygon data-id="page" points="2562.6284,43.207 2553.6284,38.707 2553.6284,47.707" fill="#FF0000"/>
-<polygon data-id="timestamp_9" points="2153.6284,44.707 2150.6284,57.707 2156.6284,57.707" fill="#000000"/>
-<polygon data-id="timestamp_10" points="2553.6284,44.707 2550.6284,57.707 2556.6284,57.707" fill="#000000"/>
-<text data-id="page" data-part="name" x="2042.2383" y="47.0151" text-anchor="start" font-size="11" fill="#000000">Page</text>
-<text data-id="timestamp_9" data-part="coordinate" x="2153.6284" y="68.061" text-anchor="middle" font-size="9" fill="#000000">0 px</text>
-<text data-id="timestamp_10" data-part="coordinate" x="2553.6284" y="68.061" text-anchor="middle" font-size="9" fill="#000000">1 754 px</text>
+<rect data-id="page" data-part="card" x="10" y="283.7227" width="567.3901" height="49.3789" rx="5" fill="#B8BEC8"/>
+<rect data-id="page" data-part="card" x="8" y="281.7227" width="567.3901" height="49.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<line data-id="page" x1="135.3901" y1="296.125" x2="535.3901" y2="296.125" stroke="#FF0000" stroke-width="3" stroke-dasharray="3 3"/>
+<circle data-id="page" cx="135.3901" cy="296.125" r="3" fill="#FF0000"/>
+<polygon data-id="page" points="544.3901,296.125 535.3901,291.625 535.3901,300.625" fill="#FF0000"/>
+<polygon data-id="timestamp_9" points="135.3901,297.625 132.3901,310.625 138.3901,310.625" fill="#000000"/>
+<polygon data-id="timestamp_10" points="535.3901,297.625 532.3901,310.625 538.3901,310.625" fill="#000000"/>
+<text data-id="page" data-part="name" x="24" y="299.9331" text-anchor="start" font-size="11" fill="#000000">Page</text>
+<text data-id="timestamp_9" data-part="coordinate" x="135.3901" y="320.979" text-anchor="middle" font-size="9" fill="#000000">0 px</text>
+<text data-id="timestamp_10" data-part="coordinate" x="535.3901" y="320.979" text-anchor="middle" font-size="9" fill="#000000">1 754 px</text>
 <line data-id="timestamp_3" data-part="line" x1="922.8481" y1="120.9883" x2="922.8481" y2="178.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <line data-id="timestamp_4" data-part="line" x1="1322.8481" y1="120.9883" x2="1322.8481" y2="178.3672" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <line data-id="timestamp_5" data-part="line" x1="307.458" y1="120.9883" x2="307.458" y2="253.7461" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
