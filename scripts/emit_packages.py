@@ -101,6 +101,13 @@ HANDEL_FILE = "handel.tts.yaml"
 SOURCE = "bach/alignment.csv"
 SOURCE_TEXT = "onset,sample\n0,0\n1,44100\n2,88200\n3,132300\n"
 """The source file of the first parse, Bach's alignment."""
+LOG = "bach/alignment.log"
+"""The file holding the log of the run over Bach's alignment."""
+LOG_TEXT = (
+    "row 1: header read as the columns onset and sample\n"
+    "rows 2-5: four onsets read, none left out\n"
+)
+"""The log of the run over Bach's alignment, in its column and in its file."""
 
 BACH: dict[str, Any] = {
     "timetoshare": SCHEMA_VERSION,
@@ -447,8 +454,9 @@ MIDI_PART: list[dict[str, Any]] = [
 
 
 def parses() -> list[dict[str, Any]]:
-    """The three runs: a parser over Bach's alignment, an aligner without a
-    source, a score editor without a source."""
+    """The three runs: a parser over Bach's alignment, keeping its log, an
+    aligner without a source, a score editor without a source, both keeping
+    none."""
     digest = hashlib.sha256(SOURCE_TEXT.encode("utf-8")).hexdigest()
     return [
         {
@@ -462,6 +470,8 @@ def parses() -> list[dict[str, Any]]:
             "id_length": 8,
             "seed": None,
             "date": "2026-11-27T21:30:00Z",
+            "log": LOG_TEXT,
+            "log_url": LOG,
         },
         {
             "id": "parse_2",
@@ -474,6 +484,8 @@ def parses() -> list[dict[str, Any]]:
             "id_length": 8,
             "seed": "handel",
             "date": "2026-11-27T21:31:00Z",
+            "log": None,
+            "log_url": None,
         },
         {
             "id": "parse_3",
@@ -486,6 +498,8 @@ def parses() -> list[dict[str, Any]]:
             "id_length": 8,
             "seed": None,
             "date": "2026-11-27T21:29:00Z",
+            "log": None,
+            "log_url": None,
         },
     ]
 
@@ -713,7 +727,7 @@ class Package:
             MIDI_FILE: _metadata("MidiNote"),
             CLAIM_FILE: _metadata("MatchClaim"),
         }
-        self.texts = {SOURCE: SOURCE_TEXT}
+        self.texts = {SOURCE: SOURCE_TEXT, LOG: LOG_TEXT}
 
     @property
     def registry(self) -> list[dict[str, Any]]:

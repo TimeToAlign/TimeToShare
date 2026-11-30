@@ -138,6 +138,11 @@ PARSE_1 = {
         "id_length": 8,
         "seed": None,
         "date": "2026-11-27T21:30:00Z",
+        "log": (
+            "row 1: header read as the columns onset and sample\n"
+            "rows 2-5: four onsets read, none left out\n"
+        ),
+        "log_url": "bach/alignment.log",
     },
 }
 DPT_1 = {
@@ -333,6 +338,20 @@ def rewrite(path: Path, change: Any) -> None:
     """Rewrite a Parquet file with its table changed, its metadata kept."""
     table = pq.read_table(path)
     pq.write_table(change(table).replace_schema_metadata(table.schema.metadata), path)
+
+
+def test_a_parse_of_a_table_without_the_log_columns(tmp_path: Path) -> None:
+    root = copied(tmp_path)
+    rewrite(
+        root / "tables" / "parses.parquet",
+        lambda table: table.drop_columns(["log", "log_url"]),
+    )
+    table = {
+        key: value
+        for key, value in PARSE_1["table"].items()
+        if key not in ("log", "log_url")
+    }
+    assert_contents(resolve(root, "parse_1"), [{**PARSE_1, "table": table}])
 
 
 def test_an_unreduced_fraction_stays_as_written(tmp_path: Path) -> None:

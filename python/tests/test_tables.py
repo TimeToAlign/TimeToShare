@@ -76,6 +76,7 @@ from timetoshare.tables import (  # noqa: E402
     succession_problems,
     tables_path,
 )
+from timetoshare.tables.columns import PARSE_OPTIONAL  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "emit_tables.py"
 ACTOR = "https://orcid.org/0000-0002-1825-0097"
@@ -401,7 +402,10 @@ def test_the_registry_and_parse_columns() -> None:
         "id_length",
         "seed",
         "date",
+        "log",
+        "log_url",
     )
+    assert PARSE_OPTIONAL == ("log", "log_url")
     assert NON_EVENT_KINDS == (
         "Manifest",
         "Timeline",
@@ -507,6 +511,8 @@ def test_the_registry_and_parse_schemas_field_by_field() -> None:
         ("id_length", pa.int64(), True),
         ("seed", pa.string(), True),
         ("date", pa.string(), True),
+        ("log", pa.string(), True),
+        ("log_url", pa.string(), True),
     ]
 
 
@@ -627,7 +633,25 @@ def test_the_column_types_are_published_as_data() -> None:
         ("id_length", "int64"),
         ("seed", "string"),
         ("date", "string"),
+        ("log", "string"),
+        ("log_url", "string"),
     ]
+    optional = {
+        name: [column["name"] for column in table["columns"] if "optional" in column]
+        for name, table in tables.items()
+    }
+    assert optional == {"MatchClaim": [], "Registry": [], "Parse": ["log", "log_url"]}
+    assert all(
+        column["optional"] is True and column["nullable"] is True
+        for column in tables["Parse"]["columns"]
+        if "optional" in column
+    )
+    assert {
+        key
+        for table in tables.values()
+        for column in table["columns"]
+        for key in column
+    } == {"name", "type", "nullable", "optional"}
     required = {
         name: [column["name"] for column in table["columns"] if not column["nullable"]]
         for name, table in tables.items()
@@ -2273,6 +2297,81 @@ def test_each_parse_rule(
     with pytest.raises(TableError) as error:
         check_parses(table)
     assert str(error.value) == message
+
+
+LOGGED_PARSES = [
+    {
+        **PARSES[0],
+        "log": "row 3: two notes paired by pitch\nrow 9: left out",
+        "log_url": "logs/parse_1.log",
+    },
+    {**PARSES[1], "log": "no source read"},
+    {**PARSES[0], "id": "parse_3", "log_url": "logs/parse_3.log"},
+    {**PARSES[1], "id": "parse_4"},
+]
+"""Four runs: one keeping its log as text and as a file, one as text only,
+one as a file only, one keeping none."""
+
+
+def test_a_parse_keeps_its_log_as_text_a_file_both_or_neither() -> None:
+    table = parses_table(LOGGED_PARSES)
+    assert table.column("log").to_pylist() == [
+        "row 3: two notes paired by pitch\nrow 9: left out",
+        "no source read",
+        None,
+        None,
+    ]
+    assert table.column("log_url").to_pylist() == [
+        "logs/parse_1.log",
+        None,
+        "logs/parse_3.log",
+        None,
+    ]
+    assert parse_problems(table) == []
+    check_parses(table)
+
+
+@pytest.mark.parametrize(
+    "lacking",
+    [("log", "log_url"), ("log",), ("log_url",)],
+    ids=["neither", "log_url_alone", "log_alone"],
+)
+def test_a_parse_table_may_lack_each_log_column(lacking: tuple[str, ...]) -> None:
+    # A table written before the columns existed lacks both; each is
+    # optional by itself.
+    table = parses_table(LOGGED_PARSES).drop_columns(list(lacking))
+    assert [name for name in PARSE_COLUMNS if name not in table.column_names] == list(
+        lacking
+    )
+    assert parse_problems(table) == []
+    check_parses(table)
+
+
+@pytest.mark.parametrize("column", PARSE_OPTIONAL)
+def test_a_log_column_of_another_type_is_refused(column: str) -> None:
+    table = parses_table(LOGGED_PARSES)
+    index = table.schema.get_field_index(column)
+    table = table.set_column(index, column, pa.array([1, 2, 3, 4], pa.int64()))
+    assert parse_problems(table) == [
+        TableProblem(
+            "schema_violation",
+            None,
+            (column,),
+            f"the column '{column}' is int64, not string",
+        )
+    ]
+    with pytest.raises(TableError) as error:
+        check_parses(table)
+    assert str(error.value) == f"the column '{column}' is int64, not string"
+
+
+def test_a_required_column_stays_required_beside_the_optional_ones() -> None:
+    table = parses_table(LOGGED_PARSES).drop_columns(["seed", "log"])
+    assert parse_problems(table) == [
+        TableProblem(
+            "schema_violation", None, ("seed",), "the table has no column 'seed'"
+        )
+    ]
 
 
 # The succession rule

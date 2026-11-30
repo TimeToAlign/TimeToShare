@@ -43,6 +43,7 @@ __all__ = [
     "COORDINATE_TYPE",
     "ELEMENT_KINDS",
     "PARSE_COLUMNS",
+    "PARSE_OPTIONAL",
     "PARSE_REQUIRED",
     "PARSE_SCHEMA",
     "NODE_KEYS",
@@ -169,6 +170,15 @@ def _required(table: str) -> tuple[str, ...]:
     )
 
 
+def _optional(table: str) -> tuple[str, ...]:
+    """The columns of ``table`` a table of its type may lack, in its order."""
+    return tuple(
+        column["name"]
+        for column in _TABLES["tables"][table]["columns"]
+        if column.get("optional", False)
+    )
+
+
 NUMBER_KEYS = tuple(member["name"] for member in _TABLES["types"]["number"]["struct"])
 """The members of a number."""
 
@@ -252,6 +262,10 @@ REGISTRY_EVENT_REQUIRED = (
 
 PARSE_REQUIRED = _required("Parse")
 """The columns of the Parse table that hold no null, in its order."""
+
+PARSE_OPTIONAL = _optional("Parse")
+"""The columns of the Parse table a table may lack, ``log`` and ``log_url``,
+in its order; where a table holds one, it is of its type."""
 
 NON_EVENT_KINDS: tuple[str, ...] = tuple(
     _TABLES["tables"]["Registry"]["non_event_kinds"]

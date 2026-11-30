@@ -3121,11 +3121,20 @@ extraction's are without fontTools. What proves them:
   row `None`, column `log`, `the column 'log' is int64, not string`), and
   so is a `log_url` column of int64. `log_url` is a URI reference
   resolved like `source`, and the check gives it what it gives `source`
-  and no more: neither is checked to name a file, so a `log_url` naming
-  no file of the package passes, as a `source` naming none does (the
-  shared package's `log_url` names `bach/alignment.log`, which the
-  package holds, and the acceptance `parse_log_naming_no_file` one it
-  does not hold, and both pass); nothing pairs it with a digest.
+  and no more: neither is checked to name a file. The package check
+  proves it over copies of the shared package (`test_registry.py`),
+  whose `parse_1` keeps its log in both columns, `log_url` naming
+  `bach/alignment.log`, which the package holds: with that file deleted,
+  and with `log_url` and `source` both naming files the package does not
+  hold (`bach/missing.log`, `bach/missing.csv`), the check finds no
+  problem, as it finds none in the shared package; nothing pairs
+  `log_url` with a digest. The shared Parse table rewritten without
+  `log` and `log_url` (the file a writer of an earlier table wrote) has
+  no problem either, and rewritten with `log` as int64 it has exactly one,
+  `schema_violation` at `tables/parses.parquet`, row `None`, `[log]`,
+  `the column 'log' is int64, not string`. Resolving `parse_1` gives its row with
+  `log` and `log_url` among its columns (`test_resolve.py`), and the
+  same table without the two columns gives the row without them.
 - **A locator's key and its text are public, and the check's own.**
   `timetoshare.tables` exports `locator_keys` and `locator_text`, the
   functions the `duplicate_locator` check keys and words a locator with,
@@ -3626,13 +3635,7 @@ What proves them (`test_packages.py`, needs pyarrow):
   `claim_on_three_timelines`, a MatchClaim on Bach's `clt_1` and `dpt_1`
   and Handel's `dpt_2`, which belongs to Bach's manifest and not to
   Handel's, so the package check reports neither `claim_across_manifests`
-  nor Handel's `unknown_timeline` for it; `parse_table_without_log`,
-  the shared Parse table written without the columns `log` and
-  `log_url`, as a table of a writer that keeps no log, which the
-  package check accepts as it did before the columns existed;
-  `parse_log_naming_no_file`, the shared `parse_1` whose `log_url`
-  names `bach/missing.log`, which the package does not hold: like
-  `source`, a log's URL is not followed; `re_parsable_event`, an `Onset` event row without a
+  nor Handel's `unknown_timeline` for it; `re_parsable_event`, an `Onset` event row without a
   location, its content only re-parsable from its parse's source;
   `external_location`, the event row of `note_1` whose `location`
   is the absolute URI `https://example.org/events/note_1`, its
@@ -3668,7 +3671,6 @@ What proves them (`test_packages.py`, needs pyarrow):
 | `chunk_without_start` | `claim_anchors` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes, 1, start]` |
 | `unknown_node_parse` | `unknown_parse` | `tables/MatchClaim/part_a.parquet`, 0, `[nodes, 1, parse_id]` |
 | `column_in_two_types` | `column_type_mismatch` | `tables/ScoreNote/`, null, `[stem]` |
-| `parse_log_of_another_type` | `schema_violation` | `tables/parses.parquet`, null, `[log]` (the column `log` written as int64: `the column 'log' is int64, not string`) |
 | `version_mismatch` | `version_mismatch` | `tables/ScoreNote/part_b.parquet`, null, `[]` |
 | `resource_naming_no_table` | `unknown_table` | `bach.tts.yaml`, null, `[resources, 2, url]` |
 | `folder_with_size` | `folder_descriptor` | `package.yaml`, null, `[tables, 3, size]` |

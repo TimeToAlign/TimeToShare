@@ -1,6 +1,6 @@
 {
   "$id": "https://timetoalign.github.io/timetoshare/0.2.0/tables.json",
-  "description": "The column types of the tables a TimeToShare package keeps beside its manifests, as Apache Arrow types. Each type of `types` is a struct of named members, in order (`struct`), a list of the type it names (`list`), or the struct read from the schema it names (`schema`). Each table of `tables` has a `status` (`stable`: under the version promise of the format; `experimental`: outside it, free to change in any version) and its `columns`, in order, each with its `name`, its `type` (a type name of `string`, `bool`, `int64` or `float64`, Arrow's utf8, bool, int64 and double, or a name of `types`) and whether it is `nullable`; the Registry also lists its `non_event_kinds`, the kinds of its non-event rows. A column that is not nullable holds no null in any row; its Arrow field may still be declared nullable. A table may hold further columns, which a reader keeps and never checks.",
+  "description": "The column types of the tables a TimeToShare package keeps beside its manifests, as Apache Arrow types. Each type of `types` is a struct of named members, in order (`struct`), a list of the type it names (`list`), or the struct read from the schema it names (`schema`). Each table of `tables` has a `status` (`stable`: under the version promise of the format; `experimental`: outside it, free to change in any version) and its `columns`, in order, each with its `name`, its `type` (a type name of `string`, `bool`, `int64` or `float64`, Arrow's utf8, bool, int64 and double, or a name of `types`) and whether it is `nullable`, and, where a table may lack the column, `optional` true; the Registry also lists its `non_event_kinds`, the kinds of its non-event rows. A column that is not nullable holds no null in any row; its Arrow field may still be declared nullable. A table holds every column of its type but an optional one, which a writer may leave out; where a table holds it, it is of its type. A table may hold further columns, which a reader keeps and never checks.",
   "types": {
     "number": {
       "description": "A number, filled by its number type and never mirrored: an int is its numerator alone, a fraction its numerator and its denominator (at least 1), a float its finite value alone; every other member is null.",
@@ -85,7 +85,7 @@
       ]
     },
     "Parse": {
-      "description": "The Parse table: one row per parse, a run of a parser over one source file, or of a tool without a source file, that made events (CRMdig's D10 Software Execution), named by the registry's event rows. `source` is the source file, a URI reference resolved against the package's root, null for events a tool made without a source file; `source_integrity` its digest, never null where `source` is given; `parser` and `parser_version` the parser run; `parameters` the parameters it was run with, the JSON text of an object, written in RFC 8785 JSON; `minter` the version of the algorithm minting the IDs it gave, `id_length` their length and `seed` the seed given, so that a run again mints the same IDs; `date` the date-time of the run, ISO 8601 in UTC, written `2026-11-27T21:30:00Z`.",
+      "description": "The Parse table: one row per parse, a run of a parser over one source file, or of a tool without a source file, that made events (CRMdig's D10 Software Execution), named by the registry's event rows. `source` is the source file, a URI reference resolved against the package's root, null for events a tool made without a source file; `source_integrity` its digest, never null where `source` is given; `parser` and `parser_version` the parser run; `parameters` the parameters it was run with, the JSON text of an object, written in RFC 8785 JSON; `minter` the version of the algorithm minting the IDs it gave, `id_length` their length and `seed` the seed given, so that a run again mints the same IDs; `date` the date-time of the run, ISO 8601 in UTC, written `2026-11-27T21:30:00Z`; `log` the log of the run as text, the messages the parser or tool gave about the source as it read it, and `log_url` a file holding that log, a URI reference resolved against the package's root as `source` is, either, both or neither given.",
       "status": "experimental",
       "columns": [
         { "name": "id", "type": "string", "nullable": false },
@@ -97,7 +97,9 @@
         { "name": "minter", "type": "string", "nullable": false },
         { "name": "id_length", "type": "int64", "nullable": false },
         { "name": "seed", "type": "string", "nullable": true },
-        { "name": "date", "type": "string", "nullable": false }
+        { "name": "date", "type": "string", "nullable": false },
+        { "name": "log", "type": "string", "nullable": true, "optional": true },
+        { "name": "log_url", "type": "string", "nullable": true, "optional": true }
       ]
     },
     "MatchClaim": {

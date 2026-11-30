@@ -34,6 +34,7 @@ from .columns import (
     NON_EVENT_KINDS,
     NUMBER_KEYS,
     NUMBER_MEMBERS,
+    PARSE_OPTIONAL,
     PARSE_REQUIRED,
     PARSE_SCHEMA,
     PROVENANCE_KEYS,
@@ -118,10 +119,16 @@ def _shape(data_type: pa.DataType) -> Any:
     return str(data_type)
 
 
-def _schema_problems(table: pa.Table, schema: pa.Schema) -> list[TableProblem]:
+def _schema_problems(
+    table: pa.Table, schema: pa.Schema, optional: Collection[str] = ()
+) -> list[TableProblem]:
+    """The columns of ``schema`` the table lacks, but those ``optional``
+    names, and those it holds in another type."""
     problems = []
     for field in schema:
         if field.name not in table.column_names:
+            if field.name in optional:
+                continue
             problems.append(
                 TableProblem(
                     "schema_violation",
@@ -497,6 +504,9 @@ class _BatchedCheck:
     _REQUIRED: ClassVar[tuple[str, ...]] = ()
     """The columns of the table's type that no row leaves null."""
 
+    _OPTIONAL: ClassVar[tuple[str, ...]] = ()
+    """The columns of the table's type a table may lack."""
+
     @classmethod
     def problems_of(
         cls, table: pa.Table, *args: Any, **kwargs: Any
@@ -508,8 +518,15 @@ class _BatchedCheck:
         return check.problems()
 
     def __init__(self, schema: pa.Schema, *, duplicates: bool = True) -> None:
-        self.schema_problems = _schema_problems(schema.empty_table(), self._SCHEMA)
+        self.schema_problems = _schema_problems(
+            schema.empty_table(), self._SCHEMA, self._OPTIONAL
+        )
         """The problems of the schema; where there are any, no batch is read."""
+        self.columns = tuple(
+            name for name in self._SCHEMA.names if name in schema.names
+        )
+        """The columns of the table's type the table holds, in the type's
+        order: every one but an optional column the table lacks."""
         self._rows = 0
         self._unreadable: dict[str, pa.ChunkedArray] = {}
         self._nulls = _Found()
@@ -525,7 +542,7 @@ class _BatchedCheck:
         offset, self._rows = self._rows, self._rows + len(table)
         if self.schema_problems:
             return
-        for name in self._SCHEMA.names:
+        for name in self.columns:
             column = table.column(name)
             if name not in self._unreadable and not all(
                 _utf8(chunk) for chunk in column.chunks
@@ -550,7 +567,7 @@ class _BatchedCheck:
         """
         if self.schema_problems:
             return self.schema_problems
-        for name in self._SCHEMA.names:
+        for name in self.columns:
             if name in self._unreadable:
                 self._unreadable[name].to_pylist()
         if self._nulls:
@@ -1953,10 +1970,12 @@ def parse_problems(table: pa.Table) -> list[TableProblem]:
     (``'<column>' is null``); each ID is valid and given once
     (``invalid_id``, ``duplicate_id``); a row naming a ``source`` states
     its ``source_integrity``, with both its ``algorithm`` and its ``digest``
-    (``schema_violation``). The values a writer writes in a canonical
-    spelling (``parameters`` in RFC 8785 JSON, ``date`` in UTC with ``Z``)
-    and the algorithm and digest of an integrity are read as given and not
-    checked."""
+    (``schema_violation``). The columns ``log`` and ``log_url`` may be
+    missing, each by itself; where held, they are strings. Neither
+    ``source`` nor ``log_url`` is checked to name a file. The values a
+    writer writes in a canonical spelling (``parameters`` in RFC 8785 JSON,
+    ``date`` in UTC with ``Z``) and the algorithm and digest of an integrity
+    are read as given and not checked."""
     return _ParseCheck.problems_of(table)
 
 
@@ -1966,6 +1985,7 @@ class _ParseCheck(_BatchedCheck):
 
     _SCHEMA = PARSE_SCHEMA
     _REQUIRED = PARSE_REQUIRED
+    _OPTIONAL = PARSE_OPTIONAL
 
     def _check(self, table: pa.Table, offset: int) -> None:
         found = self._found

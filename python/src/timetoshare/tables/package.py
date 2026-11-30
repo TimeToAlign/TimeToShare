@@ -2117,7 +2117,7 @@ class _Check:
         ):
             return [_arange(0) for _ in checks]
         start = 0
-        for batch in _batches(entry.files, schema, checks[0]._SCHEMA.names):
+        for batch in _batches(entry.files, schema, checks[0].columns):
             table = pa.Table.from_batches([batch])
             if owners is None:
                 for check in checks:

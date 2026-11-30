@@ -1681,7 +1681,9 @@ either of its timelines, and passes over the others
 ([Packages](#packages)). Parquet is the form in which packages read and
 write these tables. `schema/0.2.0/tables.json` publishes the column types
 of the three table types, `Registry`, `Parse` and `MatchClaim`, as data
-([The schema document](#the-schema-document)), each with its `status`:
+([The schema document](#the-schema-document)), each column with its
+type, whether it may hold a null and, for a column a table may lack,
+`optional`, and each table with its `status`:
 the MatchClaim table is `stable`; the registry and the Parse table, like
 every pre-parsed table of an event type, are `experimental` and may
 change in any version.
@@ -1865,6 +1867,8 @@ parse through the events that name it ([Identity](#identity)):
 | `id_length` | int64 | never | the number of random characters of the IDs it minted, 13 by default ([Identity](#identity)) |
 | `seed` | string | allowed | the seed of the minter, a decimal string, where one was given explicitly; null where the seed is taken from the source file's bytes |
 | `date` | string | never | when it ran, an ISO 8601 date-time in UTC, written such as `2026-11-27T21:04:00Z` |
+| `log` | string | allowed, and the column may be missing | the log of the run as text: the messages the parser or tool gave about the source as it read it, such as events it paired by a rule where the source is ambiguous, or left out; null where none is kept |
+| `log_url` | string | allowed, and the column may be missing | a file holding that log, a URI reference resolved against the package root, as `source` is; null where none is kept |
 
 Every event row names one parse, the parse that made the event. A parse is what makes the
 events reproducible: run again over a source file of the same digest,
@@ -1872,9 +1876,19 @@ with the parser of the same name and version, the same parameters, and a
 minter of the same algorithm, length and seed, it gives the same events
 under the same IDs and locators. A writer writes `parameters` in RFC
 8785 JSON and `date` in UTC with `Z`, as above; a reader reads both as
-given ([Checking the tables](#checking-the-tables)). As in the other
-tables, the columns may stand in any order and further columns are kept
-and never checked.
+given ([Checking the tables](#checking-the-tables)).
+
+A parse may keep the log of its run, so that what the parser reported
+about the source travels with the events it made: as text in `log`, as
+a file named by `log_url`, both or neither. The log is no part of what
+makes a parse reproducible, and no digest of it is kept. A table needs
+neither column: a writer that keeps no log may leave both out, or
+either, and a table written without them is read as one whose cells in
+them are null. Where a table holds `log` or `log_url`, the column is a
+string column. As with `source`, the package check does not follow
+`log_url`: it is not checked to name a file of the package. As in the
+other tables, the columns may stand in any order and further columns
+are kept and never checked.
 
 ### Pre-parsed, re-parsed and source files
 
@@ -2150,7 +2164,8 @@ problem is a `TableProblem` of a `code`, a `row`
 (its index from 0, or `None` for the whole table), a `column` (a tuple
 path such as `("nodes", 1, "start")`, written
 `nodes[1].start` below) and a `message`. A table missing a
-column of its type, or holding one of another type, is
+column of its type (but one `tables.json` marks `optional`, which a
+table may lack), or holding one of another type, is
 reported for those alone, column by column in the type's order; next, a
 table holding a null where its type allows none is reported for those
 alone, row by row. Otherwise the table's own problems come first, then
@@ -2190,16 +2205,17 @@ The Parse table:
 
 | Rule | Code | Column | Message |
 | --- | --- | --- | --- |
-| A column of the type is missing or of another type | `schema_violation` | the column, row `None` | as in the MatchClaim table |
+| A column of the type is missing, but `log` and `log_url`, which a table may lack, or a column is of another type | `schema_violation` | the column, row `None` | as in the MatchClaim table |
 | `id`, `parser`, `parser_version`, `minter`, `id_length` or `date` is null | `schema_violation` | the column | `'<name>' is null` |
 | An ID is empty, holds a control character or is a reserved string | `invalid_id` | `id` | as in the MatchClaim table |
 | An ID repeats the ID of an earlier row | `duplicate_id` | `id` | as in the MatchClaim table |
 | `source` is given and `source_integrity` is null | `schema_violation` | `source_integrity` | `'source_integrity' is null where 'source' is given` |
 | A member of `source_integrity` is null | `schema_violation` | `source_integrity.algorithm`, `source_integrity.digest` | `'source_integrity' has no <member>` |
 
-Nothing else of a Parse row is refused: `parameters`, `date` and
-the members of an integrity are read as given, a canonical spelling
-([The Parse table](#the-parse-table)) being the writer's duty.
+Nothing else of a Parse row is refused: `parameters`, `date`, `log`
+and the members of an integrity are read as given, a canonical spelling
+([The Parse table](#the-parse-table)) being the writer's duty, and
+neither `source` nor `log_url` is checked to name a file.
 
 The MatchClaim table:
 

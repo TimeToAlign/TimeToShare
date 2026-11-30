@@ -1321,6 +1321,80 @@ def _shared_copy(tmp_path: Path) -> Path:
     return root
 
 
+def _rewrite_parses(root: Path, change: Any) -> None:
+    """Rewrite the Parse table of a package with its table changed, its
+    metadata kept."""
+    path = root / "tables" / "parses.parquet"
+    table = pq.read_table(path)
+    pq.write_table(change(table).replace_schema_metadata(table.schema.metadata), path)
+
+
+def test_the_shared_parse_keeps_its_log() -> None:
+    root = package_fixture_path("shared")
+    table = pq.read_table(root / "tables" / "parses.parquet")
+    assert table.column("log").to_pylist() == [
+        "row 1: header read as the columns onset and sample\n"
+        "rows 2-5: four onsets read, none left out\n",
+        None,
+        None,
+    ]
+    assert table.column("log_url").to_pylist() == ["bach/alignment.log", None, None]
+    assert (root / "bach" / "alignment.log").read_text(encoding="utf-8") == (
+        table.column("log")[0].as_py()
+    )
+    assert package_problems(root / "package.yaml") == []
+
+
+def test_a_log_url_is_not_followed_as_a_source_is_not(tmp_path: Path) -> None:
+    root = _shared_copy(tmp_path)
+    (root / "bach" / "alignment.log").unlink()
+    assert package_problems(root / "package.yaml") == []
+
+    def elsewhere(table: Any) -> Any:
+        for name, value in (
+            ("source", "bach/missing.csv"),
+            ("log_url", "bach/missing.log"),
+        ):
+            index = table.schema.get_field_index(name)
+            table = table.set_column(
+                index, name, pa.array([value, None, None], pa.string())
+            )
+        return table
+
+    _rewrite_parses(root, elsewhere)
+    assert package_problems(root / "package.yaml") == []
+
+
+def test_a_parse_table_without_the_log_columns_passes(tmp_path: Path) -> None:
+    root = _shared_copy(tmp_path)
+    _rewrite_parses(root, lambda table: table.drop_columns(["log", "log_url"]))
+    assert package_problems(root / "package.yaml") == []
+
+
+def test_a_log_column_of_another_type_is_refused_by_the_package_check(
+    tmp_path: Path,
+) -> None:
+    root = _shared_copy(tmp_path)
+
+    def integers(table: Any) -> Any:
+        index = table.schema.get_field_index("log")
+        return table.set_column(index, "log", pa.array([1, 2, 3], pa.int64()))
+
+    _rewrite_parses(root, integers)
+    assert [
+        (problem.code, problem.file, problem.row, problem.path, problem.message)
+        for problem in package_problems(root / "package.yaml")
+    ] == [
+        (
+            "schema_violation",
+            "tables/parses.parquet",
+            None,
+            ("log",),
+            "the column 'log' is int64, not string",
+        )
+    ]
+
+
 LFS = (
     "the file 'registry.parquet' is a Git LFS pointer: its content was not "
     "fetched; run git lfs pull"
