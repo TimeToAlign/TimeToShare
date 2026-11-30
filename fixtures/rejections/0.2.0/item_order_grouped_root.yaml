@@ -1,0 +1,109 @@
+code: item_order
+manifest:
+  graphical:
+    order:
+      "#bundle_1": ["#group_2", "#recording"]
+      "#group_1": ["#score", "#performance"]
+      "#group_2": ["#page", "#excerpt"]
+    rules: []
+    styles: {}
+    timestamps: []
+  groups:
+    -
+      id: "#group_1"
+      members: ["#performance", "#score"]
+      meta: {}
+      name: Performance
+    -
+      id: "#group_2"
+      members: ["#excerpt", "#page"]
+      meta: {}
+      name: Facsimile
+  id: "#bundle_1"
+  measure_maps: []
+  meta: {}
+  name: Mixed
+  timelines:
+    -
+      children: []
+      conversion_maps: []
+      flow_control: []
+      id: "#annotations"
+      is_segment_line: false
+      length: [8, 1]
+      locked: false
+      meta: {}
+      name: null
+      number_type: fraction
+      regions: []
+      unit: quarters
+    -
+      children: []
+      conversion_maps: []
+      flow_control: []
+      id: "#page"
+      is_segment_line: false
+      length: [8, 1]
+      locked: false
+      meta: {}
+      name: null
+      number_type: fraction
+      regions: []
+      unit: quarters
+    -
+      children: []
+      conversion_maps: []
+      flow_control: []
+      id: "#performance"
+      is_segment_line: false
+      length: [8, 1]
+      locked: false
+      meta: {}
+      name: null
+      number_type: fraction
+      regions: []
+      unit: quarters
+    -
+      children:
+        -
+          children: []
+          conversion_maps: []
+          flow_control: []
+          id: "#excerpt"
+          is_segment_line: false
+          length: [4, 1]
+          locked: false
+          meta: {}
+          name: null
+          number_type: fraction
+          offset: [2, 1]
+          regions: []
+          unit: quarters
+      conversion_maps: []
+      flow_control: []
+      id: "#recording"
+      is_segment_line: false
+      length: [8, 1]
+      locked: false
+      meta: {}
+      name: null
+      number_type: fraction
+      regions: []
+      unit: quarters
+    -
+      children: []
+      conversion_maps: []
+      flow_control: []
+      id: "#score"
+      is_segment_line: false
+      length: [8, 1]
+      locked: false
+      meta: {}
+      name: null
+      number_type: fraction
+      regions: []
+      unit: quarters
+  timetoshare: "0.2.0"
+message: "'recording' is not an item of the bundle 'bundle_1'"
+path: [graphical, order, bundle_1, 1]
+reason: "A root that contains a member of a group is no item of the bundle; its group group_2 is."

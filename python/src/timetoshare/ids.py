@@ -16,7 +16,8 @@ ID position. In memory an ID is bare: ``clt_1``. Exactly one ``#`` is
 stripped, so the file text ``##x`` is the bare ID ``#x``.
 
 One position holds an ID or something else: the values of a group's entry
-in ``graphical.order`` are member IDs, while a timeline's entry holds band
+in ``graphical.order`` are member IDs, and those of the entry keyed by the
+manifest's own ID the IDs of the bundle's items, while a timeline's entry holds band
 words, which stay bare; an address's key is an oscillator's ID where its
 value is an object of counts, while the counts an ``until`` states alone are
 keyed by layers and stay as they are. The IRIs of ``statements`` and ``provenance``, a
@@ -63,7 +64,8 @@ that names another element rather than the object's own (an address's
 ``id``); ``ids`` a list of IDs, an item that is no
 string (a FlowMap's gap) kept as it is; ``order`` an object
 keyed by IDs whose value, where the key names a group, is a list of member
-IDs (a timeline's value holds band words); ``keyed`` an object (an
+IDs, where it is the manifest's own ID a list of the IDs of the bundle's
+items (a timeline's value holds band words); ``keyed`` an object (an
 address) whose keys are IDs where their values are objects, any other key a
 layer's (counts stated alone), and a value that is no object kept as it is
 (a position on the axis).
@@ -264,7 +266,12 @@ class _Converter:
     ) -> None:
         self.to_file = to_file
         self.strict = strict
-        self.groups = self._ids(manifest, "groups")
+        self.id_keys = self._ids(manifest, "groups") | self._own_id(manifest)
+
+    def _own_id(self, manifest: Mapping[str, Any]) -> frozenset[str]:
+        """The manifest's own bare ID, whose entry in ``graphical.order`` holds
+        the IDs of the bundle's items; read leniently: a check comes later."""
+        return self._ids({"own": [manifest]}, "own")
 
     def _ids(self, manifest: Mapping[str, Any], member: str) -> frozenset[str]:
         """The bare IDs of a top-level list, read leniently: a check comes later."""
@@ -303,14 +310,15 @@ class _Converter:
         return [self.id(item, (*path, index)) for index, item in enumerate(value)]
 
     def order(self, value: Any, path: _Path) -> Any:
-        """An object keyed by IDs converted, and the member IDs a group's key holds."""
+        """An object keyed by IDs converted, and the IDs a group's key or the
+        manifest's own ID holds."""
         if not isinstance(value, Mapping):
             return _copied(value)
         result: dict[str, Any] = {}
         for key, entry in value.items():
             renamed = self.id(key, (*path, key))
             bare = key if self.to_file else renamed
-            if bare in self.groups:
+            if bare in self.id_keys:
                 result[renamed] = self.ids(entry, (*path, key))
             else:
                 result[renamed] = _copied(entry)
@@ -368,7 +376,7 @@ def with_file_ids(manifest: Mapping[str, Any]) -> dict[str, Any]:
     """Return the manifest with every ID in the file form, ``#`` + the bare ID.
 
     A value of ``graphical.order`` gains the ``#`` where its key names a
-    group.
+    group or is the manifest's own ID.
     """
     return _Converter(manifest, True).held(manifest, "Manifest", ())
 

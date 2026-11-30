@@ -113,7 +113,7 @@ def every_position() -> dict:
         "@context": {"id": "@id", "dcterms": "http://purl.org/dc/terms/"},
         "statements": {"dcterms:hasPart": [{"id": "#score"}]},
         "graphical": {
-            "order": {"score": ["line", "children"], "g": ["score"]},
+            "order": {"score": ["line", "children"], "g": ["score"], "op35": ["g"]},
             "rules": [
                 {
                     "select": {
@@ -227,7 +227,11 @@ def every_position_in_file_form() -> dict:
     value["groups"][0] = {"id": "#g", "members": ["#score"]}
     value["measure_maps"][0]["id"] = "#mm"
     graphical = value["graphical"]
-    graphical["order"] = {"#score": ["line", "children"], "#g": ["#score"]}
+    graphical["order"] = {
+        "#score": ["line", "children"],
+        "#g": ["#score"],
+        "#op35": ["#g"],
+    }
     graphical["rules"][0]["select"] = {
         "addresses": [{"id": "#verse", "part": ["name"]}],
         "within": "#score",
@@ -275,8 +279,12 @@ def test_every_position_is_converted_and_nothing_else() -> None:
 def test_conversion_keeps_key_order_and_numbers() -> None:
     converted = with_file_ids(every_position())
     assert list(converted) == list(every_position())
-    assert list(converted["graphical"]["order"]) == ["#score", "#g"]
-    assert list(with_bare_ids(converted)["graphical"]["order"]) == ["score", "g"]
+    assert list(converted["graphical"]["order"]) == ["#score", "#g", "#op35"]
+    assert list(with_bare_ids(converted)["graphical"]["order"]) == [
+        "score",
+        "g",
+        "op35",
+    ]
     verse = converted["timelines"][0]["children"][0]
     assert type(verse["length"]) is float
     timestamp = converted["graphical"]["timestamps"][0]

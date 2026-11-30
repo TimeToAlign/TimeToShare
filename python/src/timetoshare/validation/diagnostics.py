@@ -45,6 +45,7 @@ ValidationCode: TypeAlias = Literal[
     "manifest_id",
     "order_key",
     "display_order",
+    "item_order",
     "band_order",
     "timestamp_timeline",
     "timestamp_coordinate",

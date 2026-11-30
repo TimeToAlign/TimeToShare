@@ -33,8 +33,8 @@ lie the expected RDF of the 4 statement fixtures under
 ([The table fixture](#the-table-fixture)), the vectors of minted IDs under
 `fixtures/ids/` ([Minted ID vectors](#minted-id-vectors)), the package
 fixtures under `fixtures/packages/0.2.0/` ([The package
-fixtures](#the-package-fixtures)), 303 rejection
-cases, 19 warning cases, one table of acceptances and two accepted
+fixtures](#the-package-fixtures)), 305 rejection
+cases, 19 warning cases, one table of acceptances and three accepted
 manifests under `fixtures/acceptances/0.2.0/` ([Acceptance
 cases](#acceptance-cases)) and
 one list of cases of several problems under `fixtures/precedence/0.2.0/`
@@ -1090,6 +1090,12 @@ the first row states `offset_within_measure` `0`, the second leaves the
 key out and so states 0 as the default successor of the first, and the
 third states `null`, no offset. Both validators accept it, and every
 reader and writer keeps the absent key absent and the `null` as `null`.
+
+`fixtures/acceptances/<version>/item_order_subset.yaml`, hand-authored in
+canonical YAML as `{manifest, reason}`, is the manifest of the rejection
+case `order_unknown_group` without its unknown key and with the item order
+`["#annotations", "#group_2"]` under the manifest's own ID `#bundle_1`, a
+subset of its three items. Both validators accept it.
 
 ## Warning cases
 

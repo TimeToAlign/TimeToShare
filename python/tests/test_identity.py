@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import math
 from fractions import Fraction
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -1872,3 +1873,117 @@ def test_canonical_order_respells_values_on_a_virtual_timeline() -> None:
     graphical = timetoshare.canonical_order(value)["graphical"]
     assert graphical["elisions"][0]["start"] == [1, 2]
     assert graphical["timestamps"][0]["coordinate"] == [6, 1]
+
+
+# -- the item order of a bundle ---------------------------------------------------
+
+ITEM_ORDER_SUBSET = (
+    Path(__file__).resolve().parents[2]
+    / "fixtures"
+    / "acceptances"
+    / "0.2.0"
+    / "item_order_subset.yaml"
+)
+
+
+def _bundle_with_item_order(order: list[str]) -> dict[str, Any]:
+    """The bare manifest of the acceptance case, its item order replaced."""
+    case = timetoshare.loads(ITEM_ORDER_SUBSET.read_text(encoding="utf-8"))
+    value = with_bare_ids(case["manifest"])
+    value["graphical"]["order"]["bundle_1"] = order
+    return value
+
+
+def _not_an_item(entry: str) -> str:
+    return f"'{entry}' is not an item of the bundle 'bundle_1'"
+
+
+def _codes(value: dict) -> list[tuple[str, tuple[str | int, ...], str]]:
+    return [(p.code, p.path, p.message) for p in identity_problems(value)]
+
+
+def test_the_item_order_acceptance_is_canonical_and_validates() -> None:
+    text = ITEM_ORDER_SUBSET.read_text(encoding="utf-8")
+    case = timetoshare.loads(text)
+    assert sorted(case) == ["manifest", "reason"]
+    assert timetoshare.dumps(case) == text
+    assert case["manifest"]["graphical"]["order"]["#bundle_1"] == [
+        "#annotations",
+        "#group_2",
+    ]
+    timetoshare.validate(case["manifest"])
+
+
+@pytest.mark.parametrize(
+    "order",
+    [["annotations", "group_2"], ["group_2", "annotations", "group_1"], []],
+    ids=repr,
+)
+def test_an_item_order_of_items_has_no_problem(order: list[str]) -> None:
+    value = _bundle_with_item_order(order)
+    assert _codes(value) == []
+    validate(value)
+
+
+def test_every_stranger_of_an_item_order_is_one_item_order_problem() -> None:
+    value = _bundle_with_item_order(
+        ["excerpt", "annotations", "recording", "performance", "ghost"]
+    )
+    path = ("graphical", "order", "bundle_1")
+    assert _codes(value) == [
+        ("item_order", (*path, 0), "'excerpt' is not an item of the bundle 'bundle_1'"),
+        (
+            "item_order",
+            (*path, 2),
+            "'recording' is not an item of the bundle 'bundle_1'",
+        ),
+        (
+            "item_order",
+            (*path, 3),
+            "'performance' is not an item of the bundle 'bundle_1'",
+        ),
+        ("item_order", (*path, 4), "'ghost' is not an item of the bundle 'bundle_1'"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        ("item_order_child", "'excerpt' is not an item of the bundle 'bundle_1'"),
+        (
+            "item_order_grouped_root",
+            "'recording' is not an item of the bundle 'bundle_1'",
+        ),
+    ],
+)
+def test_the_item_order_cases_pin_their_messages(name: str, message: str) -> None:
+    (path,) = [p for p in rejection_paths() if p.stem == name]
+    case = rejection_case(path)
+    with pytest.raises(SchemaValidationError) as caught:
+        timetoshare.validate(case.manifest)
+    assert caught.value.code == "item_order"
+    assert caught.value.path == ("graphical", "order", "bundle_1", 1)
+    assert caught.value.message == message
+
+
+def test_without_the_manifest_id_the_item_order_key_is_an_order_key() -> None:
+    value = _bundle_with_item_order(["annotations"])
+    del value["id"]
+    assert _codes(value) == [
+        (
+            "order_key",
+            ("graphical", "order", "bundle_1"),
+            "'bundle_1' names no group, timeline or virtual timeline of this manifest",
+        )
+    ]
+
+
+def test_a_virtual_timeline_is_an_item_unless_a_group_names_it() -> None:
+    order = {"bundle_1": ["virtual_1", "score"]}
+    value = _virtually(id="bundle_1", graphical={"order": order})
+    assert _codes(value) == []
+    validate(value)
+    groups = [group("g", "recording", "virtual_1")]
+    value = _virtually(id="bundle_1", groups=groups, graphical={"order": order})
+    path = ("graphical", "order", "bundle_1", 0)
+    assert _codes(value) == [("item_order", path, _not_an_item("virtual_1"))]

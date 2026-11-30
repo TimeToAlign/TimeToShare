@@ -49,22 +49,56 @@ def _listing_problems(
             )
 
 
+def bundle_items(
+    manifest: Mapping[str, Any],
+    parents: Mapping[str, str | None],
+    virtual: Collection[str],
+) -> set[str]:
+    """The items of the manifest's block: its groups, its ungrouped roots (a
+    root no group names as a member and that contains no member) and the
+    virtual timelines no group names.
+
+    ``parents`` maps every timeline ID to its parent's ID (``None`` for a
+    root) and ``virtual`` holds every virtual timeline ID.
+    """
+    groups = entries_of(manifest, "groups")
+    named = {member for group in groups for member in group["members"]}
+    grouped: set[str] = set()
+    for member in named:
+        if member not in parents:
+            continue
+        root = member
+        while parents.get(root) is not None:
+            root = parents[root]
+        grouped.add(root)
+    items = {group["id"] for group in groups}
+    items.update(
+        root["id"]
+        for root in entries_of(manifest, "timelines")
+        if root["id"] not in grouped
+    )
+    items.update(entry for entry in virtual if entry not in named)
+    return items
+
+
 def order_problems(
     manifest: Mapping[str, Any],
-    timelines: Collection[str],
+    timelines: Mapping[str, str | None],
     virtual: Collection[str],
     first_group: Mapping[str, int],
 ) -> Iterator[SchemaValidationError]:
-    """Yield unknown order keys and invalid display and band orders.
+    """Yield unknown order keys and invalid display, band and item orders.
 
-    A display order is a permutation of its group's members. A band order
+    A display order is a permutation of its group's members. The item order,
+    the entry keyed by the manifest's own ID, lists items of the manifest's
+    block (``bundle_items``), each once, any subset of them. A band order
     lists ``line`` and any of the five facets, each once; a facet it leaves
     out takes its place from the order the timeline follows without an entry.
 
-    ``timelines`` holds every timeline ID, ``virtual`` every virtual timeline
-    ID and ``first_group`` the index of the first group of each group ID, as
-    the identity rules collected them. A virtual timeline's entry is a band
-    order.
+    ``timelines`` maps every timeline ID to its parent's ID (``None`` for a
+    root), ``virtual`` holds every virtual timeline ID and ``first_group``
+    the index of the first group of each group ID, as the identity rules
+    collected them. A virtual timeline's entry is a band order.
     """
     groups = entries_of(manifest, "groups")
     orders = (manifest.get("graphical") or {}).get("order") or {}
@@ -96,6 +130,15 @@ def order_problems(
                 ),
                 ("line",),
             )
+        elif key == manifest.get("id"):
+            items = bundle_items(manifest, timelines, virtual)
+            for index, entry in enumerate(orders[key]):
+                if entry not in items:
+                    yield SchemaValidationError(
+                        "item_order",
+                        (*path, index),
+                        f"'{entry}' is not an item of the bundle '{key}'",
+                    )
         else:
             yield SchemaValidationError(
                 "order_key",

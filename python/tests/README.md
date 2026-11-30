@@ -610,8 +610,9 @@ package words it as this package does.
 | `duplicate_id` | every ID unique across the manifest: each root's tree, in the order above, against the earlier roots' (an ID repeated inside one root counts once), then each group ID, then each MeasureMap ID, then each named timestamp's ID, then each elision's ID, then each MatchStamp's and its anchors', each resource's, each FlowMap's and each virtual timeline's, then each metric map's, followed by its readings' (each by its oscillators') and its tempo maps', against every ID before it | the later ID | as above |
 | `manifest_id` | the manifest ID is no other ID of the manifest | `id` | `'g2' is not unique in the manifest, first at #/groups/1/id` |
 | `group_member` | a member names a timeline or a virtual timeline, and neither contains nor lies inside another member of its group (a virtual timeline does neither) | the member | `'ghost' names no timeline or virtual timeline of this manifest`, `member 'b' lies inside member 'a' of the same group` |
-| `order_key` | a `graphical.order` key names a group, a timeline or a virtual timeline | the key | `'g9' names no group, timeline or virtual timeline of this manifest` |
+| `order_key` | a `graphical.order` key names a group, a timeline or a virtual timeline, or is the manifest's own ID | the key | `'g9' names no group, timeline or virtual timeline of this manifest` |
 | `display_order` | a group's order permutes its members | the entry, then the order | `'x' is not a member of group 'g'`, `member 'b' of group 'g' is missing` |
+| `item_order` | the order keyed by the manifest's own ID lists items of its block: groups, ungrouped roots, virtual timelines no group names | the entry | `'excerpt' is not an item of the bundle 'bundle_1'` |
 | `band_order` | a timeline's order lists `line` and any of the five facets | the entry, then the order | `'annotations' is not 'line' or a facet, in the band order of 'score'`, `'line' is missing from the band order of 'score'` |
 | `timestamp_timeline` | a named timestamp's `timeline` names a timeline of the manifest, at any depth, or a virtual timeline | its `timeline` | `'ghost' names no timeline or virtual timeline of this manifest` |
 | `timestamp_coordinate` | its `coordinate` lies from 0 to its timeline's length, from 0 on where the length is null | its `coordinate` | `coordinate [9, 1] of 'timestamp_1' is beyond the length [8, 1] of its timeline 'score'`, `coordinate [-1, 1] of 'timestamp_1' lies before the start of its timeline 'score'` |
@@ -678,12 +679,12 @@ section "Statements").
 ## What proves the rules
 
 **The shared rejection cases are the oracle the two packages share.** Each of
-the 303 cases of `fixtures/rejections/0.2.0/` breaks one rule and stores the
+the 305 cases of `fixtures/rejections/0.2.0/` breaks one rule and stores the
 path, the code and the message (`test_validate.py`); `validate` raises
 `SchemaValidationError` with exactly all three, and the JavaScript suite
 holds its validator to the same three, so the two packages refuse every
 case at one path with one code and one message. The codes of the cases are
-exactly the forty-five of `ValidationCode`, the thirty-nine of the table and
+exactly the forty-six of `ValidationCode`, the forty of the table and
 the six of the sections "MatchStamps and resources" and "Groupstamps"
 (`groupstamp`, `alignment_anchor`, `matchstamp`, `match_timestamp`,
 `resource_timeline`, `resource_type`), so every code is reached by a case
@@ -1013,6 +1014,27 @@ documents that bound each rule from the other side:
   `group_member_flow_map`, `group_member_virtual_unknown`). What would prove
   it wrong: a virtual member refused, a FlowMap's ID taken for a member, or
   a virtual member reported as lying inside the timeline it comes from.
+- **The item order of a bundle.** The items of a block are its groups, its
+  ungrouped roots and the virtual timelines no group names; a root named
+  as a member, a root containing a member and every child are none. The
+  manifest `bundle_1` of the shared case `order_unknown_group` (groups
+  `group_1` of `performance` and `score`, `group_2` of `page` and the child
+  `excerpt` of `recording`, the ungrouped root `annotations`) proves it
+  (`test_identity.py`): the acceptance case
+  `fixtures/acceptances/0.2.0/item_order_subset.yaml`, `{manifest,
+  reason}` in canonical YAML, states the subset `["#annotations",
+  "#group_2"]` under `#bundle_1`; the file is what `dumps` writes of what
+  `loads` reads and its manifest validates, as do the full order
+  `["group_2", "annotations", "group_1"]` and the empty order. The shared
+  cases `item_order_child` (`excerpt`, a child) and
+  `item_order_grouped_root` (`recording`, a root containing a member)
+  are one `item_order` each at the entry; `performance`, a root named as a
+  member, and `ghost`, naming nothing, are one each too, the strangers in
+  the order's order. Without the manifest's `id` the same key is one
+  `order_key`. A virtual timeline no group names is an item, one a group
+  names is none. What would prove it wrong: a grouped root or a child
+  admitted, an item refused, a subset refused, or the manifest's key
+  reported as `order_key` while the manifest carries that `id`.
 - **Named timestamps.** Timestamps on a root, on a child and on a segment,
   at 0 and at the length, and at any coordinate from 0 on a timeline of
   unknown length pass, as do a timestamp on the second of two roots and two
@@ -2452,7 +2474,9 @@ definition is held (`CONTAINERS`). What proves them:
   first, a FlowMap with its timeline and three chunk IDs around a gap
   (kept as it is), a virtual timeline with its `map`, `timeline` and
   `through`, a group, a MeasureMap, a
-  timeline's and a group's `graphical.order` entry, a rule with an address
+  timeline's and a group's `graphical.order` entry and the manifest's own
+  (its item order, whose IDs gain and lose the `#` as a group's members
+  do), a rule with an address
   and `within`, a named timestamp, an elision, a metric map with its
   `timeline`, two readings, the second `varies` the first, three
   oscillators, one starting at an address on the first and stopping at
@@ -2468,7 +2492,8 @@ definition is held (`CONTAINERS`). What proves them:
   their provenance stay as written in both directions: a reference to an
   element is an IRI, the same in a file and in memory.
 - **Order and numbers kept.** Keys keep their order at every level, an
-  order key renamed in place included (`#score` before `#g`); a float `2.0`
+  order key renamed in place included (`#score` before `#g` before
+  `#op35`); a float `2.0`
   stays a float, an integer an integer. The JavaScript suite adds an order
   key that reads as an array index (`#2` → `2`), which JavaScript would
   otherwise move first.
