@@ -3143,6 +3143,21 @@ extraction's are without fontTools. What proves them:
   part that left it out) and no `log_url`, which no part holds. Resolving `parse_1` gives its row with
   `log` and `log_url` among its columns (`test_resolve.py`), and the
   same table without the two columns gives the row without them.
+- **A parse may have made no events.** A reading that yields only
+  structure is a parse whose row no event row names, and nothing refuses
+  it. Over a copy of the shared package (`test_registry.py`), whose three
+  parses are each named by events, a fourth row `parse_4` is added to the
+  Parse table: a reading of `bach/measures.csv` (with its SHA-256 digest)
+  that made no events, its `log` a one-line text; the registry's
+  non-event rows are written again for it by `write_non_event_rows`, as
+  a writer does. The package check then finds no problem, so neither the
+  check of event rows' parses nor the comparison of non-event rows takes
+  an unnamed parse for a fault, and the Parse table read back holds
+  exactly the four rows, `parse_1` (named by events) and `parse_4` (named
+  by none) with every cell as written. Resolving `parse_4` through the
+  package root gives its non-event row and its Parse row; resolving it
+  through the Bach manifest gives the empty list, since no event of the
+  manifest names it, while `parse_1` resolves there.
 - **A locator's key and its text are public, and the check's own.**
   `timetoshare.tables` exports `locator_keys` and `locator_text`, the
   functions the `duplicate_locator` check keys and words a locator with,

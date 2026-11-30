@@ -1432,6 +1432,64 @@ def test_a_log_column_of_another_type_is_refused_by_the_package_check(
     ]
 
 
+MEASURES = "measure,start\n1,0\n2,4\n"
+"""A file of measures alone, which a reading yields no events from."""
+
+PARSE_4 = {
+    "id": "parse_4",
+    "source": "bach/measures.csv",
+    "source_integrity": {
+        "algorithm": "SHA-256",
+        "digest": hashlib.sha256(MEASURES.encode("utf-8")).hexdigest(),
+    },
+    "parser": "https://example.org/measure-reader",
+    "parser_version": "0.3",
+    "parameters": None,
+    "minter": "1",
+    "id_length": 8,
+    "seed": None,
+    "date": "2026-11-27T21:32:00Z",
+    "log": "rows 2-3: two measures read, no events made\n",
+    "log_url": None,
+}
+"""A parse that made no events: no event row names it."""
+
+
+def test_a_parse_no_event_names_passes_and_is_kept(tmp_path: Path) -> None:
+    root = _shared_copy(tmp_path)
+    (root / "bach" / "measures.csv").write_text(MEASURES, encoding="utf-8")
+    parses = root / "tables" / "parses.parquet"
+    shared = pq.read_table(parses).to_pylist()
+    _rewrite_parses(
+        root,
+        lambda table: pa.concat_tables(
+            [table, pa.Table.from_pylist([PARSE_4], schema=table.schema)]
+        ),
+    )
+    write_non_event_rows(root)
+
+    assert package_problems(root / "package.yaml") == []
+    read = read_table(parses)
+    assert read.column("id").to_pylist() == ["parse_1", "parse_2", "parse_3", "parse_4"]
+    assert read.to_pylist() == [*shared, PARSE_4]
+    named = pq.read_table(root / "registry.parquet").column("parse_id").to_pylist()
+    assert "parse_1" in named
+    assert "parse_4" not in named
+
+    found = resolve(root, "parse_4")
+    assert found == [
+        Resolution(
+            "Parse",
+            "tables/parses.parquet",
+            None,
+            row("parse_4", "Parse", "tables/parses.parquet"),
+        )
+    ]
+    assert found[0].content["table"] == PARSE_4
+    assert resolve(root / BACH, "parse_4") == []
+    assert [found.kind for found in resolve(root / BACH, "parse_1")] == ["Parse"]
+
+
 LFS = (
     "the file 'registry.parquet' is a Git LFS pointer: its content was not "
     "fetched; run git lfs pull"
