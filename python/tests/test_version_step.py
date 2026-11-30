@@ -760,6 +760,50 @@ def test_a_locator_is_compared_step_by_step(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("edit", "expected"),
+    [("nan_in_both", ("note_1",)), ("zero_signed", ()), ("int_to_float", ())],
+)
+def test_registry_cells_compare_as_arrow_compares_them(
+    tmp_path: Path, edit: str, expected: tuple[str, ...]
+) -> None:
+    import math
+
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    old, new = registry_case(tmp_path, "registry_row_removed")
+    shutil.rmtree(new)
+    shutil.copytree(old, new)
+    table = pq.read_table(old / "registry.parquet")
+    states = {root: (table.schema, table.to_pylist()) for root in (old, new)}
+    if edit == "nan_in_both":
+        for _, rows in states.values():
+            next(r for r in rows if r["id"] == "note_1")["start"]["value"] = math.nan
+        schema, rows = states[new]
+        for row in rows:
+            row["extra"] = None
+        states[new] = (schema.append(pa.field("extra", pa.string())), rows)
+    elif edit == "zero_signed":
+        for root, value in ((old, 0.0), (new, -0.0)):
+            rows = states[root][1]
+            next(r for r in rows if r["id"] == "note_1")["start"]["value"] = value
+    else:
+        for root, kind, value in ((old, pa.int64(), 1), (new, pa.float64(), 1.0)):
+            schema, rows = states[root]
+            for row in rows:
+                row["extra"] = value
+            states[root] = (schema.append(pa.field("extra", kind)), rows)
+    for root, (schema, rows) in states.items():
+        changed = pa.Table.from_pylist(rows, schema=schema)
+        pq.write_table(changed, root / "registry.parquet")
+    assert tree_step(old, new).findings == tuple(
+        Finding(
+            "edited_row", "minor", "score.tts.yaml", id, f"row {id} of registry.parquet"
+        )
+        for id in expected
+    )
+
+
+@pytest.mark.parametrize(
     "case",
     [
         "registry_non_event_rows_only",

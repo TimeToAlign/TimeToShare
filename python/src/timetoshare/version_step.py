@@ -1138,7 +1138,9 @@ def _claim_changes(old_file: Path, new_file: Path, kind: str) -> list[_RowChange
     if set(rest["old"]) != set(rest["new"]):
         rest_changed = everywhere
     else:
-        rest_changed = _differs(old_ids.take(taken_old), new_ids.take(taken_new))
+        rest_changed = _differs(
+            old_ids.take(taken_old), new_ids.take(taken_new), as_written=True
+        )
         for name in rest["old"]:
             if name == "id":
                 continue
@@ -1147,6 +1149,7 @@ def _claim_changes(old_file: Path, new_file: Path, kind: str) -> list[_RowChange
                 _differs(
                     old_table.column(name, taken_old),
                     new_table.column(name, taken_new),
+                    as_written=True,
                 ),
             )
     del old_ids, new_ids
@@ -1155,7 +1158,7 @@ def _claim_changes(old_file: Path, new_file: Path, kind: str) -> list[_RowChange
     if all(stated):
         old_provenance = old_table.column("provenance", taken_old)
         new_provenance = new_table.column("provenance", taken_new)
-        provenance_changed = _differs(old_provenance, new_provenance)
+        provenance_changed = _differs(old_provenance, new_provenance, as_written=True)
     else:
         provenance_changed = everywhere if any(stated) else nowhere
     edited = pc.or_(rest_changed, provenance_changed)
@@ -1425,30 +1428,47 @@ def _event_rows(registry: _Columns) -> _Columns:
     return registry.where(pc.invert(is_non_event(registry.strings("kind"))))
 
 
-def _differs(old: Any, new: Any) -> Any:
+def _differs(old: Any, new: Any, *, as_written: bool) -> Any:
     """Whether each pair of cells differs, a null equal to a null only; a
     struct compared member by member, a list (a locator's steps) item by
-    item, in order."""
+    item, in order.
+
+    ``as_written`` (a MatchClaim table's cells) compares as :func:`_text`
+    reads the cells: floats as written (NaN equals NaN, -0.0 differs from
+    0.0), two cells of two Arrow types by their Python values. Otherwise (a
+    registry's cells) Arrow compares them: NaN differs from NaN, -0.0
+    equals 0.0, two types compare by value where Arrow casts one to the
+    other, and by their Python values only where Arrow cannot compare them.
+    """
     import pyarrow as pa
     import pyarrow.compute as pc
 
     validity = pc.xor(pc.is_valid(old), pc.is_valid(new))
-    if old.type != new.type:
+    same_type = old.type == new.type
+    if as_written and not same_type:
         return pc.or_(validity, _differs_as_text(old, new))
-    if pa.types.is_struct(old.type):
+    if same_type and pa.types.is_struct(old.type):
         differs = validity
         for index in range(old.type.num_fields):
             differs = pc.or_(
                 differs,
-                _differs(pc.struct_field(old, [index]), pc.struct_field(new, [index])),
+                _differs(
+                    pc.struct_field(old, [index]),
+                    pc.struct_field(new, [index]),
+                    as_written=as_written,
+                ),
             )
         return differs
-    if pa.types.is_list(old.type):
+    if same_type and pa.types.is_list(old.type):
         lengths = pc.not_equal(pc.list_value_length(old), pc.list_value_length(new))
         differs = pc.or_(validity, pc.fill_null(lengths, False))
         alike = pc.indices_nonzero(pc.invert(differs))
         old_alike, new_alike = old.take(alike), new.take(alike)
-        items = _differs(pc.list_flatten(old_alike), pc.list_flatten(new_alike))
+        items = _differs(
+            pc.list_flatten(old_alike),
+            pc.list_flatten(new_alike),
+            as_written=as_written,
+        )
         owners = pc.list_parent_indices(old_alike).filter(items)
         return pc.or_(
             differs,
@@ -1458,7 +1478,7 @@ def _differs(old: Any, new: Any) -> Any:
             ),
         )
     try:
-        if pa.types.is_floating(old.type):
+        if as_written and pa.types.is_floating(old.type):
             # As written: NaN equals NaN, -0.0 differs from 0.0 (1/x tells them).
             same = pc.or_(
                 pc.and_(
@@ -1558,7 +1578,7 @@ def _row_changes(old: _Columns, new: _Columns) -> list[_RowChange]:
                 cells.append(table.column(name, taken))
             else:
                 cells.append(pa.nulls(len(both), kind))
-        changed = pc.or_(changed, _differs(*cells))
+        changed = pc.or_(changed, _differs(*cells, as_written=False))
     olds = old_timelines.take(taken_old)
     news = new_timelines.take(taken_new)
     ids = both.column("id").combine_chunks()

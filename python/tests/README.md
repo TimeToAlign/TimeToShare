@@ -5121,7 +5121,15 @@ Inline: a locator changed in one step's value (`note_1`'s `message` `0`
 made `5`) or by one step more (`note_2` given a step `key` `n2`) is
 `edited_row`, minor, at `score.tts.yaml`, for each of the two, while
 `proj_1`, its null locator unchanged, gives nothing: a locator is compared
-step by step, in order; an event row whose timeline no manifest's Registry resource lists
+step by step, in order. A registry's cells are compared as Arrow compares
+them, not as a MatchClaim table's are (as written), so each state of
+`registry_row_removed`'s earlier package edited once must give exactly
+what Arrow's comparison gives: `note_1`'s start `value` NaN in both states
+(the later state's bytes made to differ by an added column of nulls) is
+`edited_row`, minor, for `note_1` alone (NaN differs from NaN); that
+`value` 0.0 made -0.0 gives no finding (equal in Arrow); an added column
+holding int64 `1` in the earlier state and float64 `1.0` in the later
+gives none (compared by value); an event row whose timeline no manifest's Registry resource lists
 lies at `package.yaml`; with two manifests listing one timeline, a removed
 row is reported at both; an event a parse of an update no longer finds is
 removed from the registry, a removed row (no column records it); without
