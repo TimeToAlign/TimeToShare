@@ -2908,7 +2908,8 @@ extraction's are without fontTools. What proves them:
   table a `status` and its `columns` in order, and the registry its
   `non_event_kinds`, each column a `name`, a `type` (one of the four type names
   `string`, `bool`, `int64` and `float64`, Arrow's utf8, bool, int64 and
-  double, or a type of `types`) and whether it is `nullable`. The test
+  double, or a type of `types`) and whether it is `nullable`, and a
+  column a table may lack also `optional: true`. The test
   reads the file and
   pins it: its `$id` is
   `https://timetoalign.github.io/timetoshare/0.2.0/tables.json`, its
@@ -2925,7 +2926,9 @@ extraction's are without fontTools. What proves them:
   `certainty` double, `provenance` the struct of the eight members), and
   `NODE_TYPE` the node struct written out (`timeline_id`, `event_id`,
   `event_name`, the coordinate structs `start` and `end`, `parse_id`),
-  `REGISTRY_SCHEMA` its twelve and `PARSE_SCHEMA` its ten; every Arrow
+  `REGISTRY_SCHEMA` its twelve and `PARSE_SCHEMA` its twelve, the last two
+  `log` and `log_url`, both strings, the only columns of any table marked
+  `optional: true`, so that `PARSE_OPTIONAL` is `("log", "log_url")`; every Arrow
   field is nullable, so a writer need declare nothing, and the columns the
   file marks `nullable: false` are exactly those a null is refused in in
   every row (`id`, `is_synchronous`, `nodes`; `id`, `kind`; `id`,
@@ -3107,6 +3110,22 @@ extraction's are without fontTools. What proves them:
   the manifest schema's `Descriptor` does not list (`SHA-3`) or with a
   digest in capitals (`00FF`), and a run without a source are each
   admitted, with no problem.
+  The log of a run is optional twice over, by column and by cell, which
+  three cases prove: a Parse table holding `log` and `log_url`, one row
+  stating both (a log text of two lines and `logs/parse_1.log`), one
+  only `log`, one only `log_url`, one neither, has no problem; the same
+  rows without either column (a table written before the columns
+  existed) have none either, and nor has a table holding `log` alone, so
+  each column is optional by itself, not as a pair; a `log` column of
+  int64 is refused as any column of another type is (`schema_violation`,
+  row `None`, column `log`, `the column 'log' is int64, not string`), and
+  so is a `log_url` column of int64. `log_url` is a URI reference
+  resolved like `source`, and the check gives it what it gives `source`
+  and no more: neither is checked to name a file, so a `log_url` naming
+  no file of the package passes, as a `source` naming none does (the
+  shared package's `log_url` names `bach/alignment.log`, which the
+  package holds, and the acceptance `parse_log_naming_no_file` one it
+  does not hold, and both pass); nothing pairs it with a digest.
 - **A locator's key and its text are public, and the check's own.**
   `timetoshare.tables` exports `locator_keys` and `locator_text`, the
   functions the `duplicate_locator` check keys and words a locator with,
@@ -3607,7 +3626,13 @@ What proves them (`test_packages.py`, needs pyarrow):
   `claim_on_three_timelines`, a MatchClaim on Bach's `clt_1` and `dpt_1`
   and Handel's `dpt_2`, which belongs to Bach's manifest and not to
   Handel's, so the package check reports neither `claim_across_manifests`
-  nor Handel's `unknown_timeline` for it; `re_parsable_event`, an `Onset` event row without a
+  nor Handel's `unknown_timeline` for it; `parse_table_without_log`,
+  the shared Parse table written without the columns `log` and
+  `log_url`, as a table of a writer that keeps no log, which the
+  package check accepts as it did before the columns existed;
+  `parse_log_naming_no_file`, the shared `parse_1` whose `log_url`
+  names `bach/missing.log`, which the package does not hold: like
+  `source`, a log's URL is not followed; `re_parsable_event`, an `Onset` event row without a
   location, its content only re-parsable from its parse's source;
   `external_location`, the event row of `note_1` whose `location`
   is the absolute URI `https://example.org/events/note_1`, its
@@ -3643,6 +3668,7 @@ What proves them (`test_packages.py`, needs pyarrow):
 | `chunk_without_start` | `claim_anchors` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes, 1, start]` |
 | `unknown_node_parse` | `unknown_parse` | `tables/MatchClaim/part_a.parquet`, 0, `[nodes, 1, parse_id]` |
 | `column_in_two_types` | `column_type_mismatch` | `tables/ScoreNote/`, null, `[stem]` |
+| `parse_log_of_another_type` | `schema_violation` | `tables/parses.parquet`, null, `[log]` (the column `log` written as int64: `the column 'log' is int64, not string`) |
 | `version_mismatch` | `version_mismatch` | `tables/ScoreNote/part_b.parquet`, null, `[]` |
 | `resource_naming_no_table` | `unknown_table` | `bach.tts.yaml`, null, `[resources, 2, url]` |
 | `folder_with_size` | `folder_descriptor` | `package.yaml`, null, `[tables, 3, size]` |
@@ -3861,7 +3887,9 @@ What proves them (`test_packages.py`, needs pyarrow):
   rows; Handel's two rows on `clt_3` lie at 9/2 and 11/2, on the root's
   axis; the first parse's integrity is the SHA-256 digest of its source
   file `bach/alignment.csv`, which the package holds, the second and the
-  third have no source. The pre-parsed tables hold exactly what a source
+  third have no source; the first keeps the log of its run, as text in
+  `log` and in the file `bach/alignment.log` its `log_url` names, which
+  the package holds, and the other two keep none (both null). The pre-parsed tables hold exactly what a source
   of their type states, in exact Arrow types. The score notes, written by
   the score editor, are a folder of two files of the columns `id`
   (string), `specific_pitch` (`struct<fifths: int64, octave: int64>`),
