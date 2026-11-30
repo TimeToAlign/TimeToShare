@@ -73,6 +73,7 @@ graphical:
   order:
     score: [line, children]
     g: [score]
+    op35: [g]
   rules:
   - select:
       addresses: [{id: verse, part: [name]}]
@@ -157,6 +158,7 @@ graphical:
   order:
     "#score": [line, children]
     "#g": ["#score"]
+    "#op35": ["#g"]
   rules:
   - select:
       addresses: [{id: "#verse", part: [name]}]
@@ -248,9 +250,13 @@ describe("a whole manifest", () => {
   it("keeps the order of keys, an order key renamed in place included", () => {
     const converted = withFileIds(bare());
     expect(Object.keys(converted)).toEqual(Object.keys(bare()));
-    expect(Object.keys(at(converted, "graphical", "order") as object)).toEqual(["#score", "#g"]);
+    expect(Object.keys(at(converted, "graphical", "order") as object)).toEqual([
+      "#score",
+      "#g",
+      "#op35",
+    ]);
     const back = withBareIds(converted);
-    expect(Object.keys(at(back, "graphical", "order") as object)).toEqual(["score", "g"]);
+    expect(Object.keys(at(back, "graphical", "order") as object)).toEqual(["score", "g", "op35"]);
   });
 
   it("keeps an order key that reads as an array index in its place", () => {

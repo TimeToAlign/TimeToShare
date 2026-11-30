@@ -16,7 +16,8 @@
  * is stripped, so the file text `##x` is the bare ID `#x`.
  *
  * One position holds an ID or something else: the values of a group's entry
- * in `graphical.order` are member IDs, while a timeline's entry holds band
+ * in `graphical.order` are member IDs, and those of the entry keyed by the
+ * manifest's own ID the IDs of the bundle's items, while a timeline's entry holds band
  * words, which stay bare; an address's key is an oscillator's ID where its
  * value is an object of counts, while the counts an `until` states alone are
  * keyed by layers and stay as they are. The IRIs of `statements` and `provenance`, an
@@ -59,7 +60,8 @@ export const CHUNK_SENTINEL = "CHUNK_SENTINEL";
  * How a member holds IDs: `id` the member is one ID; `ids` a list of IDs, an
  * item that is no string (a FlowMap's gap) kept as it is;
  * `order` an object keyed by IDs whose value, where the key names a group, is
- * a list of member IDs (a timeline's value holds band words); `keyed` an
+ * a list of member IDs, where it is the manifest's own ID a list of the IDs of
+ * the bundle's items (a timeline's value holds band words); `keyed` an
  * object (an address) whose keys are IDs where their values are objects, any
  * other key a layer's (counts stated alone), and a value that is no object
  * kept as it is (a position on the axis).
@@ -234,7 +236,7 @@ export function definitionsOf(definition: string, value: JsonObject): readonly s
 /**
  * The definition whose conversion reads more than the value itself: a
  * `Graphical` object's `order` gains or loses its `#`s where a key names a
- * group of the manifest holding it.
+ * group of the manifest holding it or is that manifest's own ID.
  */
 const GROUP_READING = "Graphical";
 
@@ -265,13 +267,17 @@ interface Memory {
 class Converter {
   readonly #toFile: boolean;
   readonly #strict: boolean;
-  readonly #groups: ReadonlySet<string>;
+  /** The keys of `graphical.order` whose entry holds IDs: the groups and the manifest's own ID. */
+  readonly #idKeys: ReadonlySet<string>;
   readonly #memory: Memory | undefined;
 
   constructor(manifest: JsonObject, toFile: boolean, strict = true, memory?: Memory) {
     this.#toFile = toFile;
     this.#strict = strict;
-    this.#groups = this.#ids(manifest, "groups");
+    this.#idKeys = new Set([
+      ...this.#ids(manifest, "groups"),
+      ...this.#ids({ own: [manifest] }, "own"),
+    ]);
     this.#memory = strict ? memory : undefined;
   }
 
@@ -306,7 +312,7 @@ class Converter {
       keysOf(value).map((key) => {
         const renamed = this.id(key, [...path, key]) as string;
         const owner = this.#toFile ? key : renamed;
-        const entry = this.#groups.has(owner)
+        const entry = this.#idKeys.has(owner)
           ? this.ids(value[key], [...path, key])
           : clone(value[key]);
         return [renamed, entry] as const;
@@ -379,7 +385,8 @@ class Converter {
 
 /**
  * The manifest with every ID in the file form, `#` + the bare ID; a value of
- * `graphical.order` gains the `#` where its key names a group.
+ * `graphical.order` gains the `#` where its key names a group or is the
+ * manifest's own ID.
  */
 export function withFileIds<T>(manifest: T): T {
   if (!isJsonObject(manifest)) return clone(manifest);

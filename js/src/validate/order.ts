@@ -80,15 +80,45 @@ function* bandOrderProblems(
 }
 
 /**
- * Yield unknown order keys, display-order problems and band-order problems.
+ * The items of the manifest's block: its groups, its ungrouped roots (a root
+ * no group names as a member and that contains no member) and the virtual
+ * timelines no group names. `parents` maps every timeline ID to its parent's
+ * ID (`null` for a root) and `virtual` holds every virtual timeline ID.
+ */
+export function bundleItems(
+  manifest: JsonObject,
+  parents: ReadonlyMap<string, string | null>,
+  virtual: ReadonlySet<string>,
+): Set<string> {
+  const groups = entries(manifest, "groups");
+  const named = new Set(groups.flatMap((group) => group.members as string[]));
+  const grouped = new Set<string>();
+  for (const member of named) {
+    if (!parents.has(member)) continue;
+    let root = member;
+    for (let parent = parents.get(root); parent != null; parent = parents.get(root)) root = parent;
+    grouped.add(root);
+  }
+  const items = new Set(groups.map((group) => group.id as string));
+  for (const root of entries(manifest, "timelines")) {
+    if (!grouped.has(root.id as string)) items.add(root.id as string);
+  }
+  for (const entry of virtual) if (!named.has(entry)) items.add(entry);
+  return items;
+}
+
+/**
+ * Yield unknown order keys, display-order, band-order and item-order problems.
+ * The item order, the entry keyed by the manifest's own ID, lists items of
+ * the manifest's block (`bundleItems`), each once, any subset of them.
  *
- * `timelines` holds every timeline ID, `virtual` every virtual timeline ID
+ * `timelines` maps every timeline ID to its parent's ID, `virtual` every virtual timeline ID
  * and `firstGroup` the index of the first group of each group ID, as the
  * identity rules collected them. A virtual timeline's entry is a band order.
  */
 export function* orderProblems(
   manifest: JsonObject,
-  timelines: ReadonlyMap<string, unknown>,
+  timelines: ReadonlyMap<string, string | null>,
   virtual: ReadonlySet<string>,
   firstGroup: ReadonlyMap<string, number>,
 ): Generator<SchemaValidationError> {
@@ -103,6 +133,17 @@ export function* orderProblems(
       yield* displayOrderProblems(groups[index] as JsonObject, order, path);
     } else if (timelines.has(key) || virtual.has(key)) {
       yield* bandOrderProblems(key, order, path);
+    } else if (key === manifest.id) {
+      const items = bundleItems(manifest, timelines, virtual);
+      for (const [index, entry] of order.entries()) {
+        if (!items.has(entry)) {
+          yield new SchemaValidationError(
+            "item_order",
+            [...path, index],
+            `'${entry}' is not an item of the bundle '${key}'`,
+          );
+        }
+      }
     } else {
       yield new SchemaValidationError(
         "order_key",

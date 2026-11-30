@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as timetoshare from "../src/index.js";
 import { isJsonObject, JsonFloat, loads, SchemaValidationError } from "../src/index.js";
@@ -11,6 +13,7 @@ import {
   manifest,
   manifestWarnings,
   rejectionCase,
+  repositoryRoot,
   timeline,
   unknownKeys,
   validate,
@@ -1652,6 +1655,22 @@ describe("virtual timelines named where timelines are", () => {
     ]);
   });
 
+  it("take a virtual timeline as an item of the bundle unless a group names it", () => {
+    const graphical = { order: { bundle_1: ["virtual_1", "score"] } };
+    const value = virtually({ id: "bundle_1", graphical });
+    expect(problems(value)).toEqual([]);
+    validate(value);
+    const grouped = virtually({
+      id: "bundle_1",
+      groups: [group("g", ["recording", "virtual_1"])],
+      graphical,
+    });
+    expect(only(grouped)).toEqual([
+      ["graphical", "order", "bundle_1", 0],
+      "'virtual_1' is not an item of the bundle 'bundle_1'",
+    ]);
+  });
+
   it("let a named timestamp and a resource name a virtual timeline", () => {
     const ends = [
       stamp("timestamp_1", "virtual_1", [0, 1]),
@@ -1721,5 +1740,78 @@ describe("virtual timelines named where timelines are", () => {
     const graphical = timetoshare.canonicalOrder(value).graphical as JsonObject;
     expect(plain((graphical.elisions as JsonObject[])[0]?.start)).toEqual([1, 2]);
     expect(plain((graphical.timestamps as JsonObject[])[0]?.coordinate)).toEqual([6, 1]);
+  });
+});
+
+describe("the item order of a bundle", () => {
+  const acceptance = resolve(
+    repositoryRoot,
+    "fixtures",
+    "acceptances",
+    "0.2.0",
+    "item_order_subset.yaml",
+  );
+  const text = readFileSync(acceptance, "utf8");
+  const notAnItem = (entry: string): string => `'${entry}' is not an item of the bundle 'bundle_1'`;
+
+  /** The bare manifest of the acceptance case, its item order replaced. */
+  const withItemOrder = (order: string[]): JsonObject => {
+    const value = timetoshare.withBareIds((loads(text) as JsonObject).manifest) as JsonObject;
+    ((value.graphical as JsonObject).order as JsonObject).bundle_1 = order;
+    return value;
+  };
+
+  it("reads the acceptance case as its canonical text and validates it", () => {
+    const testCase = loads(text) as JsonObject;
+    expect(Object.keys(testCase).sort()).toEqual(["manifest", "reason"]);
+    expect(timetoshare.dumps(testCase)).toBe(text);
+    const order = ((testCase.manifest as JsonObject).graphical as JsonObject).order as JsonObject;
+    expect(order["#bundle_1"]).toEqual(["#annotations", "#group_2"]);
+    timetoshare.validate(testCase.manifest);
+  });
+
+  it.each([[["annotations", "group_2"]], [["group_2", "annotations", "group_1"]], [[]]])(
+    "admits the item order %j",
+    (order) => {
+      const value = withItemOrder(order);
+      expect(problems(value)).toEqual([]);
+      validate(value);
+    },
+  );
+
+  it("reports every stranger as one item_order problem at its entry", () => {
+    const order = ["excerpt", "annotations", "recording", "performance", "ghost"];
+    const found = identityProblems(withItemOrder(order)).map((problem) => [
+      problem.code,
+      problem.path,
+      problem.detail,
+    ]);
+    expect(found).toEqual(
+      [0, 2, 3, 4].map((index) => [
+        "item_order",
+        ["graphical", "order", "bundle_1", index],
+        notAnItem(order[index] as string),
+      ]),
+    );
+  });
+
+  it.each([
+    ["item_order_child", "excerpt"],
+    ["item_order_grouped_root", "recording"],
+  ])("states the message of the shared case %s", (name, entry) => {
+    const testCase = rejectionCase(name);
+    if (!isJsonObject(testCase.manifest)) throw new Error(`${name} holds no manifest object`);
+    expect(testCase.code).toBe("item_order");
+    expect(only(timetoshare.withBareIds(testCase.manifest))).toEqual([
+      ["graphical", "order", "bundle_1", 1],
+      notAnItem(entry),
+    ]);
+  });
+
+  it("reads the key as an order_key without the manifest's id", () => {
+    const value = withItemOrder(["annotations"]);
+    delete value.id;
+    const found = identityProblems(value).map((problem) => [problem.code, problem.path]);
+    expect(found).toEqual([["order_key", ["graphical", "order", "bundle_1"]]]);
   });
 });
