@@ -1341,7 +1341,8 @@ ways, and the answer is always a list:
 An ID that nothing holds gives the empty list. Python's
 `timetoshare.tables.resolve(path, id)` and the command `timetoshare
 resolve PATH ID` answer both ways, `path` a manifest file or a package
-root and `id` bare or written with its `#`, which is stripped once, each
+root (or a folder without `package.yaml`, through each manifest file
+under it) and `id` bare or written with its `#`, which is stripped once, each
 answer with the content the package holds about the ID
 ([Packages](#packages)).
 
