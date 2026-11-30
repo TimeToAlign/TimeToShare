@@ -414,9 +414,10 @@ def _registry(arguments: argparse.Namespace) -> int:
 
 
 def _targets(path: Path) -> list[Path]:
-    """What a command acting on a package or on manifests alone acts on: a
-    manifest file itself; a folder holding ``package.yaml`` as one package;
-    a folder without one as each manifest file under it, alone.
+    """What the registry command acts on: a manifest file itself; a folder
+    holding ``package.yaml`` as one package; a folder without one as each
+    manifest file under it that names a resource of the type ``Registry``,
+    alone (one naming none has no registry rows to write or check).
 
     Raises:
         FileNotFoundError: If ``path`` is neither a folder nor a file, or a
@@ -431,7 +432,21 @@ def _targets(path: Path) -> list[Path]:
         raise FileNotFoundError(
             f"no {PACKAGE_FILE} and no manifest file lies in '{path}'"
         )
-    return found
+    return [file for file in found if _names_registry(file)]
+
+
+def _names_registry(file: Path) -> bool:
+    """Whether a manifest file names a resource of the type ``Registry``; a
+    file that cannot be read is taken to, so that its error is reported."""
+    try:
+        value = loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    resources = value.get("resources") if isinstance(value, dict) else None
+    return not isinstance(resources, list) or any(
+        isinstance(resource, dict) and resource.get("type") == "Registry"
+        for resource in resources
+    )
 
 
 def _resolve(arguments: argparse.Namespace) -> int:

@@ -2022,3 +2022,19 @@ def test_resolving_without_a_package_file(capsys: pytest.CaptureFixture) -> None
     assert resolve(UNLISTED, "onset_9") == []
     assert main(["resolve", str(UNLISTED), "onset_9"]) == 1
     capsys.readouterr()
+
+
+def test_a_folder_passes_over_manifests_without_a_registry(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    root = _unlisted_copy(tmp_path)
+    lone = _value(root / UNLISTED_BACH)
+    lone["resources"] = []
+    (root / "manifests/lone.tts.yaml").write_text(dumps(lone), encoding="utf-8")
+    assert run(capsys, "--check", str(root)) == (0, [], "")
+    status, out, err = run(capsys, "--check", str(root / "manifests/lone.tts.yaml"))
+    assert (status, out) == (1, [])
+    assert err == (
+        "timetoshare: the manifest 'lone.tts.yaml' names no resource of the type "
+        "Registry\n"
+    )

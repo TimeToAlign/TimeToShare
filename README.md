@@ -2633,7 +2633,8 @@ each with the `location` and, for an element, the `timeline_id`
 where `PATH` is a folder holding `package.yaml`, on one manifest alone
 where `PATH` is a manifest file, and on each manifest file under it,
 alone and in the order of their paths, where `PATH` is a folder without
-`package.yaml`. On a package it rebuilds the non-event rows and rewrites
+`package.yaml` (a manifest naming no `Registry` resource has no registry
+rows and is passed over there). On a package it rebuilds the non-event rows and rewrites
 them inside the registry, keeping its event rows unchanged in value; the
 non-event rows at a manifest or table that could not be read cannot be
 rebuilt and are kept as they were. A registry that is one file is

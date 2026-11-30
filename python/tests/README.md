@@ -5158,7 +5158,12 @@ non-event row.
   rows other than Bach's before and after; each manifest alone is then
   not stale. `timetoshare registry` of the folder prints one `wrote
   tables/registry.parquet` per manifest, in the order of their paths, and
-  changes no row a second time.
+  changes no row a second time. A manifest naming no `Registry` resource
+  (`manifests/lone.tts.yaml`, its resources removed, its root its own
+  folder) has no registry rows: the folder's `--check` passes it over
+  (exit 0), while the manifest file given itself exits 1 with
+  `timetoshare: the manifest 'lone.tts.yaml' names no resource of the
+  type Registry`.
 - **Resolving without a `package.yaml`.** `resolve` of Bach's manifest
   file and `note_1` gives one resolution, `ScoreNote` at
   `tables/ScoreNote/`, `manifest` `manifests/bach.tts.yaml`, its content
