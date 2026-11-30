@@ -4397,6 +4397,31 @@ pyarrow (its import made to fail) and for a resource of another type whose
 bytes differ, the change is `changed_table`, undetermined, and the step
 does not rise.
 
+**Tables of many rows.** A MatchClaim table is compared column by column
+in Arrow, never as one Python value per row, so the tests must show that
+this reading reports exactly what comparing whole rows reports: a row
+compared as the set of its named cells, every value as written (a float
+by its exact value and sign, NaN equal to NaN, a null equal to a null
+only), rows paired by `id` with the last row of an `id` standing for it,
+and a row equal but for its provenance's `beliefs` a `belief`. One
+synthetic pair of tables, built in the test from a template row of the
+fixture's schema, 3,000 rows `claim_0000` to `claim_2999` (every tenth
+without provenance), holds each case once: six rows removed (`claim_0007`,
+`claim_0507`, …, `claim_2507`) and four added (`claim_3000` to
+`claim_3003`); edited in a struct inside a list (a node's `event_name`,
+`claim_0003`), in a list's length (a node dropped, `claim_1503`), in a
+struct inside a struct inside a list (a node's start, `claim_2999`), in a
+cell made null (`certainty`, `claim_1234`), in a float's sign (0.0 to
+-0.0, `claim_0043`), in a provenance member other than the beliefs
+(`method`, `claim_2501`) and in a provenance stated where none was
+(`claim_0020`); a belief changed and a belief added (`claim_0011`,
+`claim_0911`, patches); and unchanged though Arrow's own comparison would
+call them different or the reading could be misled: a NaN in both
+(`claim_0042`), a null in both (`claim_1235`), and an `id` held twice in
+the earlier table whose earlier row differs (`claim_0100`). The findings
+equal a list written out in the test, kind, step, ID and detail, in
+report order.
+
 **Git.** `git_step` against a temporary repository: the step between two
 commits equals the step between their trees, the staged change is read
 from the index (a change left unstaged is not seen), and `HEAD` in a

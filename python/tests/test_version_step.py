@@ -634,6 +634,86 @@ def test_a_table_of_another_type_is_undetermined(tmp_path: Path) -> None:
     )
 
 
+def many_claims() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Two states of a MatchClaim table of 3,000 rows, each case of the
+    column-wise comparison once (README, "Tables of many rows")."""
+    import copy
+    import math
+
+    template = claim_rows()[0]
+
+    def row(index: int) -> dict[str, Any]:
+        built = copy.deepcopy(template)
+        built["id"] = f"claim_{index:04d}"
+        built["nodes"][0]["event_name"] = f"n{index}"
+        built["nodes"][0]["start"]["numerator"] = index
+        if index % 10 == 0:
+            built["provenance"] = None
+        return built
+
+    old = [row(index) for index in range(3000)]
+    new = [row(index) for index in range(3004)]
+    stale = row(100)
+    stale["nodes"][0]["event_name"] = "stale"
+    old.insert(0, stale)
+    by_id = {r["id"]: r for r in new}
+    for side in (old, new):
+        for r in side:
+            if r["id"] == "claim_0042":
+                r["certainty"] = math.nan
+            if r["id"] == "claim_1235":
+                r["certainty"] = None
+    old_43 = next(r for r in old if r["id"] == "claim_0043")
+    old_43["certainty"] = 0.0
+    by_id["claim_0043"]["certainty"] = -0.0
+    by_id["claim_0003"]["nodes"][1]["event_name"] = "X"
+    by_id["claim_1503"]["nodes"].pop()
+    by_id["claim_2999"]["nodes"][0]["start"]["numerator"] += 1
+    by_id["claim_1234"]["certainty"] = None
+    by_id["claim_0011"]["provenance"]["beliefs"][0]["belief"] = "false"
+    by_id["claim_0911"]["provenance"]["beliefs"].append(
+        {
+            "actor": "https://example.org/b",
+            "belief": "unlikely",
+            "date": None,
+            "note": None,
+        }
+    )
+    by_id["claim_2501"]["provenance"]["method"] = "imported"
+    by_id["claim_0020"]["provenance"] = copy.deepcopy(template["provenance"])
+    removed = {f"claim_{index:04d}" for index in (7, 507, 1007, 1507, 2007, 2507)}
+    return old, [r for r in new if r["id"] not in removed]
+
+
+def many_claims_expected(url: str) -> list[tuple[str, str, str, str]]:
+    def rows(kind: str, step: str, ids: list[int]) -> list[tuple[str, str, str, str]]:
+        found = []
+        for index in ids:
+            id = f"claim_{index:04d}"
+            words = "the beliefs of row" if kind == "belief" else "row"
+            found.append((kind, step, id, f"{words} {id} of {url}"))
+        return found
+
+    return [
+        *rows("added_row", "minor", [3000, 3001, 3002, 3003]),
+        *rows("belief", "patch", [11, 911]),
+        *rows("edited_row", "minor", [3, 20, 43, 1234, 1503, 2501, 2999]),
+        *rows("removed_row", "major", [7, 507, 1007, 1507, 2007, 2507]),
+    ]
+
+
+def many_claims_findings(report: StepReport) -> list[tuple[str, str, str, str]]:
+    assert {f.path for f in report.findings} == {"claims.tts.yaml"}
+    return [(f.kind, f.step, f.id or "", f.detail) for f in report.findings]
+
+
+def test_a_table_of_many_rows_is_compared_cell_by_cell(tmp_path: Path) -> None:
+    old, new = many_claims()
+    report = table_trees(tmp_path, old, new)
+    assert many_claims_findings(report) == many_claims_expected("match_claims.parquet")
+    assert (report.step, report.undetermined) == ("major", False)
+
+
 # Registries ----------------------------------------------------------------
 
 
