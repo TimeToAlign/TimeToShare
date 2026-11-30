@@ -1337,7 +1337,8 @@ ways, and the answer is always a list:
   registry rows with that ID that belong to the manifest, an event of a
   timeline its registry resource lists, a MatchClaim belonging to it
   (holding two of the timelines a MatchClaim resource lists) in the table
-  that resource names, and a parse one of its events names;
+  that resource names, and a parse one of its events names (a parse that
+  made no events is reached through the package root alone);
 - **through the package root**, the folder of its `package.yaml`: every
   registry row with that ID, so that an element ID repeated across
   manifests gives one answer per manifest.
@@ -1684,8 +1685,9 @@ A manifest names the registry by one resource of type `Registry`, whose
 `timelines` are the timelines whose event rows it keeps, and the
 MatchClaim table by its resources of type `MatchClaim`. It names no
 pre-parsed table: an event's registry row names the pre-parsed table
-holding its content ([The registry](#the-registry)), and the Parse table
-is reached through the events that name a parse. A file or a folder may hold the rows
+holding its content ([The registry](#the-registry)), and a parse is
+reached through the events that name it or, where it made none, by its
+`source` ([The Parse table](#the-parse-table)). A file or a folder may hold the rows
 of other manifests' timelines, as the files several manifests share do,
 with or without a `package.yaml`: a reader of the manifest keeps, for each resource, the rows of the
 timelines it lists, an event's by its `timeline_id` and a MatchClaim's where it belongs to the manifest
@@ -1868,9 +1870,11 @@ over a source file, or one run of a tool that made events without a
 source file, a script or an editor. A parse is an activity, a Software
 Execution of CIDOC CRMdig (D10) and an activity of PROV-O
 (`prov:Activity`) that used the source file and generated the event
-rows naming it. A package names the Parse table by at most one table
-entry of type `Parse`; no manifest names it, and a manifest reaches a
-parse through the events that name it ([Identity](#identity)):
+rows naming it, if it made any. A package names the Parse table by at
+most one table entry of type `Parse`; no manifest names it, and a
+manifest reaches a parse through the events that name it
+([Identity](#identity)); a parse that made no events is found by its
+`source` (below):
 
 | Column | Arrow type | Null | Holds |
 | --- | --- | --- | --- |
@@ -1886,7 +1890,15 @@ parse through the events that name it ([Identity](#identity)):
 | `log` | string | allowed, and the column may be missing | the log of the run as text: the messages the parser or tool gave about the source as it read it, such as events it paired by a rule where the source is ambiguous, or left out; null where none is kept |
 | `log_url` | string | allowed, and the column may be missing | a file holding that log, a URI reference resolved against the root, as `source` is; null where none is kept |
 
-Every event row names one parse, the parse that made the event. A parse is what makes the
+Every event row names one parse, the parse that made the event. A parse
+need not have made events: a reading that yields only structure, such as
+a file of measures alone or a MusicXML file read only for a score's
+measures and length, is a parse with its row like any other, and its
+`log` keeps what the reading reported or stays null. Its row is valid
+though no event row names it, and the package check finds no problem in
+it. Nothing in a manifest names such a parse: it is found by its
+`source`, and by its ID through the package root
+([Identity](#identity)). A parse is what makes the
 events reproducible: run again over a source file of the same digest,
 with the parser of the same name and version, the same parameters, and a
 minter of the same algorithm, length and seed, it gives the same events
@@ -1895,7 +1907,7 @@ under the same IDs and locators. A writer writes `parameters` in RFC
 given ([Checking the tables](#checking-the-tables)).
 
 A parse may keep the log of its run, so that what the parser reported
-about the source travels with the events it made: as text in `log`, as
+about the source travels with its row and the events it made: as text in `log`, as
 a file named by `log_url`, both or neither. The log is no part of what
 makes a parse reproducible, and no digest of it is kept. A table needs
 neither column: a writer that keeps no log may leave both out, or
