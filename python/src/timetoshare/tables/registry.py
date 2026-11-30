@@ -1553,6 +1553,38 @@ def _through_package(root: Path, id: str) -> list[Resolution]:
     return found
 
 
+def _belongs(root: Path, path: str, resource: Mapping[str, Any], id: str) -> bool:
+    """Whether the MatchClaim table at ``path`` (from ``root``) holds the
+    MatchClaim ``id`` belonging to a manifest holding the timelines the
+    MatchClaim resource lists (:func:`~timetoshare.tables.read_table`); a
+    table that is missing, or whose MatchClaims cannot be read with the
+    timelines (``TableError``), is taken to, its registry row then resolved
+    by its location alone, as before belonging could be read.
+
+    Raises:
+        ValueError: If a file of the table is a Git LFS pointer.
+    """
+    if not (root / path).exists():
+        return True
+    _fetched(root / path, path)
+    timelines = [
+        timeline
+        for timeline in entries_of(resource, "timelines")
+        if isinstance(timeline, str)
+    ]
+    try:
+        found = read_table(
+            root / path,
+            timelines=timelines,
+            ids=[id],
+            columns=["id"],
+            type="MatchClaim",
+        )
+    except TableError:
+        return True
+    return "id" in found.column_names and id in _strings(found, "id").to_pylist()
+
+
 def _through_manifest(file: Path, id: str) -> list[Resolution]:
     root, location = package_root_of(file)
     written = loads(file.read_text(encoding="utf-8"))
@@ -1604,10 +1636,22 @@ def _through_manifest(file: Path, id: str) -> list[Resolution]:
     events = pc.and_(
         event, pc.fill_null(pc.is_in(_strings(with_id, "timeline_id"), listed), False)
     )
-    tables = pa.array(sorted(set(paths("MatchClaim"))), pa.string())
+    claim_rows = pc.equal(kinds, "MatchClaim")
+    held = set(resolved.filter(pc.fill_null(claim_rows, False)).drop_null().to_pylist())
+    tables = pa.array(
+        sorted(
+            {
+                path
+                for resource in resources
+                if resource.get("type") == "MatchClaim"
+                and (path := package_path(resource["url"], at)) in held
+                and _belongs(root, path, resource, id)
+            }
+        ),
+        pa.string(),
+    )
     claims = pc.and_(
-        pc.equal(kinds, "MatchClaim"),
-        pc.fill_null(pc.is_in(resolved, value_set=tables), False),
+        claim_rows, pc.fill_null(pc.is_in(resolved, value_set=tables), False)
     )
     parse = pc.equal(kinds, "Parse")
     if pc.any(parse).as_py() and not _names_parse(root, registries, id, listed):
@@ -1637,9 +1681,12 @@ def resolve(path: str | os.PathLike[str], id: str) -> list[Resolution]:
     the registry lacks it),
     then the rows of its Registry resources' registries that belong to it:
     an event row on a timeline those resources list, a MatchClaim row of a
-    table its MatchClaim resources name, a Parse row one of its event
-    rows names; each with the manifest. The ID is bare; a written ``#id``
-    is read as the bare ID, one ``#`` stripped. Each registry is read with
+    table its MatchClaim resources name whose MatchClaim belongs to it
+    (``read_table`` with the resource's timelines; the row of a table
+    that is missing or cannot be read so by its location alone), a Parse
+    row one of its event rows names; each
+    with the manifest. The ID is bare; a written ``#id`` is read as the bare
+    ID, one ``#`` stripped. Each registry is read with
     the filter of the ID pushed into the reader (``read_table(ids=...)``);
     a Parse row found through a manifest is checked against the
     ``parse_id`` of the event rows of the timelines listed, read with

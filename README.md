@@ -1332,8 +1332,9 @@ ways, and the answer is always a list:
 
 - **through a manifest**: the manifest's element with that ID, then the
   registry rows with that ID that belong to the manifest, an event of a
-  timeline its registry resource lists, a MatchClaim of a table its
-  MatchClaim resources name, and a parse one of its events names;
+  timeline its registry resource lists, a MatchClaim belonging to it
+  (holding two of the timelines a MatchClaim resource lists) in the table
+  that resource names, and a parse one of its events names;
 - **through the package root**, the folder of its `package.yaml`: every
   registry row with that ID, so that an element ID repeated across
   manifests gives one answer per manifest.
@@ -2516,8 +2517,10 @@ another row found through the root), the registry `row` as a dictionary
 of its columns, and the `content` (below). Through a
 manifest, its element comes first, then the registry rows with the ID
 that belong to it: an event row of a timeline its registry resource
-lists, a MatchClaim of a table its MatchClaim resources name, a
-parse one of its event rows names. Through the package root every
+lists, a MatchClaim belonging to it in a table its MatchClaim resources
+name (read with that resource's timelines; the row of a table that is
+missing or cannot be read so, by its location alone), a parse one of its
+event rows names. Through the package root every
 registry row with the ID is returned. A manifest without a resource of
 type `Registry` resolves its own elements alone, with `row` `None`, and so
 does an element the registry holds no non-event row of. Each registry,

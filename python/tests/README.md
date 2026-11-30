@@ -5011,8 +5011,11 @@ through a manifest, gives its usual answer and reads each registry with
 `ids` of the one ID, a filter `read_table` pushes into the reader
 (above, "Packages"); the Parse found through Bach's manifest adds one
 read of the `parse_id` column alone with Bach's listed `timelines`,
-whether an event row of the manifest names it; each MatchClaim and the
-Parse add one read of their table, with `ids` of the one ID, for their
+whether an event row of the manifest names it; the MatchClaim found
+through Bach's manifest adds one read of its table's `id` column with
+`ids` of the one ID and the `timelines` its MatchClaim resource lists
+(`score`, `shared`), whether it belongs to the manifest; each MatchClaim
+and the Parse add one read of their table, with `ids` of the one ID, for their
 content (the events of this package have no pre-parsed table). No registry
 and no table is read whole.
 
@@ -5181,6 +5184,16 @@ non-event row.
   and `resource_1` gives Bach's resolution, then Handel's, each through
   its manifest, and `timetoshare resolve` prints them, exit 0; the stray
   `onset_9` resolves through neither manifest (`[]`, exit 1).
+- **A MatchClaim resolves through the manifests it belongs to.** Both
+  manifests name the one MatchClaim table, so the table alone does not
+  tell to which a MatchClaim belongs: `claim_1`, on Bach's `clt_1` and
+  `dpt_1`, resolves through Bach's manifest (`MatchClaim`,
+  `tables/MatchClaim.parquet`, manifest `manifests/bach.tts.yaml`), not
+  through Handel's (`[]`), and through the folder once, by Bach's
+  manifest; the stray `claim_7`, on Bach's `clt_1` and `dpt_9`, belongs to
+  no manifest and resolves through neither manifest nor the folder
+  (`[]`). Resolving by the table a row lies in would return `claim_1`
+  through Handel's manifest and `claim_7` through both.
 
 **Version steps over the registry.** Hand-authored cases under
 `fixtures/versions/`, each an `old/` and a `new/` package (`package.yaml`,

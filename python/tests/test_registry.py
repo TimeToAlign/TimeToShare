@@ -1627,6 +1627,7 @@ def test_resolving_reads_filtered(
         ["columns", "timelines", "type"],
         ["ids", "type"],
         ["ids", "type"],
+        ["columns", "ids", "timelines", "type"],
         ["ids", "type"],
         ["ids", "type"],
     ]
@@ -1639,9 +1640,13 @@ def test_resolving_reads_filtered(
         ("Parse", ["ext_1"]),
         ("Registry", ["claim_2"]),
         ("MatchClaim", ["claim_2"]),
+        ("MatchClaim", ["claim_2"]),
         ("Registry", ["note_2"]),
     ]
     assert calls[4]["columns"] == ["parse_id"]
+    # Whether the MatchClaim belongs to Bach's manifest is read with the
+    # filters of its ID and of the timelines its resource lists.
+    assert (calls[7]["columns"], calls[7]["timelines"]) == (["id"], ["score", "shared"])
 
 
 def test_a_written_id_is_read_bare(written: Path) -> None:
@@ -2022,6 +2027,22 @@ def test_resolving_without_a_package_file(capsys: pytest.CaptureFixture) -> None
     assert resolve(UNLISTED, "onset_9") == []
     assert main(["resolve", str(UNLISTED), "onset_9"]) == 1
     capsys.readouterr()
+
+
+def test_a_claim_resolves_through_the_manifests_it_belongs_to() -> None:
+    # claim_1 lies on Bach's clt_1 and dpt_1; claim_7 on Bach's clt_1 and
+    # dpt_9, which no manifest holds. Both lie in the MatchClaim table both
+    # manifests name, so their table alone would resolve them through each.
+    (found,) = resolve(UNLISTED / UNLISTED_BACH, "claim_1")
+    assert (found.kind, found.location, found.manifest) == (
+        "MatchClaim",
+        "tables/MatchClaim.parquet",
+        UNLISTED_BACH,
+    )
+    assert resolve(UNLISTED / UNLISTED_HANDEL, "claim_1") == []
+    assert [r.manifest for r in resolve(UNLISTED, "claim_1")] == [UNLISTED_BACH]
+    for path in (UNLISTED / UNLISTED_BACH, UNLISTED / UNLISTED_HANDEL, UNLISTED):
+        assert resolve(path, "claim_7") == []
 
 
 def test_a_folder_passes_over_manifests_without_a_registry(
