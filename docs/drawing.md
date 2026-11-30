@@ -4016,7 +4016,6 @@ its own order, **an arrangement's order**: the items its `order` names, each at 
 mention, an ID that names no item passed over, and then every item it
 leaves out, in drawing order (section 8.1); the items of a stack then
 gather at the first of them, in the stack's order, as in drawing order.
-Below, "the item order" of an arranged block is the arrangement's order.
 A block with a **shared root**, a root that two or more groups hang on
 (section 8.8, Drawn once), or with a stack, and the arrangement `null`
 is arranged by its connected structures (section 8.8, Connected
@@ -4027,7 +4026,7 @@ not arranged; every other member of its place applies as above. The
 items stand in **columns**, one under another in each, every shared
 root drawn once (section 8.8, Drawn once).
 
-- `vertical`: the columns stand one under another in the item order,
+- `vertical`: the columns stand one under another in the arrangement's order,
   each where its first item stands in it. A column of one item that
   hangs on no shared root lies at that item's default `x` and `y`, as
   above, the items before it counted with their once cards. Every other
@@ -4039,9 +4038,9 @@ root drawn once (section 8.8, Drawn once).
   the block's spacing below the largest bottom edge of the items before
   it, of their displayed ancestor cards and of their once cards. In a
   block without a shared root every item so lies at its default `x` and
-  `y`, the items taken in the item order instead of drawing order.
+  `y`, the items taken in the arrangement's order instead of drawing order.
 - `horizontal`: the columns stand in one row, in the **row** of section
-  8.8 (Drawn once), which keeps the item order wherever the stretches of
+  8.8 (Drawn once), which keeps the arrangement's order wherever the stretches of
   the groups on their shared roots leave it free. An item's **row
   extent** runs from its drawn left edge to its drawn right edge, `scale` times
   its `b − a` (section 8.4) wide, a card's shadow not counted, and
@@ -4059,7 +4058,7 @@ root drawn once (section 8.8, Drawn once).
   previous column's row extent ends. The tops of the items,
   and the once cards of the shared roots, are those of section 8.8 (Drawn
   once). When the rules of section 8.8 refuse the row, the block is drawn
-  as `vertical`, in the item order, and the drawing states why.
+  as `vertical`, in the arrangement's order, and the drawing states why.
 
 An item is laid out by sections 8.2 and 8.4 with its own `length` as `L`,
 in item coordinates, its left edge and top at 0, every sum written as those
@@ -4330,7 +4329,7 @@ virtual timeline hangs on nothing.
 
 *Columns.* Two stretches **overlap** when neither ends at or before the
 start of the other, compared exactly. The items stand in **columns**,
-the items of a column one under another in the item order:
+the items of a column one under another in the arrangement's order:
 
 - in a block arranged `horizontal`, two groups whose stretches overlap
   on a shared root stand in one column, and so, again and again, do the
@@ -4342,7 +4341,7 @@ the items of a column one under another in the item order:
   two columns holding items of one stack merge.
 
 Every other item stands in a column of its own, and a column stands in
-the item order where its first item stands. A stacked item stands in its
+the arrangement's order where its first item stands. A stacked item stands in its
 stack's column directly above or below the stack's other items, in the
 stack's order: the stack moves as one unit, side by side along a shared
 root included, its items consecutive among the column's items at the
@@ -4393,20 +4392,20 @@ block is never refused: no two of its columns share a shared root, and
 the anchors of one column name each root once.
 
 *The orders.* Rule 2 gives, for each shared root in name order (section
-8.1) and each two columns hanging on it, taken in the item order, "`C`
+8.1) and each two columns hanging on it, taken in the arrangement's order, "`C`
 before `D`" when `C`'s stretch ends at or before the start of `D`'s, and
 "`D` before `C`" when `D`'s ends at or before the start of `C`'s,
 compared exactly, and nothing when both hold (two stretches without
 length at one position); one of them holds for every two columns, which
-are made so. Rule 3 gives, for each column in the item order and each
+are made so. Rule 3 gives, for each column in the arrangement's order and each
 two of its anchors that follow each other among them, "the upper
-anchor's root above the lower's". The **row** is the item order of the
+anchor's root above the lower's". The **row** is the arrangement's order of the
 columns sorted by the first relation: repeatedly the first column of the
-item order left that no column left must precede. The **roots**, the
+arrangement's order left that no column left must precede. The **roots**, the
 shared roots, are sorted likewise by the second relation, starting from
 the order of their first columns: each root where the first column of
 the row hanging on it stands in the row, and roots of one first column
-in name order. So the row keeps the item order wherever the stretches
+in name order. So the row keeps the arrangement's order wherever the stretches
 leave it free, and the roots follow the row wherever the anchors leave
 them free.
 
@@ -4416,10 +4415,10 @@ names the conflict:
 
 - **The row in a cycle**: of the columns the sort leaves, every column
   that must precede none of the others still left is set aside, again
-  and again until none is. From the first column of the item order still
+  and again until none is. From the first column of the arrangement's order still
   left, step along the first relation, each time to the column earliest
-  in the item order among those still left, until a column repeats. The
-  cycle so found, begun at its column earliest in the item order, gives
+  in the arrangement's order among those still left, until a column repeats. The
+  cycle so found, begun at its column earliest in the arrangement's order, gives
   the groups, each column named by its first group hanging on the root
   of the step, the root of each step (of two roots giving one step, the
   earlier in name order) and the reason, for two columns `on "R" "G"
@@ -4429,7 +4428,7 @@ names the conflict:
   roots in name order, every root that must lie above none of the others
   still left set aside first: the groups of its steps, each the group of
   the step's upper anchor (of two columns giving one step, the earlier in
-  the item order), its roots and the reason `"G" holds "R" above "S",
+  the arrangement's order), its roots and the reason `"G" holds "R" above "S",
   "H" holds "S" above "R"`.
 
 Each group and root is named in a reason by its title or name (section
@@ -4440,7 +4439,7 @@ else refuses one, and stretches that overlap never do.
 *Horizontally first.* A column's items take their **x in the column**
 one at a time, every item at the scale of its own place: its first item
 at 0, and then, again and again, of the groups not yet placed that hang
-on a shared root some placed group hangs on, the first in the item
+on a shared root some placed group hangs on, the first in the arrangement's
 order, on the first such root in name order, so that its stretch starts
 where the run (The axis of a once card, below) of the anchor there of
 the first group placed that hangs on that root puts that start, `xG`
