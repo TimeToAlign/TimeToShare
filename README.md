@@ -1683,7 +1683,7 @@ write these tables. `schema/0.2.0/tables.json` publishes the column types
 of the three table types, `Registry`, `Parse` and `MatchClaim`, as data
 ([The schema document](#the-schema-document)), each column with its
 type, whether it may hold a null and, for a column a table may lack,
-`optional`, and each table with its `status`:
+`optional` (an optional column is nullable), and each table with its `status`:
 the MatchClaim table is `stable`; the registry and the Parse table, like
 every pre-parsed table of an event type, are `experimental` and may
 change in any version.
@@ -2165,7 +2165,7 @@ problem is a `TableProblem` of a `code`, a `row`
 path such as `("nodes", 1, "start")`, written
 `nodes[1].start` below) and a `message`. A table missing a
 column of its type (but one `tables.json` marks `optional`, which a
-table may lack), or holding one of another type, is
+table may lack and which is nullable), or holding one of another type, is
 reported for those alone, column by column in the type's order; next, a
 table holding a null where its type allows none is reported for those
 alone, row by row. Otherwise the table's own problems come first, then
