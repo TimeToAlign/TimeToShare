@@ -1486,7 +1486,7 @@ stable code:
 | An entry of a display order is not a member of its group | `display_order` | the entry | `'<id>' is not a member of group '<group id>'` |
 | A member of a group is missing from its display order | `display_order` | the order | `member '<id>' of group '<group id>' is missing` |
 | An entry of the item order is not an item of the manifest's block | `item_order` | the entry | `'<id>' is not an item of the bundle '<manifest id>'` |
-| An entry of `graphical.stacks` is not an item of the manifest's block | `stack_item` | the entry | `'<id>' is not an item of the manifest's block` |
+| An entry of `graphical.stacks` is not an item of the manifest's block (unlike `item_order`'s, the message names no manifest, since stacks need no manifest ID while an item order is keyed by it) | `stack_item` | the entry | `'<id>' is not an item of the manifest's block` |
 | An item lies in more than one stack, or twice in one | `stack_item` | the later entry | `'<id>' is in more than one stack` |
 | An entry of a band order is neither `line` nor a facet | `band_order` | the entry | `'<entry>' is not 'line' or a facet, in the band order of '<id>'` |
 | `line` is missing from a band order | `band_order` | the order | `'line' is missing from the band order of '<id>'` |
