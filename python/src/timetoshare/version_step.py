@@ -1323,15 +1323,16 @@ def _held(root: Path, path: str) -> bool:
 
 
 def _same_bytes(old: Path, new: Path) -> bool:
+    """Whether two files, or the files directly inside two folders, hold the
+    same bytes; compared in blocks, never read whole."""
     if old.is_file() and new.is_file():
-        return old.read_bytes() == new.read_bytes()
+        return _same_file(old, new)
     if not (old.is_dir() and new.is_dir()):
         return False
     old_files = {p.name: p for p in old.iterdir() if p.is_file()}
     new_files = {p.name: p for p in new.iterdir() if p.is_file()}
     return old_files.keys() == new_files.keys() and all(
-        old_files[name].read_bytes() == new_files[name].read_bytes()
-        for name in old_files
+        _same_file(old_files[name], new_files[name]) for name in old_files
     )
 
 
@@ -1394,6 +1395,18 @@ class _Columns:
         for name in self.names:
             self.column(name)
         return self
+
+
+def _same_file(old: Path, new: Path) -> bool:
+    if old.stat().st_size != new.stat().st_size:
+        return False
+    with old.open("rb") as before, new.open("rb") as after:
+        while True:
+            block = before.read(1 << 20)
+            if block != after.read(1 << 20):
+                return False
+            if not block:
+                return True
 
 
 def _registry_table(root: Path, path: str) -> _Columns:
