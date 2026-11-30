@@ -565,7 +565,8 @@ which keeps the order of keys and of items and the kind of every number
   every number in it spelled otherwise (an integer as a float, an integral
   float as an integer, a Fraction pair unreduced; a timeline's children
   kept), which its axis respells; and every ordered list reversed, at every
-  depth. Each edit's outcome is the oracle's.
+  depth. Each edit's outcome is the oracle's. The number of edits of each
+  fixture and each minimal twin is stated exactly (7 to 573).
 - **Parts kept.** After each edit of a fixture, every root the edit did
   not copy is the object the completer gave for it before.
 - **Metric maps.** A metric map is completed (each layer of its meters and
