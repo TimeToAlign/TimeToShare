@@ -2716,25 +2716,26 @@ their paths.
 
 ### From MatchClaims to anchors
 
-An **alignment anchor** is a pair of coordinates of two timelines, each
-on its timeline's own axis.
+An **alignment anchor** is a pair of coordinates, each on its timeline's
+own axis.
 
-- A synchronous MatchClaim gives an anchor for each pair of its nodes on
-  two different timelines: of their `start` coordinates and, if its nodes
-  have an `end`, of their `end` coordinates, whatever the nodes name: a
-  node naming an event gives that event's coordinate, a CHUNK node its
-  coordinate and no event. Two nodes on one timeline (a repeat) give no
-  anchor between them. A claim of three or more nodes thus gives the
-  anchors of the same claim written as one claim per pair of its nodes. A
-  MatchClaim whose nodes have an `end` is an **interval MatchClaim**, and
-  its start and end anchors bound a **matched span** on each timeline. A
-  MatchClaim that is not synchronous gives none, whatever coordinates its
-  nodes hold, and so does one the belief filter leaves out.
+- A synchronous MatchClaim gives an anchor for each pair of its nodes: of
+  their `start` coordinates and, if its nodes have an `end`, of their
+  `end` coordinates, whatever the nodes name: a node naming an event
+  gives that event's coordinate, a CHUNK node its coordinate and no
+  event. Two nodes on one timeline give an anchor between them too. A
+  claim of three or more nodes thus gives the anchors of the same claim
+  written as one claim per pair of its nodes. A MatchClaim whose nodes
+  have an `end` is an **interval MatchClaim**, and its start and end
+  anchors bound a **matched span** on each timeline. A MatchClaim that is
+  not synchronous gives none, whatever coordinates its nodes hold, and so
+  does one the belief filter leaves out.
 - Two anchors are the same when both their coordinates are equal,
-  compared by exact value on the two timelines' axes; the **unique
-  anchors** are the anchors without repeats.
+  compared by exact value on the two timelines' axes. No anchor is
+  dropped as a duplicate: each pair of nodes giving it states it once,
+  and an anchor two pairs give is stated twice.
 - A **potential MatchStamp** is one connected set of coordinates under the
-  unique anchors: the coordinates that a chain of anchors joins, with the
+  anchors: the coordinates that a chain of anchors joins, with the
   MatchClaims behind them. It holds only what MatchClaims state, never a
   position that a group, a parent or an interpolation would add, and it is
   derived from the current table, never stored.
@@ -2742,12 +2743,13 @@ on its timeline's own axis.
 For example, a recording aligned to a score by 58 note onsets, each
 projected onto the recording's samples as an instant, gives 58
 MatchClaims and 58 Projections; the notes of a chord share their onset, so
-the MatchClaims give 31 unique anchors, which join 62 coordinates into 31
-potential MatchStamps of two coordinates each.
+the MatchClaims state 58 anchors, 31 of them distinct, which join 62
+coordinates into 31 potential MatchStamps of two coordinates each.
 
 Python's reference derivation, `alignment_anchors` and
 `potential_matchstamps`, names the MatchClaims behind each anchor and
-each potential MatchStamp by their IDs.
+each potential MatchStamp by their IDs; an anchor names a MatchClaim once
+for each pair of its nodes that gives it.
 
 ### Named MatchStamps
 
@@ -3722,7 +3724,7 @@ else:
   ([Packages](#packages)); `PACKAGE_FILE` is `"package.yaml"`, and
   `TYPE_METADATA_KEY` and `VERSION_METADATA_KEY` are the metadata keys
   `"timetoshare:type"` and `"timetoshare:version"`. `alignment_anchors`, `potential_matchstamps` and
-  `believed_rows` derive the unique anchors and the potential MatchStamps
+  `believed_rows` derive the anchors and the potential MatchStamps
   of a MatchClaim table under the belief filter ([From MatchClaims to
   anchors](#from-matchclaims-to-anchors)), a reference derivation for
   conformance; each takes a `believer`, the `beliefs` it keeps (by

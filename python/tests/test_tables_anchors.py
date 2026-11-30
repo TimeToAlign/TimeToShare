@@ -78,7 +78,7 @@ def test_the_expected_file_has_the_seven_filter_cases() -> None:
 
 
 @pytest.mark.parametrize("case", _cases(), ids=_case_id)
-def test_the_unique_anchors(case: dict[str, Any]) -> None:
+def test_the_anchors(case: dict[str, Any]) -> None:
     derived = alignment_anchors(
         _table(), case["believer"], case["beliefs"], context=_context()
     )
@@ -395,10 +395,10 @@ def test_an_interval_claim_gives_the_anchors_of_its_starts_and_its_ends() -> Non
     ]
 
 
-def test_two_nodes_on_one_timeline_each_pair_with_the_other_timeline() -> None:
-    # A repeat: the timeline a holds two nodes, each paired with b; both
-    # join one potential MatchStamp through b. Whether the two nodes on a
-    # give an anchor between them is left open here.
+def test_two_nodes_on_one_timeline_give_an_anchor_between_them() -> None:
+    # A repeat: the timeline a holds two nodes; every pair of the three
+    # nodes is an anchor, the two on a included, and all three coordinates
+    # join one potential MatchStamp.
     table = _claims(
         (
             "claim_1",
@@ -406,11 +406,38 @@ def test_two_nodes_on_one_timeline_each_pair_with_the_other_timeline() -> None:
             [_node("a", "e1", 1), _node("a", "e5", 9), _node("b", "e2", 4)],
         )
     )
-    anchors = alignment_anchors(table)
-    assert anchors[AlignmentAnchor((_at("a", 1), _at("b", 4)))] == ("claim_1",)
-    assert anchors[AlignmentAnchor((_at("a", 9), _at("b", 4)))] == ("claim_1",)
+    assert list(alignment_anchors(table).items()) == [
+        (AlignmentAnchor((_at("a", 1), _at("a", 9))), ("claim_1",)),
+        (AlignmentAnchor((_at("a", 1), _at("b", 4))), ("claim_1",)),
+        (AlignmentAnchor((_at("a", 9), _at("b", 4))), ("claim_1",)),
+    ]
     [stamp] = potential_matchstamps(table)
     assert stamp.coordinates == (_at("a", 1), _at("a", 9), _at("b", 4))
+    assert len(stamp.alignment_anchors) == 3
+
+
+def test_an_anchor_stated_twice_is_kept_twice() -> None:
+    # Two events at one coordinate of a, and b: the pairs (a e1, b) and
+    # (a e5, b) give one anchor twice, and the pair on a gives the anchor
+    # of the coordinate with itself; claim_2 states the first again.
+    table = _claims(
+        (
+            "claim_1",
+            True,
+            [_node("a", "e1", 1), _node("a", "e5", 1), _node("b", "e2", 4)],
+        ),
+        ("claim_2", True, [_node("b", "e2", 4), _node("a", "e1", 1)]),
+    )
+    assert list(alignment_anchors(table).items()) == [
+        (AlignmentAnchor((_at("a", 1), _at("a", 1))), ("claim_1",)),
+        (
+            AlignmentAnchor((_at("a", 1), _at("b", 4))),
+            ("claim_1", "claim_1", "claim_2"),
+        ),
+    ]
+    [stamp] = potential_matchstamps(table)
+    assert stamp.coordinates == (_at("a", 1), _at("b", 4))
+    assert stamp.match_claims == ("claim_1", "claim_2")
 
 
 def test_a_claim_that_is_not_synchronous_gives_no_anchor() -> None:

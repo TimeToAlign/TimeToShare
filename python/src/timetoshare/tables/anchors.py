@@ -16,17 +16,17 @@ not for speed. It reads a MatchClaim table the checks accept.
   (which the table check refuses only under the manifest's context), its
   state is the most critical of them: ``"false"``, then ``"unlikely"``, then
   ``"true"``.
-- A synchronous MatchClaim gives an anchor for each pair of its nodes on
-  two different timelines: of their ``start`` coordinates and, for an
-  interval MatchClaim, of their ``end`` coordinates, whatever the nodes
-  name (an event or CHUNK, which gives its coordinate and no event); two
-  nodes on one timeline (a repeat) give no anchor of their own. A
-  MatchClaim that is not synchronous gives none, whatever coordinates its
-  nodes hold. Two anchors are the same when both coordinates are equal,
-  compared exactly on the two timelines' axes, whichever node each comes
-  from.
+- A synchronous MatchClaim gives an anchor for each pair of its nodes: of
+  their ``start`` coordinates and, for an interval MatchClaim, of their
+  ``end`` coordinates, whatever the nodes name (an event or CHUNK, which
+  gives its coordinate and no event), two nodes on one timeline included.
+  A MatchClaim that is not synchronous gives none, whatever coordinates
+  its nodes hold. Two anchors are the same when both coordinates are
+  equal, compared exactly on the two timelines' axes, whichever node each
+  comes from; no anchor is dropped as a duplicate: each pair of nodes
+  giving it counts as one statement of it, by its MatchClaim.
 - A potential MatchStamp is one connected set of coordinates under the
-  unique anchors.
+  anchors.
 """
 
 from __future__ import annotations
@@ -135,20 +135,20 @@ def believed_rows(
     return kept
 
 
-def _anchors(nodes: list[dict[str, Any]], key: str) -> set[AlignmentAnchor]:
+def _anchors(nodes: list[dict[str, Any]], key: str) -> list[AlignmentAnchor]:
     """The anchors of the coordinates ``key`` (``start`` or ``end``) of a
-    MatchClaim's nodes: one per pair of nodes on two different timelines
-    that both hold it."""
+    MatchClaim's nodes: one per pair of nodes that both hold it, two nodes
+    on one timeline included, in the order of the pairs; none dropped as a
+    duplicate."""
     held = [
         TimelineCoordinate(node["timeline_id"], coordinate_value(node[key]))
         for node in nodes
         if node[key] is not None
     ]
-    return {
-        AlignmentAnchor((first, second))
-        for first, second in combinations(sorted(set(held)), 2)
-        if first.timeline_id != second.timeline_id
-    }
+    return [
+        AlignmentAnchor((min(first, second), max(first, second)))
+        for first, second in combinations(held, 2)
+    ]
 
 
 def alignment_anchors(
@@ -158,17 +158,19 @@ def alignment_anchors(
     *,
     context: Mapping[str, Any] | None = None,
 ) -> dict[AlignmentAnchor, tuple[str, ...]]:
-    """The unique anchors of the synchronous rows the filter keeps, sorted,
-    each with the sorted IDs of the MatchClaims stating it."""
+    """The anchors of the synchronous rows the filter keeps, sorted, each
+    with the sorted IDs of the MatchClaims stating it: an ID once per pair
+    of its MatchClaim's nodes giving the anchor, so that no statement is
+    dropped as a duplicate."""
     rows = table.select(["id", "is_synchronous", "nodes"]).to_pylist()
-    stated: dict[AlignmentAnchor, set[str]] = {}
+    stated: dict[AlignmentAnchor, list[str]] = {}
     for index in believed_rows(table, believer, beliefs, context=context):
         row = rows[index]
         if not row["is_synchronous"]:
             continue
         for key in ("start", "end"):
             for anchor in _anchors(row["nodes"], key):
-                stated.setdefault(anchor, set()).add(row["id"])
+                stated.setdefault(anchor, []).append(row["id"])
     return {anchor: tuple(sorted(stated[anchor])) for anchor in sorted(stated)}
 
 
