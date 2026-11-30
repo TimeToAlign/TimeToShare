@@ -3694,7 +3694,8 @@ else:
   `tables.json` (`TABLES_DOCUMENT`), from which `REGISTRY_SCHEMA`,
   `PARSE_SCHEMA` and `MATCH_CLAIM_SCHEMA` declare their columns,
   `REGISTRY_REQUIRED`, `PARSE_REQUIRED` and `MATCH_CLAIM_REQUIRED` name
-  the columns that hold no null, `REGISTRY_EVENT_REQUIRED` those every event row of the
+  the columns that hold no null, `PARSE_OPTIONAL` the columns of the
+  Parse table a table may lack, `REGISTRY_EVENT_REQUIRED` those every event row of the
   registry fills, `NON_EVENT_KINDS` the kinds of its non-event rows ([The
   registry](#the-registry)),
   `NOMATCH_SENTINEL` and `CHUNK_SENTINEL` hold the reserved strings of

@@ -46,6 +46,7 @@ from timetoshare.tables import (  # noqa: E402
     NUMBER_MEMBERS,
     NUMBER_TYPE,
     PARSE_COLUMNS,
+    PARSE_OPTIONAL,
     PARSE_REQUIRED,
     PARSE_SCHEMA,
     PROVENANCE_KEYS,
@@ -76,7 +77,6 @@ from timetoshare.tables import (  # noqa: E402
     succession_problems,
     tables_path,
 )
-from timetoshare.tables.columns import PARSE_OPTIONAL  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "emit_tables.py"
 ACTOR = "https://orcid.org/0000-0002-1825-0097"
