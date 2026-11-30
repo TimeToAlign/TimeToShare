@@ -61,7 +61,6 @@ graphical:
     "#group_2": ["#development", "#notes"]
     "#group_3": ["#recapitulation", "#annotations", "#take_b"]
   rules: []
-  stacks: []
   styles: {}
   timestamps:
     -
@@ -210,7 +209,7 @@ groups:
     name: Recapitulation
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: Arranged
 resources: []
 timelines:

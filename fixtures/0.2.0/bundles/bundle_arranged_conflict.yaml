@@ -60,7 +60,6 @@ graphical:
     "#group_1": ["#theme_a"]
     "#group_2": ["#theme_b"]
   rules: []
-  stacks: []
   styles: {}
   timestamps:
     -
@@ -108,7 +107,7 @@ groups:
     name: "Theme B"
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: Conflict
 resources: []
 timelines:

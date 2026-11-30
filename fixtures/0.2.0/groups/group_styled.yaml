@@ -79,7 +79,6 @@ graphical:
       set:
         rx: 2
         shadow: "#C4B5FD"
-  stacks: []
   styles:
     frame-highlight:
       stroke: "#7F00FF"
@@ -140,7 +139,7 @@ groups:
     name: Edition
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: null
 resources: []
 timelines:

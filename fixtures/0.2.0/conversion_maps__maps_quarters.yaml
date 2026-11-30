@@ -58,7 +58,6 @@ graphical:
   matchstamps: []
   order: {}
   rules: []
-  stacks: []
   styles: {}
   timestamps:
     -
@@ -106,7 +105,7 @@ measure_maps:
         start_repeat: false
         time_signature: "4/4"
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: null
 resources: []
 timelines:

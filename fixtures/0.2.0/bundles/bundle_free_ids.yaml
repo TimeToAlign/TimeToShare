@@ -66,7 +66,6 @@ graphical:
             id: "#take 2/intro"
       set:
         stroke: "#0F766E"
-  stacks: []
   styles: {}
   timestamps:
     -
@@ -109,7 +108,7 @@ groups:
     name: Piece
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: "Free IDs"
 resources: []
 timelines:

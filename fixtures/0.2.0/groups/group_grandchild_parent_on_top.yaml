@@ -60,7 +60,6 @@ graphical:
     "#group_1": ["#theme", "#recording"]
     "#movement": [line, children, conversion_maps, markers, regions, flow_control]
   rules: []
-  stacks: []
   styles: {}
   timestamps:
     -
@@ -103,7 +102,7 @@ groups:
     name: Theme
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: null
 resources: []
 timelines:

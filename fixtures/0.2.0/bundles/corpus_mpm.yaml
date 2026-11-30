@@ -60,7 +60,6 @@ graphical:
     "#group_0nny3nwjgod7x": ["#perf:cpt_2aru6cd86we5t", "#perf:dpt_1mca7m9yj2hth", "#perf:dgt_0j7uozpbs4288"]
     "#group_2y6k5e4iios01": ["#score:clt_2kp3ykr72exzz", "#score:dlt_07d0ljffegg8o"]
   rules: []
-  stacks: []
   styles: {}
   timestamps: []
 groups:
@@ -76,7 +75,7 @@ groups:
     name: score
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: Beethoven_op35_1971Curzon_Var14only
 resources: []
 timelines:

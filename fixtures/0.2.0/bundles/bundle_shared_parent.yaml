@@ -60,7 +60,6 @@ graphical:
     "#group_1": ["#exposition", "#take_1"]
     "#group_2": ["#recapitulation", "#take_2"]
   rules: []
-  stacks: []
   styles: {}
   timestamps:
     -
@@ -156,7 +155,7 @@ groups:
     name: Recapitulation
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: Sonata
 resources: []
 timelines:

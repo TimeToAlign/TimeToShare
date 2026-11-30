@@ -721,8 +721,10 @@ an object with `DEFAULTS`. The typed forms' oracle is the fixtures: each
 minimal twin (110, one per fixture) completes to the canonical YAML of its
 fixture, keeps it in canonical order,
 and strips back to its own; a literal `CompleteManifest` compiles, and
-keys whose default is absent (`id`, `graphical`, a root's `offset`) stay
-optional.
+keys whose default is absent (`id`, `graphical`, a root's `offset`,
+`graphical.stacks`) stay optional. The completer `createCompleter` makes
+keeps the two cases of `graphical.stacks` alike: absent stays absent, a
+stated `[]` stays `[]`.
 
 ## Statements and provenance
 

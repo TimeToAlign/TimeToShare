@@ -194,7 +194,6 @@ graphical:
         within: "#b"
       set:
         fill: "#0369A1"
-  stacks: []
   styles:
     accent:
       fill: "#1D4ED8"
@@ -221,7 +220,7 @@ graphical:
 groups: []
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: null
 resources: []
 timelines:

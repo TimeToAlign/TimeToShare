@@ -87,7 +87,7 @@ groups:
     members: ["#finale_transcription:dgt_1e2vz04c9a42z"]
     name: finale_transcription
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: khomus
 timelines:
   -

@@ -942,7 +942,7 @@ export type CompleteGraphical = {
   order: {
     [k: string]: Order;
   };
-  stacks: [Id, Id, ...Id[]][];
+  stacks?: [Id, Id, ...Id[]][];
   timestamps: CompleteTimestamp[];
   matchstamps: CompleteMatchStamp[];
   elisions: CompleteElision[];

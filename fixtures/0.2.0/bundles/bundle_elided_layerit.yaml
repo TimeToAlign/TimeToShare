@@ -62,7 +62,6 @@ graphical:
     "#group_3": ["#clt_8", "#cpt_3"]
     "#group_4": ["#clt_9", "#cpt_4"]
   rules: []
-  stacks: []
   styles: {}
   timestamps:
     -
@@ -216,7 +215,7 @@ groups:
     name: "Passepied mm. 153–156"
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: "Suite bergamasque"
 resources: []
 timelines:

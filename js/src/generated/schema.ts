@@ -395,8 +395,7 @@ export const schema = {
             "items": {
               "$ref": "#/$defs/Id"
             }
-          },
-          "default": []
+          }
         },
         "timestamps": {
           "type": "array",

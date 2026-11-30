@@ -394,8 +394,7 @@
             "items": {
               "$ref": "#/$defs/Id"
             }
-          },
-          "default": []
+          }
         },
         "timestamps": {
           "type": "array",

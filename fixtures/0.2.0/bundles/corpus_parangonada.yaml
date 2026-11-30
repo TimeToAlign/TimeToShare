@@ -64,7 +64,6 @@ graphical:
     "#group_2cfkapdg649z2": ["#perf:cpt_3djtlr0boww79", "#perf:dpt_351yfzzgebwy0"]
     "#group_3hmwte5k6a5gw": ["#perf:cpt_0h3vv2t63w2z7", "#perf:dpt_1qzwtmb841nn0"]
   rules: []
-  stacks: []
   styles: {}
   timestamps: []
 groups:
@@ -100,7 +99,7 @@ groups:
     name: "perf:1966_Szegedi"
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: Beethoven_Eroica_op35-cpjku
 resources: []
 timelines:

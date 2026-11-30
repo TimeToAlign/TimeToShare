@@ -122,13 +122,12 @@ graphical:
             part: [card]
       set:
         flow: "#default"
-  stacks: []
   styles: {}
   timestamps: []
 groups: []
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (868ffdfe)"
+  generator: "timetoalign 1.2.0 (3be67c28)"
 name: "Switched card"
 resources: []
 timelines:

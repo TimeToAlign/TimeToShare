@@ -222,7 +222,6 @@ def test_every_object_gains_exactly_its_defaults() -> None:
         "styles": {},
         "rules": [],
         "order": {},
-        "stacks": [],
         "timestamps": [],
         "matchstamps": [],
         "elisions": [],
@@ -258,13 +257,23 @@ def test_absent_defaults_are_never_added_or_removed() -> None:
         "styles": {},
         "rules": [],
         "order": {},
-        "stacks": [],
         "timestamps": [],
         "matchstamps": [],
         "elisions": [],
     }
     child = manifest(timeline("score", children=[timeline("c", offset=(0, 1))]))
     assert minimal(child)["timelines"][0]["children"][0]["offset"] == [0, 1]
+
+
+def test_stacks_absent_stay_absent_and_stated_none_stay_none() -> None:
+    unrecorded = manifest(timeline("score"), graphical={"order": {}})
+    done = complete(unrecorded)
+    assert "stacks" not in done["graphical"]
+    assert "stacks" not in minimal(done)["graphical"]
+    none = manifest(timeline("score"), graphical={"stacks": []})
+    assert complete(none)["graphical"]["stacks"] == []
+    assert minimal(complete(none))["graphical"]["stacks"] == []
+    assert minimal(none) == none
 
 
 def _described() -> dict[str, Any]:

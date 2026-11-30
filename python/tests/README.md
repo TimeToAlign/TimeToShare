@@ -545,7 +545,10 @@ an object before its descendants) and then by key (`test_unknown_keys.py`):
   `graphical: {}` completes to its six keys (`styles`, `rules`,
   `order`, `timestamps`, `matchstamps`, `elisions`, each empty) and
   minimizes to `{}`; a
-  child's `offset` stays in the minimal form.
+  child's `offset` stays in the minimal form. `graphical.stacks` has no
+  default, as its absence (not recorded yet) and `[]` (recorded, none)
+  differ: a `graphical` without `stacks` gains none in the complete form,
+  and a stated `"stacks": []` stays `[]` in both forms.
 - **Values that differ from the default stay.** `locked: true`,
   `number_type` `float` on quarters, a destination with `repeat_count` 1,
   `determined: false`, `reset: false` and a label, and a FlowMap with

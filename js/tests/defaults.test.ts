@@ -11,6 +11,7 @@ import type {
 } from "../src/generated/types.js";
 import type { JsonObject } from "../src/json/value.js";
 import { type Json, JsonFloat, type Lossless } from "../src/json/value.js";
+import { createCompleter } from "../src/manifest/completer.js";
 import { loads } from "../src/serialization/read.js";
 import { compactJson } from "../src/serialization/text.js";
 import { dumps } from "../src/serialization/write.js";
@@ -242,7 +243,6 @@ describe("the complete and the minimal form", () => {
       styles: {},
       rules: [],
       order: {},
-      stacks: [],
       timestamps: [],
       matchstamps: [],
       elisions: [],
@@ -295,7 +295,6 @@ describe("the complete and the minimal form", () => {
       styles: {},
       rules: [],
       order: {},
-      stacks: [],
       timestamps: [],
       matchstamps: [],
       elisions: [],
@@ -306,6 +305,21 @@ describe("the complete and the minimal form", () => {
       }),
     ]);
     expect((root(minimal(child)).children as JsonObject[])[0]?.offset).toEqual([0, 1]);
+  });
+
+  it("keeps graphical.stacks absent when absent and [] when stated", () => {
+    const unrecorded = manifest([timeline("score")], { graphical: { order: {} } });
+    const none = manifest([timeline("score")], { graphical: { stacks: [] } });
+    const completer = createCompleter();
+    for (const done of [complete(unrecorded), completer.completeOrdered(unrecorded)]) {
+      expect(Object.hasOwn(done.graphical as JsonObject, "stacks")).toBe(false);
+      expect(Object.hasOwn(minimal(done).graphical as JsonObject, "stacks")).toBe(false);
+    }
+    for (const done of [complete(none), completer.completeOrdered(none)]) {
+      expect((done.graphical as JsonObject).stacks).toEqual([]);
+      expect((minimal(done).graphical as JsonObject).stacks).toEqual([]);
+    }
+    expect(minimal(none)).toEqual(none);
   });
 
   it("completes the display of a named timestamp", () => {
@@ -590,7 +604,6 @@ describe("the typed forms", () => {
         styles: {},
         rules: [],
         order: {},
-        stacks: [],
         timestamps: [],
         matchstamps: [],
         elisions: [],

@@ -1020,13 +1020,13 @@ both forms.
 | MeasureMap (`measure_map`) | `name`: `null`; `meta`: `{}` |
 | layer of a metric map's meter or hypermeter (`metric_layer`) | `weight`: 1 |
 | group | `name`: `null`; `meta`: `{}` |
-| graphical | `styles`: `{}`; `rules`: `[]`; `order`: `{}`; `stacks`, `timestamps`, `matchstamps`, `elisions`: `[]` |
+| graphical | `styles`: `{}`; `rules`: `[]`; `order`: `{}`; `timestamps`, `matchstamps`, `elisions`: `[]` |
 | named timestamp (`timestamp`) | `matchstamp`, `groupstamp`: `false`; `display`: `["wedge", "name", "cross_section"]`, on a match timestamp `["cross_section"]` |
 | alignment anchor (`alignment_anchor`) | `display`: `["line"]` |
 | elision (`elision`) | `name`, `width`: absent (the timeline's name and the standard gap); `display`: `["ellipsis", "name"]` |
 
-`@context`, `statements` and `provenance` have no default: neither form
-adds or drops them, and both write them as given. A row marked "besides"
+`@context`, `statements`, `provenance` and `graphical.stacks` have no
+default: neither form adds or drops them, and both write them as given. A row marked "besides"
 adds its keys to those of the general row it follows: a `LinearMap` or a
 `TableMap` has the keys of every conversion map plus its own, at any depth
 of nesting. The names in
@@ -1184,7 +1184,7 @@ table beside it ([The MatchClaim table](#the-matchclaim-table)), and
 `graphical` holds only the MatchStamps someone named from them, so that
 the manifest draws without the table.
 
-`stacks` lists the **stacks** of the manifest's block (default `[]`), each
+`stacks` lists the **stacks** of the manifest's block, each
 a list of the IDs of two or more of its items (the items of the item
 order above: groups, ungrouped roots, virtual timelines no group names),
 top to bottom, each item in at most one stack, every ID written as every
@@ -1204,6 +1204,11 @@ drawing specification, section 8.8) first, then the rest, each part in
 drawing order. A tool records them once, when the MatchClaims are first
 loaded, and keeps them as written after that, so the drawing never reads
 the MatchClaim table: it reads the manifest alone.
+
+An absent `stacks` key means that the stacks are not recorded yet;
+`"stacks": []` means that they are recorded and there are none. A writer
+never adds or drops the key: the minimal form keeps a stated `[]`, and
+the complete form adds no `stacks` where none is stated.
 
 `elisions` lists the **elisions**, each `{id, timeline, start, end,
 name?, width?, display?}`: a stretch of the timeline `timeline` left out
