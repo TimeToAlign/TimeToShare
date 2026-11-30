@@ -1139,7 +1139,7 @@ crosses; the timestamp's own wedge is not turned (the drawing
 specification, section 6.6). A match timestamp may be a
 groupstamp too. Both validators refuse a groupstamp whose timeline lies in
 no group. `order` maps the
-ID of a group or of a timeline to the order of what it stacks, top to bottom, and
+ID of a group or of a timeline, or the manifest's own ID, to the order of what it stacks, top to bottom, and
 writers never reorder it:
 
 - a group's ID to the **display order** of its members, a permutation of
@@ -1161,7 +1161,15 @@ writers never reorder it:
   entries on that side, in that order's sequence (the drawing
   specification, section 6.4): for a root, `["markers", "line"]` stands
   for `["children", "conversion_maps", "markers", "line", "regions",
-  "flow_control"]`, which a child without an entry follows.
+  "flow_control"]`, which a child without an entry follows;
+- the manifest's own ID to the **item order** of its block, a list of
+  IDs of the block's items: its groups, its ungrouped roots (a root that
+  no group names as a member and that contains no member) and the virtual
+  timelines that no group names. It may list a subset, each item at most
+  once. The listed items are drawn first, in the listed order, then every
+  unlisted item in the order the drawing gives without an entry (the
+  drawing specification, section 8.1). A manifest without an `id` states
+  no item order.
 
 ```json
 "order": {"#score": ["children", "markers", "line", "conversion_maps", "regions", "flow_control"]}
@@ -1295,8 +1303,9 @@ or another virtual timeline and its `through` a group or a conversion map
 `measure_map` an entry of `measure_maps`, a metric map's `timeline` a
 timeline, a reading's `varies` a reading of the same metric map, the key
 of an address an oscillator ([Metric maps](#metric-maps)), a group's `members` name
-timelines of the manifest, a key of `graphical.order` a group or a
-timeline, a named timestamp's `timeline` a timeline of the manifest, an
+timelines of the manifest, a key of `graphical.order` a group, a
+timeline or the manifest itself, the entries of the manifest's item order
+items of its block, a named timestamp's `timeline` a timeline of the manifest, an
 elision's `timeline` a timeline of the manifest, a resource's `timelines`
 timelines of the manifest, and an alignment anchor's `timestamps` named
 timestamps. A MatchStamp's `match_claims`
@@ -1362,7 +1371,8 @@ flow-control elements, resources, FlowMaps, virtual timelines, metric
 maps, readings, oscillators, tempo maps, named timestamps
 (`#timestamp_1`), named MatchStamps, alignment anchors and elisions; and on
 the references: a group's `members`, the keys of
-`graphical.order` and the member IDs of a group's entry, a named
+`graphical.order`, the member IDs of a group's entry and the IDs of the
+manifest's item order, a named
 timestamp's `timeline`, an elision's `timeline`, a resource's
 `timelines`, an alignment anchor's `timestamps`, an address's `id`, a
 selector's `within`, the `to` of a jump's destination, the `jump` and
@@ -1446,9 +1456,10 @@ stable code:
 | The manifest's ID repeats another ID of the manifest | `manifest_id` | `id` | `'<id>' is not unique in the manifest, first at <pointer>`, the pointer naming the first occurrence of that ID |
 | A member names no timeline and no virtual timeline of the manifest | `group_member` | the member | `'<id>' names no timeline or virtual timeline of this manifest` |
 | A member lies inside an earlier member of its group, or contains one | `group_member` | the later member | `member '<id>' lies inside member '<earlier id>' of the same group` (`… contains member …`) |
-| A key of `graphical.order` names no group, no timeline and no virtual timeline | `order_key` | the key | `'<key>' names no group, timeline or virtual timeline of this manifest` |
+| A key of `graphical.order` names no group, no timeline and no virtual timeline, and is not the manifest's own ID | `order_key` | the key | `'<key>' names no group, timeline or virtual timeline of this manifest` |
 | An entry of a display order is not a member of its group | `display_order` | the entry | `'<id>' is not a member of group '<group id>'` |
 | A member of a group is missing from its display order | `display_order` | the order | `member '<id>' of group '<group id>' is missing` |
+| An entry of the item order is not an item of the manifest's block | `item_order` | the entry | `'<id>' is not an item of the bundle '<manifest id>'` |
 | An entry of a band order is neither `line` nor a facet | `band_order` | the entry | `'<entry>' is not 'line' or a facet, in the band order of '<id>'` |
 | `line` is missing from a band order | `band_order` | the order | `'line' is missing from the band order of '<id>'` |
 | A named timestamp's `timeline` names no timeline and no virtual timeline of the manifest | `timestamp_timeline` | the `timeline` | `'<id>' names no timeline or virtual timeline of this manifest` |
@@ -1511,7 +1522,7 @@ manifest's ID; members
 (member by member: dangling, nested); the entries of `graphical.order` in
 code-point order of their keys: an order's strangers first, in its order,
 then what it misses, a display order's members in the order of the group's
-`members` and a band order's `line`; then the named timestamps, in array order, each its
+`members` and a band order's `line` (an item order has strangers only); then the named timestamps, in array order, each its
 timeline, its coordinate, then whether it may be a groupstamp; then the
 elisions, in array order, each its timeline, then its start, its end
 against the timeline's length and its end against its start; then the

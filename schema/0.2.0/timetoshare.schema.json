@@ -376,7 +376,7 @@
         },
         "order": {
           "type": "object",
-          "description": "The order of what a group or a timeline stacks, top to bottom, keyed by a group's ID (the display order of its members) or by the ID of a timeline, of a root or a descendant, or of a virtual timeline (its band order). A group without an entry is displayed in the order of its members; a timeline without one follows its parent's band order, and a root or a virtual timeline without one the default band order of the drawing specification. A band order may list a subset of the facets (`Order`).",
+          "description": "The order of what a group, a timeline or the manifest's block stacks, top to bottom, keyed by a group's ID (the display order of its members), by the ID of a timeline, of a root or a descendant, or of a virtual timeline (its band order), or by the manifest's own ID (the item order of its block: any of its groups, its ungrouped roots and the virtual timelines no group names, each once, drawn first in the listed order, every unlisted item after them in the drawing's order). A group without an entry is displayed in the order of its members; a timeline without one follows its parent's band order, and a root or a virtual timeline without one the default band order of the drawing specification. A band order may list a subset of the facets (`Order`).",
           "propertyNames": {
             "$ref": "#/$defs/Id"
           },
@@ -2173,7 +2173,7 @@
     },
     "Order": {
       "type": "array",
-      "description": "One order of `graphical.order`, top to bottom, never reordered by a writer: a group's display order, a permutation of its members' IDs (each written as every ID is, `#` followed by the ID), or a timeline's band order, `line` (the timeline's own line) and any of its five facets `markers`, `conversion_maps`, `children`, `regions` and `flow_control`, each drawn as a band. A band order lists `line`; a facet it leaves out keeps the side of `line` it has in the order the timeline follows without an entry (its parent's, for a root the default band order) and lies on that side beyond the listed facets, in that order's sequence.",
+      "description": "One order of `graphical.order`, top to bottom, never reordered by a writer: a group's display order, a permutation of its members' IDs (each written as every ID is, `#` followed by the ID), the manifest's item order, the IDs of any of the items of its block (written alike), or a timeline's band order, `line` (the timeline's own line) and any of its five facets `markers`, `conversion_maps`, `children`, `regions` and `flow_control`, each drawn as a band. A band order lists `line`; a facet it leaves out keeps the side of `line` it has in the order the timeline follows without an entry (its parent's, for a root the default band order) and lies on that side beyond the listed facets, in that order's sequence.",
       "items": {
         "type": "string",
         "minLength": 1,

@@ -200,8 +200,9 @@ of a style in the same layer's `styles` (`set`). The order of the
 rules matters, so writers never reorder them. Every layer of section 1
 has this shape. The manifest's own `graphical` also holds `order`,
 `timestamps`, `matchstamps` and `elisions`, which no other layer holds. `order` maps a group's ID to the
-display order of the group's members (section 8.1) and the ID of a
-timeline or of a virtual timeline to its band order (section 6.4).
+display order of the group's members (section 8.1), the ID of a
+timeline or of a virtual timeline to its band order (section 6.4), and
+the manifest's own ID to the item order of its block (section 8.1).
 
 `timestamps` is a list of **named timestamps** (default `[]`), each an
 object `{id, timeline, coordinate, name, display?, matchstamp?, groupstamp?}` naming one position of
@@ -3486,6 +3487,15 @@ root of unknown length is drawn with its reach at the shared end (section
   point: groups named `Theme B`, `Theme A` and `group_7` (no `name`) are
   drawn `Theme A`, `Theme B`, `group_7`, and two groups named `Score`
   in the order of their IDs.
+  The **items** of the block are these groups, ungrouped roots and
+  virtual timelines that no group names. The entry of `graphical.order`
+  under the manifest's own ID, the **item order**, lists IDs of items, a
+  subset of them or all, each once; the listed items are drawn first, in
+  the listed order, and then every unlisted item in the order above. A
+  listed virtual timeline that `places` does not hold is still not drawn,
+  and its entry is skipped. A manifest `bundle_1` with the three
+  ungrouped roots `first`, `second` and `third` and the entry
+  `"#bundle_1": ["#third"]` draws `third`, `first`, `second`.
   This is the block's **drawing order**; an arrangement takes the items in its own
   order instead (section 8.6).
 - **Frames.** Each group is a **frame**, a `frame` element: a rounded
