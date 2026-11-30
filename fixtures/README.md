@@ -589,8 +589,9 @@ version whose tag `v<version>` exists. Python's
 
 ## The package fixtures
 
-`fixtures/packages/<version>/` holds packages: folders with a
-`package.yaml` at their root, listing their manifests and their tables.
+`fixtures/packages/<version>/` holds packages: folders of manifests and
+their tables, each with a `package.yaml` at their root listing them but
+`unlisted/`, which has none.
 `shared/` is a package of two manifests sharing their registry and their
 tables, both at the package root beside `package.yaml`: `bach.tts.yaml`
 (a score `clt_1` in quarters, a performance `dpt_1` in samples) and
@@ -641,6 +642,25 @@ the registry rows belonging to it in the registry's order; through
 the package root, every row of the ID in the registry's order. The
 content of each resolution (`Resolution.content`) is not listed; the
 tests of `resolve` state it.
+
+`unlisted/` holds the manifests and tables of `shared/` without a
+`package.yaml`, laid out as the format recommends: the manifests in
+`manifests/` (`manifests/bach.tts.yaml`, `manifests/handel.tts.yaml`),
+every table in `tables/`, the registry the one file
+`tables/registry.parquet` and the MatchClaims the one file
+`tables/MatchClaim.parquet`, which the manifests' resources name as
+`../tables/registry.parquet` and `../tables/MatchClaim.parquet`. Each
+manifest's root is thus the folder `unlisted/`, from which the
+registry's locations are written (`manifests/bach.tts.yaml`,
+`tables/MatchClaim.parquet`). Beside the rows of `shared/` lie two stray
+rows on `dpt_9`, which no manifest holds: the onset `onset_9`, the last
+registry row, and the MatchClaim `claim_7` between Bach's `note_1` and
+that onset, the last MatchClaim, with its non-event row. Each manifest
+checked alone passes them over. `expected.yaml` gives under `package` the
+`package.yaml` that lists the folder's manifests and tables, and under
+`problems` exactly what the package check reports once it is added:
+`unknown_timeline` at registry row 34, `timeline_id`, and at MatchClaim
+row 5, `nodes[1].timeline_id`.
 
 `acceptances/<case>/` are the shared package with one change each that
 the package check accepts, beside an `expected.yaml` listing no problem

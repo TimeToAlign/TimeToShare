@@ -1607,12 +1607,17 @@ the manifest and provenance documents.
 ## Resources and tables
 
 A manifest holds the structure of its timelines; what lies on them, their
-events and the MatchClaims that relate them, lies in tables beside it.
-Manifests and these tables make a **package**: a folder whose
-`package.yaml` lists them, so that several manifests may share their
-tables ([Packages](#packages)), or a manifest alone with the files beside
-it, a package of one manifest. The manifest draws and validates without
-them.
+events and the MatchClaims that relate them, lies in tables. A manifest
+names the tables it reads in its own `resources`, each URL relative to
+the manifest ([Resources](#resources)), so a reader finds them from the
+manifest alone, wherever they lie: the format relies on no folder
+convention. Every table, the registry included, is recommended to lie in
+a folder `tables/`. Manifests and these tables make a **package**,
+optionally listed by a `package.yaml` at the top level of their folder,
+which lets the checks see every manifest at once ([Packages](#packages)).
+Without one, each manifest is read and checked alone, and several
+manifests may still share their tables. The manifest draws and validates
+without them.
 
 A package keeps four kinds of table. The **registry** holds one row per
 ID the package can resolve: what every event has, its ID, its type, its
@@ -1674,11 +1679,10 @@ MatchClaim table by its resources of type `MatchClaim`. It names no
 pre-parsed table: an event's registry row names the pre-parsed table
 holding its content ([The registry](#the-registry)), and the Parse table
 is reached through the events that name a parse. A file or a folder may hold the rows
-of other manifests' timelines, as the files a package's manifests share
-do: a reader of the manifest keeps, for each resource, the rows of the
-timelines it lists, an event's by its `timeline_id` and a MatchClaim's by
-either of its timelines, and passes over the others
-([Packages](#packages)). Parquet is the form in which packages read and
+of other manifests' timelines, as the files several manifests share do,
+with or without a `package.yaml`: a reader of the manifest keeps, for each resource, the rows of the
+timelines it lists, an event's by its `timeline_id` and a MatchClaim's where it belongs to the manifest
+([Packages](#packages)), and passes over the others. Parquet is the form in which packages read and
 write these tables. `schema/0.2.0/tables.json` publishes the column types
 of the three table types, `Registry`, `Parse` and `MatchClaim`, as data
 ([The schema document](#the-schema-document)), each column with its
@@ -1788,8 +1792,10 @@ has no event of its own is a Projection or the sentinel CHUNK:
   beyond them is invented.
 
 **Locations.** A `location` is a URI reference resolved against the
-**package root**, the folder of `package.yaml`, or, for a manifest alone,
-the manifest's folder: a path such as `bach.tts.yaml` or
+**package root**, the folder of `package.yaml`, or, for a manifest no
+`package.yaml` lists, the nearest folder holding the manifest and every
+table its resources name ([Packages](#packages)): a path such as
+`bach.tts.yaml` or
 `tables/MidiNote/`, and equally the URI of a service or of another
 serialization of the table, such as a database file. A relative
 reference names a table entry of `package.yaml`, resolved as its URL is,
@@ -2302,21 +2308,44 @@ columns in the type's order; `check_succession` raises the first.
 ### Packages
 
 A **package** is a folder of manifests and the tables of their events
-and MatchClaims, with a file `package.yaml` at its root listing them. A
-manifest file is named after the piece or case it describes,
-`<name>.tts.yaml` (`<name>.tts.yml`, `<name>.tts.json`), such as
-`bach.tts.yaml`, or `bpsd/op106.tts.yaml` where a dataset keeps a
-folder for each of its parts; the tables lie at the package's level:
+and MatchClaims. A manifest file is named after the piece or case it
+describes, `<name>.tts.yaml` (`<name>.tts.yml`, `<name>.tts.json`), such
+as `bach.tts.yaml`, which is how a tool finds the manifests in a folder.
+A file `package.yaml` listing the manifests and the tables is optional;
+if there is one, it lies at the top level of the folder. Without it, a
+reader finds every manifest by its file name, at any depth, and each
+manifest's tables through its own resources: a tool given a folder
+imports every manifest it finds and may write a `package.yaml` for them
+when the whole is exported as a package.
+
+**Layout.** The format relies on no folder convention, and recommends
+this one, which a dataset repository of the TimeToShare template
+follows:
+
+- a single manifest at the top level, or several in a folder
+  `manifests/` at the top level (in subfolders where a dataset keeps a
+  folder for each of its parts, such as `manifests/bpsd/op106.tts.yaml`);
+- every table, the registry included, in a folder `tables/` at the top
+  level (`tables/registry.parquet`, `tables/MatchClaim/`), a skeleton
+  table's mapping tables beside it;
+- `story/`, the notebook telling the dataset's story, with its figures in
+  `story/figures/`;
+- `build/`, the script building the dataset and every file it reads that
+  the dataset's authors made or collected;
+- `package.yaml`, where there is one, at the top level.
+
+The `package.yaml` that lists the manifests and tables of the package
+fixture `unlisted/` (below), laid out so:
 
 ```yaml
 manifests:
   -
     media_type: application/yaml
-    url: bach.tts.yaml
+    url: manifests/bach.tts.yaml
   -
     media_type: application/yaml
-    url: handel.tts.yaml
-name: "Two manifests sharing their registry and tables"
+    url: manifests/handel.tts.yaml
+name: "Two manifests in a folder of manifests sharing their tables"
 tables:
   -
     media_type: application/vnd.apache.parquet
@@ -2329,7 +2358,7 @@ tables:
   -
     media_type: application/vnd.apache.parquet
     type: MatchClaim
-    url: tables/MatchClaim/
+    url: tables/MatchClaim.parquet
   -
     media_type: application/vnd.apache.parquet
     type: ScoreNote
@@ -2362,9 +2391,9 @@ open:
   `size` and no `integrity`.
 - **The manifests are listed one by one**, never by a pattern.
 - **A package keeps its tables in one place**, one local table of each
-  type, which its manifests share: a manifest of a package names these
-  tables in its resources rather than keeping tables of its own beside
-  it.
+  type, which its manifests share, recommended in `tables/`: a manifest
+  of a package names these tables in its resources rather than keeping
+  tables of its own beside it.
 - **Each manifest's resources name the tables it reads**, the registry
   and the MatchClaim tables, with the timelines whose rows it keeps, and
   nothing in a table file names a manifest. A **table resource** is one
@@ -2394,14 +2423,27 @@ open:
 - **A file's metadata** states its type (`timetoshare:type`, such as
   `Registry`) and its format version (`timetoshare:version`). Nothing
   else of a file's metadata is read.
-- **A manifest alone**, its resources naming files beside it, without a
-  `package.yaml`, stays valid unchanged: it is a package of one manifest,
-  whose root is the manifest's folder. Checked against that manifest, a
-  row of a timeline the manifest does not hold is refused, and so is a
-  Projection standing for an event of such a timeline (`unknown_timeline`,
-  [Checking the tables](#checking-the-tables)).
-  Manifests that share a file are listed by a `package.yaml`, which the
-  package check reads.
+- **A manifest no `package.yaml` lists stands alone.** Its root, against
+  which its registry's `location`s and its parses' `source`s are
+  resolved, is the nearest folder holding the manifest and every file and
+  folder its table resources name: the manifest's own folder where its
+  tables lie beside it or below, and the top level where a manifest in
+  `manifests/` names `../tables/registry.parquet`, the same root and the
+  same locations a `package.yaml` there would give. Python's
+  `timetoshare.tables.package_root_of(path)` returns the root of a
+  manifest file and its URL from it, the root of the `package.yaml`
+  listing it where there is one.
+- **Without `package.yaml`, each manifest is checked alone**, against the
+  rows of its own timelines: a row, a node or a projected event on a
+  timeline the manifest does not hold is passed over, since it may belong
+  to another manifest sharing the file ([Checking the
+  tables](#checking-the-tables)). The rules that need every manifest at
+  once run only where a `package.yaml` lists the manifests, in the
+  package check below: that every MatchClaim belongs to a manifest, that
+  the registry holds exactly the rows needed, none missing and none
+  extra, and that IDs are unique across manifests. `missing_registry` and
+  `duplicate_registry` are rules of a `package.yaml` listing and do not
+  apply without one.
 
 **Validating `package.yaml`.** Python's `validate_package(value)` and
 npm's `validatePackage(value)` check the value of a `package.yaml` alike
@@ -2432,8 +2474,9 @@ columns=None, type=None)` reads a table, a file or a folder of files, as one Arr
 table through `pyarrow.dataset`; `table_files(path)` lists a folder's
 files, sorted by code point. Given `timelines`, bare IDs, the reader
 keeps the rows of those timelines: an event's whose `timeline_id` is
-listed, a MatchClaim's any of whose nodes' timelines is, so that a check
-against the manifest sees a MatchClaim reaching outside it. Given `ids`,
+listed, and a MatchClaim that belongs to a manifest holding them, at
+least two of its distinct timelines listed or the one timeline all its
+nodes lie on, kept whole with its nodes on timelines not listed. Given `ids`,
 it keeps the rows whose `id` is listed, a filter `pyarrow.dataset`
 applies to the row groups of the files, so that a lookup of a few IDs
 in a registry sorted as a writer sorts it reads only the row groups
@@ -2460,8 +2503,10 @@ path that is neither a file nor a folder, and a `TableError` for:
 | `timelines` is given and the files lack a column naming a row's timeline, or `ids` is given and they lack `id` | `schema_violation` | that column | `the table has no column '<name>'` |
 
 **Resolving an ID.** Python's `timetoshare.tables.resolve(path, id)`
-resolves an ID as [Identity](#identity) states, `path` a manifest file or
-a package root, the folder holding `package.yaml`, and returns a list of
+resolves an ID as [Identity](#identity) states, `path` a manifest file,
+resolved against its root; a package root, the folder holding
+`package.yaml`; or a folder without one, through each manifest file under
+it alone, in the order of their paths; and returns a list of
 `Resolution`s, empty where nothing holds the ID. A `Resolution` holds the
 `kind` and the `location` of what the ID names, as the registry states
 them, the `manifest` it was found through or, through the package root,
@@ -2512,13 +2557,13 @@ cell its value. Resolutions compare equal by their other four attributes.
 `Resolution.to_dict()` gives the five attributes as a JSON value, and
 `to_json()` that value as pretty JSON text.
 
-`timetoshare resolve PATH ID`, `PATH` a package root or a manifest file
-and `ID` bare or written `#id`, prints every resolution as a pretty JSON
-array of `to_dict()` values. It exits 0 when the ID resolves, 1 when
-nothing holds it (the array empty, and one line on standard error saying
-so), and 2 when `PATH` is neither a package root nor a file or the
-package cannot be read, with one line on standard error starting
-`timetoshare:`. In the shared package fixture,
+`timetoshare resolve PATH ID`, `PATH` as `resolve`'s `path` and `ID`
+bare or written `#id`, prints every resolution as a pretty JSON array of
+`to_dict()` values. It exits 0 when the ID resolves, 1 when nothing holds
+it (the array empty, and one line on standard error saying so), and 2
+when `PATH` is neither a folder nor a file, a folder holding neither
+`package.yaml` nor a manifest file, or the package cannot be read, with
+one line on standard error starting `timetoshare:`. In the shared package fixture,
 `fixtures/packages/0.2.0/shared/` (below):
 
 ```console
@@ -2584,9 +2629,12 @@ one, and every element of [Identity](#identity)'s list, each `kind` the
 name of its definition in the schema), per MatchClaim and per parse,
 each with the `location` and, for an element, the `timeline_id`
 [The registry](#the-registry) gives them. `timetoshare registry
-[--check] [PACKAGE]`, `PACKAGE` a folder holding `package.yaml` (by
-default the current folder), rebuilds them and rewrites them inside the
-registry, keeping its event rows unchanged in value; the
+[--check] [PATH]` (by default the current folder) acts on a package
+where `PATH` is a folder holding `package.yaml`, on one manifest alone
+where `PATH` is a manifest file, and on each manifest file under it,
+alone and in the order of their paths, where `PATH` is a folder without
+`package.yaml`. On a package it rebuilds the non-event rows and rewrites
+them inside the registry, keeping its event rows unchanged in value; the
 non-event rows at a manifest or table that could not be read cannot be
 rebuilt and are kept as they were. A registry that is one file is
 written whole, its rows in the writer's order ([The
@@ -2600,24 +2648,38 @@ further columns kept, and a part whose rows do not change is not
 written, so that its bytes stay as they are. Each file is written beside
 the old one and renamed into place. The command then prints `wrote
 <path>`, the registry's path from the package root, a file's or a
-folder's, and exits 0. With
+folder's, and exits 0. On a manifest alone it rebuilds the manifest's
+own rows, those of its elements at its URL from its root and those of
+the MatchClaims belonging to it in the tables its MatchClaim resources
+name, in the registry its one `Registry` resource names, and keeps every
+other row as it is, the rows of other manifests sharing the registry and
+the Parse rows (only a `package.yaml` lists the Parse table) among them;
+it prints the registry's path from the manifest's root as above, one
+line per manifest. With
 `--check` it changes nothing; where the non-event rows differ from what it would write, it
 prints one line per `stale_non_event_row` problem (below), `<file>: row
 <row>: stale_non_event_row: <message>` (`<file>: stale_non_event_row:
 <message>` for a missing row), `<file>` the registry's file holding the
 row, or, for a missing row, the registry's own path, and
-exits 1, else it prints nothing and exits 0. A folder without
-`package.yaml`, a `package.yaml` listing no registry or two, a registry
+exits 1, else it prints nothing and exits 0. On a manifest alone only its
+own rows are compared: a row at its URL that it does not give is extra, a
+row it gives is missing or differs, and every other row is passed over,
+so that rows no manifest needs are found only by a package. A folder
+holding neither `package.yaml` nor a manifest file, a `package.yaml`
+listing no registry or two, a manifest that is not valid or names no
+`Registry` resource or two, a registry
 outside the package, a registry folder holding no part (to write
 into, without `--check`), a file of the
 registry that is a Git LFS pointer, or parts that cannot be read as one
 table exits 1 with one line on standard error
-starting `timetoshare:`. Python's `write_non_event_rows(package_root)`
-writes as the command does and returns the registry's path, a file or a
-folder, and `stale_non_event_rows(package_root)`
+starting `timetoshare:`. Python's `write_non_event_rows(path)`
+writes as the command does, `path` a folder holding `package.yaml` or a
+manifest file, and returns the registry's path, a file or a
+folder, `stale_non_event_rows(path)`
 lists the problems `--check` prints, each `file` the path from the
-package root of the registry's file holding the row, or of the registry
-itself for a missing row.
+root of the registry's file holding the row, or of the registry
+itself for a missing row, and `non_event_rows(path)` returns the rows
+they compare with.
 
 ```console
 $ timetoshare registry --check
@@ -2626,12 +2688,16 @@ registry.parquet: stale_non_event_row: the registry lacks the non-event row of t
  This repository's
 `.pre-commit-hooks.yaml` offers the hook `timetoshare-registry`, which
 runs `timetoshare registry --check` before every commit of a dataset
-repository ([Versions of a dataset](#versions-of-a-dataset)), so that a
-change to a manifest is committed with the non-event rows that match it.
+repository ([Versions of a dataset](#versions-of-a-dataset)), with or
+without a `package.yaml`, so that a change to a manifest is committed
+with the non-event rows that match it.
 
 **The package check.** Python's
 `timetoshare.tables.package_problems(path)`, `path` a package's
-`package.yaml` (`PACKAGE_FILE`), lists every problem of a package. Each is
+`package.yaml` (`PACKAGE_FILE`), lists every problem of a package. It
+needs the `package.yaml`, which lists every manifest it checks together;
+without one there is nothing to check across manifests, and each
+manifest is checked alone. Each is
 a `PackageProblem` of a `code`, a `file` (its path from the package's
 root, `/`-separated: `package.yaml`, a manifest, a table's file, or a
 table's folder for what its files share), a `row` of that file (`None`
@@ -2726,7 +2792,12 @@ Python's `repr` writes it: a string in single quotes, a missing value
 `fixtures/packages/0.2.0/` holds the package fixtures: `shared/`, two
 manifests sharing one registry file, `registry.parquet`, a Parse
 table, pre-parsed tables of score notes and of MIDI notes and a folder of MatchClaims, beside an `expected.yaml` naming the rows each resource
-reads and what IDs resolve to, `acceptances/<case>/`, the shared package
+reads and what IDs resolve to; `unlisted/`, the same manifests in
+`manifests/` and their tables in `tables/` without a `package.yaml`, with
+two stray rows of a timeline no manifest holds, which each manifest
+checked alone passes over, beside an `expected.yaml` giving the
+`package.yaml` above and the two `unknown_timeline` problems the package
+check reports once it is added; `acceptances/<case>/`, the shared package
 with one change each that the package check accepts, such as a manifest
 naming a recording, and `rejections/<case>/`, the shared package broken
 by one change each, beside the problems the package check reports
@@ -3727,17 +3798,18 @@ else:
   type=None)` reads a table, a file or a folder of files
   (`table_files(path)`), keeping the rows of the timelines and the IDs
   given and the columns named, `resolve(path, id)` resolves an ID through
-  a manifest or a package root into a list of `Resolution`s, each its
+  a manifest, a package root or a folder of manifests into a list of `Resolution`s, each its
   `kind`, `location`, `manifest`, registry `row` and `content`, with
   `to_dict()` and `to_json()`;
-  `non_event_rows(package_root)` builds the registry's non-event rows
-  from the package's sources, `write_registry(rows, path)` writes a
+  `non_event_rows(path)` builds the registry's non-event rows from the
+  package's sources, or a manifest's alone, `package_root_of(path)` gives
+  a manifest file's root and its URL from it, `write_registry(rows, path)` writes a
   registry file in the writer's order ([The registry](#the-registry)),
   writing beside it and then replacing it, and returns its path,
-  `write_non_event_rows(package_root)` rewrites the registry, a file or
+  `write_non_event_rows(path)` rewrites the registry, a file or
   the parts of a folder, with those rows, keeping the values of its event
   rows, and returns its path,
-  and `stale_non_event_rows(package_root)` lists where the registry's
+  and `stale_non_event_rows(path)` lists where the registry's
   non-event rows disagree with them ([Packages](#packages));
   `ELEMENT_KINDS` names the non-event kinds of manifest elements, `NON_EVENT_KINDS` those and `MatchClaim` and
   `Parse`; `is_table_resource(resource)` says whether a
@@ -4370,7 +4442,8 @@ them; the expected values are literal data, never computed by the
 derivation they test. The package fixtures lie under
 `fixtures/packages/0.2.0/` ([Packages](#packages)): `shared/`, a package
 of two manifests sharing a registry, a Parse table, pre-parsed tables
-of score notes and of MIDI notes and a folder of MatchClaims, `acceptances/<case>/`, the
+of score notes and of MIDI notes and a folder of MatchClaims, `unlisted/`,
+the same without a `package.yaml`, `acceptances/<case>/`, the
 shared package changed and still accepted, and `rejections/<case>/`, the
 shared package breaking one rule each, every package beside an
 `expected.yaml` of literal data, the rows read and the resolutions, or the

@@ -9,6 +9,7 @@ checks, the registry and the version step alike.
 
 from __future__ import annotations
 
+from pathlib import Path
 from urllib.parse import unquote, urldefrag, urljoin
 
 PACKAGE_FILE = "package.yaml"
@@ -40,6 +41,18 @@ def is_manifest_name(path: str) -> bool:
     """Whether a file's path or name ends like a manifest file's
     (:data:`MANIFEST_SUFFIXES`)."""
     return path.endswith(MANIFEST_SUFFIXES)
+
+
+def manifest_files(root: Path) -> list[Path]:
+    """The files under ``root``, at any depth and outside ``.git``, named like
+    manifest files (:data:`MANIFEST_SUFFIXES`), sorted by path."""
+    return sorted(
+        file
+        for file in root.rglob("*")
+        if is_manifest_name(file.name)
+        and ".git" not in file.relative_to(root).parts
+        and file.is_file()
+    )
 
 
 def manifest_key(path: str) -> str:

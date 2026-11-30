@@ -43,7 +43,8 @@ These rules apply to every contributor, human or automated.
   package fixtures under `fixtures/packages/<version>/` (`shared/`, two
   manifests sharing a registry, a Parse table, pre-parsed tables of
   score notes and of MIDI notes and a folder of MatchClaims,
-  `acceptances/<case>/` and
+  `unlisted/`, the same manifests in `manifests/` and their tables in
+  `tables/` without a `package.yaml`, `acceptances/<case>/` and
   `rejections/<case>/`, each beside an `expected.yaml` of the rows read
   and the resolutions, or the problems the package check reports,
   emitted), the

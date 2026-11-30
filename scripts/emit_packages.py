@@ -41,6 +41,22 @@ one provenance they share in its own cell. Each manifest's resources name the re
 with the timelines whose event rows it keeps, and the MatchClaims, with the
 timelines whose MatchClaims it reads.
 
+The folder ``unlisted/``: the same two manifests and tables without a
+``package.yaml``, laid out as a dataset repository lays them out: the
+manifests in ``manifests/`` (``manifests/bach.tts.yaml``,
+``manifests/handel.tts.yaml``), every table in ``tables/``, the registry
+the file ``tables/registry.parquet`` and the MatchClaims the file
+``tables/MatchClaim.parquet``, which each manifest's resources name as
+``../tables/...``. Each manifest's root is thus the folder above
+``manifests/``, and the registry's locations are written from it. Beside
+the shared rows lie two stray rows of a timeline no manifest holds,
+``dpt_9``: the onset ``onset_9`` in the registry and the MatchClaim
+``claim_7`` between Bach's ``note_1`` and that onset, with its non-event
+row. Its ``expected.yaml`` gives the ``package.yaml`` a test adds
+(``package``) and exactly the problems the package check then reports
+(``problems``): the two stray rows. Each manifest checked alone passes
+them over and has no problem.
+
 Each acceptance under ``acceptances/<case>/`` is ``shared/`` with one
 change the package check accepts, beside an ``expected.yaml`` listing no
 problem and, where the case concerns them, the resolutions of some IDs or
@@ -59,6 +75,7 @@ import hashlib
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
@@ -750,9 +767,10 @@ class Package:
         rows, schema = self.tables[name]
         return table_of(rows, schema).replace_schema_metadata(self.metadata[name])
 
-    def write(self, directory: Path) -> None:
+    def write(self, directory: Path, *, listed: bool = True) -> None:
         directory.mkdir(parents=True, exist_ok=True)
-        _write_text(directory / "package.yaml", dumps(self.package))
+        if listed:
+            _write_text(directory / "package.yaml", dumps(self.package))
         for name, manifest in self.manifests.items():
             _write_text(directory / name, dumps(with_file_ids(manifest)))
         for name, text in self.texts.items():
@@ -769,6 +787,102 @@ def problem(
     code: str, file: str, row: int | None, path: list[Any], message: str
 ) -> dict[str, Any]:
     return {"code": code, "file": file, "row": row, "path": path, "message": message}
+
+
+# The folder of manifests without a package.yaml.
+
+UNLISTED_BACH = "manifests/bach.tts.yaml"
+UNLISTED_HANDEL = "manifests/handel.tts.yaml"
+UNLISTED_REGISTRY = "tables/registry.parquet"
+UNLISTED_CLAIMS = "tables/MatchClaim.parquet"
+
+UNLISTED_PACKAGE: dict[str, Any] = {
+    "timetoshare": SCHEMA_VERSION,
+    "name": "Two manifests in a folder of manifests sharing their tables",
+    "manifests": [
+        {"url": UNLISTED_BACH, "media_type": "application/yaml"},
+        {"url": UNLISTED_HANDEL, "media_type": "application/yaml"},
+    ],
+    "tables": [
+        {"type": "Registry", "url": UNLISTED_REGISTRY, "media_type": PARQUET},
+        {"type": "Parse", "url": PARSES, "media_type": PARQUET},
+        {"type": "MatchClaim", "url": UNLISTED_CLAIMS, "media_type": PARQUET},
+        {"type": "ScoreNote", "url": SCORE_NOTES, "media_type": PARQUET},
+        {"type": "MidiNote", "url": MIDI_NOTES, "media_type": PARQUET},
+    ],
+}
+"""The ``package.yaml`` a test adds to ``unlisted/`` at its root."""
+
+UNLISTED_PROBLEMS: list[dict[str, Any]] = [
+    problem(
+        "unknown_timeline",
+        UNLISTED_REGISTRY,
+        34,
+        ["timeline_id"],
+        "no manifest of the package has the timeline 'dpt_9'",
+    ),
+    problem(
+        "unknown_timeline",
+        UNLISTED_CLAIMS,
+        5,
+        ["nodes", 1, "timeline_id"],
+        "no manifest of the package has the timeline 'dpt_9'",
+    ),
+]
+"""The problems of ``unlisted/`` with its ``package.yaml``: the stray onset,
+the last of the 35 registry rows, and the stray MatchClaim's node on
+``dpt_9``, the last of the six MatchClaims."""
+
+UNLISTED_LOCATIONS = {
+    BACH_FILE: UNLISTED_BACH,
+    HANDEL_FILE: UNLISTED_HANDEL,
+    MATCH_CLAIMS: UNLISTED_CLAIMS,
+}
+"""The locations of the shared registry's non-event rows, and where they lie
+in ``unlisted/``."""
+
+
+def _unlisted() -> Package:
+    """``unlisted/``: the shared package's manifests in ``manifests/``, its
+    registry and MatchClaims as single files in ``tables/``, and the two
+    stray rows of ``dpt_9``."""
+    package = Package()
+    package.package = copy.deepcopy(UNLISTED_PACKAGE)
+    for name, moved in ((BACH_FILE, UNLISTED_BACH), (HANDEL_FILE, UNLISTED_HANDEL)):
+        manifest = package.manifests.pop(name)
+        manifest["resources"][0]["url"] = f"../{UNLISTED_CLAIMS}"
+        manifest["resources"][1]["url"] = f"../{UNLISTED_REGISTRY}"
+        package.manifests[moved] = manifest
+    rows = package.tables.pop(REGISTRY)[0]
+    for row in rows[: len(NON_EVENTS)]:
+        row["location"] = UNLISTED_LOCATIONS.get(row["location"], row["location"])
+    rows.insert(14, non_event("claim_7", "MatchClaim", UNLISTED_CLAIMS))
+    rows.append(
+        event(
+            "onset_9",
+            "dpt_9",
+            SAMPLES,
+            0,
+            "parse_1",
+            locator=at_row(5),
+            kind="Onset",
+            location=None,
+        )
+    )
+    package.tables[UNLISTED_REGISTRY] = (rows, REGISTRY_SCHEMA)
+    package.metadata[UNLISTED_REGISTRY] = package.metadata.pop(REGISTRY)
+    claims = package.tables.pop(CLAIM_FILE)[0]
+    claims.append(
+        claim(
+            "claim_7",
+            ("clt_1", "note_1"),
+            ("dpt_9", "onset_9"),
+            (coordinate(0, QUARTERS), coordinate(0, SAMPLES)),
+        )
+    )
+    package.tables[UNLISTED_CLAIMS] = (claims, MATCH_CLAIM_SCHEMA)
+    package.metadata[UNLISTED_CLAIMS] = package.metadata.pop(CLAIM_FILE)
+    return package
 
 
 # The acceptances: each a change to the shared package that the package
@@ -1955,6 +2069,37 @@ def _found(directory: Path) -> list[dict[str, Any]]:
     ]
 
 
+def _emit_unlisted(directory: Path) -> None:
+    """Write ``unlisted/`` without its ``package.yaml``, after checking in a
+    copy that the package check reports exactly the stray rows once the
+    ``package.yaml`` is added, and that each manifest checked alone has no
+    stale non-event row."""
+    from timetoshare.tables import stale_non_event_rows
+
+    package = _unlisted()
+    validate_package(package.package)
+    for manifest in package.manifests.values():
+        validate(with_file_ids(manifest))
+    package.write(directory, listed=False)
+    _prune(directory, package)
+    (directory / "package.yaml").unlink(missing_ok=True)
+    _write_text(
+        directory / "expected.yaml",
+        dumps({"package": UNLISTED_PACKAGE, "problems": UNLISTED_PROBLEMS}),
+    )
+    for name in package.manifests:
+        stale = stale_non_event_rows(directory / name)
+        if stale:
+            raise SystemExit(f"unlisted: {name} alone has stale rows: {stale}")
+    with tempfile.TemporaryDirectory() as scratch:
+        listed = Path(scratch) / "unlisted"
+        shutil.copytree(directory, listed)
+        _write_text(listed / "package.yaml", dumps(UNLISTED_PACKAGE))
+        found = _found(listed)
+    if found != UNLISTED_PROBLEMS:
+        raise SystemExit(f"unlisted: expected {UNLISTED_PROBLEMS},\n found {found}")
+
+
 def main() -> int:
     """Check every package and write every file that changed."""
     tag = f"v{SCHEMA_VERSION}"
@@ -1981,6 +2126,7 @@ def main() -> int:
     found = _found(PACKAGE_DIR / "shared")
     if found:
         raise SystemExit(f"the shared package has problems: {found}")
+    _emit_unlisted(PACKAGE_DIR / "unlisted")
     accepted = PACKAGE_DIR / "acceptances"
     for stale in accepted.iterdir() if accepted.is_dir() else ():
         if stale.name not in ACCEPTANCES:

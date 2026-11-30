@@ -1,0 +1,44 @@
+package:
+  manifests:
+    -
+      media_type: application/yaml
+      url: manifests/bach.tts.yaml
+    -
+      media_type: application/yaml
+      url: manifests/handel.tts.yaml
+  name: "Two manifests in a folder of manifests sharing their tables"
+  tables:
+    -
+      media_type: application/vnd.apache.parquet
+      type: Registry
+      url: tables/registry.parquet
+    -
+      media_type: application/vnd.apache.parquet
+      type: Parse
+      url: tables/parses.parquet
+    -
+      media_type: application/vnd.apache.parquet
+      type: MatchClaim
+      url: tables/MatchClaim.parquet
+    -
+      media_type: application/vnd.apache.parquet
+      type: ScoreNote
+      url: tables/ScoreNote/
+    -
+      media_type: application/vnd.apache.parquet
+      type: MidiNote
+      url: tables/MidiNote/
+  timetoshare: "0.2.0"
+problems:
+  -
+    code: unknown_timeline
+    file: tables/registry.parquet
+    message: "no manifest of the package has the timeline 'dpt_9'"
+    path: [timeline_id]
+    row: 34
+  -
+    code: unknown_timeline
+    file: tables/MatchClaim.parquet
+    message: "no manifest of the package has the timeline 'dpt_9'"
+    path: [nodes, 1, timeline_id]
+    row: 5

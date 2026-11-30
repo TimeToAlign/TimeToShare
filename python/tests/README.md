@@ -5078,8 +5078,9 @@ with the module's `read_table` wrapped, every read of a table names `ids`
 of the one ID. `timetoshare resolve PATH ID` prints the JSON array of
 `to_dict()` of every resolution, the text `dumps(…, "json")` gives of the
 expected values, and exits 0; an unknown ID prints `[]`, says so on
-standard error and exits 1; a path that is neither a package root nor a
-file exits 2 with one line on standard error starting `timetoshare:`.
+standard error and exits 1; a path that is neither a folder nor a file,
+and a folder holding neither `package.yaml` nor a manifest file, exit 2
+with one line on standard error starting `timetoshare:`.
 
 **The command and the hook.** `timetoshare registry PACKAGE` writes the
 non-event rows into the registry file and prints `wrote registry.parquet`,
@@ -5088,12 +5089,83 @@ without PACKAGE it takes the current directory. `--check` on the
 fresh package prints nothing and exits 0, writes nothing (the file's bytes
 unchanged); after a region is added it prints one line per problem,
 `<file>: row <row>: stale_non_event_row: <message>` (`<file>: stale_non_event_row:
-<message>` for a missing row, which has none), and exits 1, still writing nothing. A folder without
-`package.yaml` exits 1 with one line on standard error starting
-`timetoshare:`. `.pre-commit-hooks.yaml` holds the hook
+<message>` for a missing row, which has none), and exits 1, still writing nothing. A folder
+holding neither `package.yaml` nor a manifest file exits 1 with one line
+on standard error, `timetoshare: no package.yaml and no manifest file
+lies in '<folder>'`. `.pre-commit-hooks.yaml` holds the hook
 `timetoshare-registry`: entry `timetoshare registry --check`, stage
 `pre-commit`, `pass_filenames: false`, `always_run: true`, the language
 and dependency of the other hooks; its entry parses as the command.
+
+**Manifests without a `package.yaml`.** `package.yaml` is optional: a
+folder of manifests sharing their tables is read manifest by manifest,
+each checked alone against the rows of its own timelines, and the checks
+that need every manifest at once (each MatchClaim belongs to a manifest,
+the registry holds exactly the non-event rows needed, IDs unique across
+manifests) run only where a `package.yaml` lists the manifests. What
+proves it (`test_registry.py`, over the package fixture `unlisted/`,
+read-only, and copies of it in `tmp_path`): `unlisted/` holds the two
+manifests of `shared/` in `manifests/`, their tables in `tables/`, the
+registry and the MatchClaims each one file, named `../tables/...` by the
+manifests' resources, and two stray rows on `dpt_9`, which no manifest
+holds: the onset `onset_9` and the MatchClaim `claim_7`, with its
+non-event row.
+
+- **The root of a manifest alone.** `package_root_of` gives, for each
+  manifest of `unlisted/`, the folder `unlisted/` and the manifest's path
+  from it (`manifests/bach.tts.yaml`): the nearest folder holding the
+  manifest and every table its resources name. For a manifest of
+  `shared/`, which its `package.yaml` lists, it gives `shared/` and the
+  URL as listed; for a manifest whose tables lie beside it, its own
+  folder; a resource with an absolute URI (`https://…`) and one naming no
+  table (a recording at `../media/take.flac`) leave the root at the
+  manifest's folder. A root computed from the manifest's folder alone
+  would put `../tables/registry.parquet` outside it, and its locations
+  would differ from those a `package.yaml` at the top writes: either
+  breaks one of these cases.
+- **Each manifest alone passes.** For each manifest, every resource's
+  rows read with its timelines pass the table checks against the
+  manifest, and so does each whole table, the stray rows included (they
+  are passed over); `stale_non_event_rows` of the manifest file is `[]`,
+  the stray MatchClaim's non-event row and the other manifest's rows not
+  compared; `timetoshare registry --check` of each manifest file and of
+  the folder `unlisted/` prints nothing and exits 0.
+- **With a `package.yaml`, the full checks run.** A copy of `unlisted/`
+  with the `package.yaml` its `expected.yaml` gives (the manifests by
+  their paths, the tables in `tables/`) gets from `package_problems`
+  exactly the problems listed: `unknown_timeline` at the stray onset's
+  registry row (row 34, `timeline_id`) and at the stray MatchClaim's node
+  on `dpt_9` (row 5, `nodes[1].timeline_id`), each `no manifest of the
+  package has the timeline 'dpt_9'`. The same rows are thus passed over
+  alone and refused in a package, and the copy's non-event rows, written
+  alone, are none stale for the package.
+- **A manifest alone checks its own rows.** In a copy, with a timeline
+  `clt_8` added to `manifests/bach.tts.yaml` and the non-event row of
+  Handel's `clt_2` removed from the registry, `stale_non_event_rows` of
+  Bach's manifest gives exactly the missing row of `clt_8` at
+  `manifests/bach.tts.yaml`, and of Handel's exactly the missing row of
+  `clt_2`; the registry holding a row at Bach's location that Bach's
+  manifest does not give (`ghost`, `Timeline`) is extra for Bach alone
+  and passed over for Handel.
+- **Writing alone touches one manifest's rows.** In a copy whose registry
+  lacks every non-event row at `manifests/bach.tts.yaml` and the rows of
+  `claim_1`, `timetoshare registry manifests/bach.tts.yaml` (run from
+  the copy) prints `wrote tables/registry.parquet` and exits 0; the
+  registry then holds Bach's four element rows (`clt_1`, `dpt_1`,
+  `resource_1`, `resource_2`) and `claim_1`, `claim_2`
+  and `claim_5` again, and every other row as before, the stray
+  MatchClaim's and every event row included, compared as the set of
+  rows other than Bach's before and after; each manifest alone is then
+  not stale. `timetoshare registry` of the folder prints one `wrote
+  tables/registry.parquet` per manifest, in the order of their paths, and
+  changes no row a second time.
+- **Resolving without a `package.yaml`.** `resolve` of Bach's manifest
+  file and `note_1` gives one resolution, `ScoreNote` at
+  `tables/ScoreNote/`, `manifest` `manifests/bach.tts.yaml`, its content
+  the row of the ScoreNote folder; `resolve` of the folder `unlisted/`
+  and `resource_1` gives Bach's resolution, then Handel's, each through
+  its manifest, and `timetoshare resolve` prints them, exit 0; the stray
+  `onset_9` resolves through neither manifest (`[]`, exit 1).
 
 **Version steps over the registry.** Hand-authored cases under
 `fixtures/versions/`, each an `old/` and a `new/` package (`package.yaml`,

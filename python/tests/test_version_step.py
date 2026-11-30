@@ -1266,7 +1266,7 @@ def test_the_named_files_are_those_loads_reads() -> None:
             or path.name == "package.yaml"
         )
     )
-    assert len(documents) == 255
+    assert len(documents) == 257
     named = 0
     for path in documents:
         relative = path.relative_to(fixtures).as_posix()
@@ -1275,7 +1275,7 @@ def test_the_named_files_are_those_loads_reads() -> None:
         named += len(expected)
         found = _named_tables(relative, text)
         assert (found is not None and sorted(found)) == expected, relative
-    assert named == 540
+    assert named == 544
 
 
 HEADER = "timetoshare: 0.2.0\n"

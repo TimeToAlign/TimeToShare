@@ -12,8 +12,9 @@ nothing but their IDs has none; a manifest names its MatchClaims in a
 MatchClaim table. This module declares their columns, read from the
 schema's ``tables.json``, reads a table, a file or a folder of files,
 keeping the rows of some timelines or IDs (``read_table``), checks a table
-(alone, or against a manifest, every row then the manifest's: a shared file
-is read filtered first), checks a package whole (``package_problems``),
+(alone, or against a manifest, rows of its other timelines passed over: a
+shared file is read filtered first), checks a package whole
+(``package_problems``), finds the root of a manifest (``package_root_of``),
 keys and writes a locator (``locator_keys``, ``locator_text``), resolves an
 ID (``resolve``), writes a registry file in the order its rows are
 given (``RegistryWriter``, ``write_registry``) and builds, rewrites and
@@ -112,6 +113,7 @@ from .registry import (
     RegistryWriter,
     Resolution,
     non_event_rows,
+    package_root_of,
     resolve,
     stale_non_event_rows,
     write_non_event_rows,
@@ -179,6 +181,7 @@ __all__ = [
     "locator_keys",
     "locator_text",
     "non_event_rows",
+    "package_root_of",
     "match_claim_problems",
     "number_cell",
     "potential_matchstamps",

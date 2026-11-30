@@ -18,8 +18,10 @@ them, as the package check does.
 :func:`resolve` finds every row of an ID, through a package or through one
 of its manifests, each with the content the package holds about the ID.
 
-A ``location`` is a URI reference resolved against the package root, the
-folder of ``package.yaml`` (a manifest alone: its folder).
+A ``location`` is a URI reference resolved against the package root: the
+folder of ``package.yaml``, or, for a manifest no ``package.yaml`` lists,
+the nearest folder holding the manifest and every file and folder its
+table resources name (:func:`package_root_of`).
 """
 
 from __future__ import annotations
@@ -29,16 +31,17 @@ import dataclasses
 import hashlib
 import os
 import re
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from .._urls import PACKAGE_FILE, package_path
+from .._urls import PACKAGE_FILE, manifest_files, package_path
 from ..ids import HASH, from_file_id, with_bare_ids
 from ..serialization import dumps, loads
 from ..validate import (
@@ -71,6 +74,7 @@ from .package import (
     _table_schema,
     _table_type,
     _unified,
+    is_table_resource,
     non_event_rows_of,
     read_table,
     table_files,
@@ -84,6 +88,7 @@ __all__ = [
     "RegistryWriter",
     "Resolution",
     "non_event_rows",
+    "package_root_of",
     "resolve",
     "stale_non_event_rows",
     "write_non_event_rows",
@@ -184,11 +189,29 @@ class _Sources:
     """The non-event rows a package's sources give: those of its manifests,
     held, and those of its MatchClaim and Parse tables, read batch by batch
     (:meth:`batches`); with the paths from the root of the manifests and
-    tables listed that could not be read."""
+    tables listed that could not be read. For a manifest acted on alone,
+    ``own`` is its path from the root, and ``manifests`` holds its rows
+    and those of the MatchClaims of its MatchClaim resources, every row
+    it gives."""
 
     manifests: pa.Table
     tables: tuple[_Table, ...]
     unread: frozenset[str]
+    own: str | None = None
+
+    def kept(self, rows: pa.Table) -> pa.Array:
+        """Where a non-event row the registry holds is kept as it is, neither
+        rebuilt nor compared: one at a manifest or table that could not be
+        read; for a manifest alone, every row but its own, those at its
+        location and those it gives (by ``location`` and ``id``)."""
+        if self.own is None:
+            return _at_unread(rows, self.unread)
+        resolved = _resolved_locations(_strings(rows, "location"))
+        at_own = pc.fill_null(pc.equal(resolved, self.own), False)
+        given = pc.fill_null(
+            pc.is_in(_row_keys(rows), value_set=_row_keys(self.manifests)), False
+        )
+        return pc.invert(pc.or_(at_own, given))
 
     @property
     def rows(self) -> pa.Table:
@@ -296,6 +319,110 @@ class _Package:
         return self.root / path, path
 
 
+@dataclass(frozen=True)
+class _Lone:
+    """A manifest acted on alone: its root and its path from it
+    (:func:`package_root_of`), and its value, IDs bare."""
+
+    root: Path
+    location: str
+    value: Mapping[str, Any]
+
+    @classmethod
+    def at(cls, file: str | os.PathLike[str]) -> _Lone:
+        """The manifest at ``file``.
+
+        Raises:
+            ValueError: If the file is no valid manifest.
+        """
+        root, location = package_root_of(file)
+        value = loads(Path(file).read_text(encoding="utf-8"))
+        try:
+            validate(value)
+        except (SchemaValidationError, UnsupportedVersionError) as error:
+            raise ValueError(f"'{location}' is no valid manifest: {error}") from error
+        return cls(root, location, with_bare_ids(value))
+
+    def resources(self, kind: str) -> list[tuple[str, list[str]]]:
+        """The path from the root of each table resource of ``kind``, with
+        the timelines it lists; ``None`` for a URL leading outside."""
+        found = []
+        for resource in entries_of(self.value, "resources"):
+            if resource["type"] != kind or not is_table_resource(resource):
+                continue
+            path = package_path(resource["url"], self.location)
+            found.append((path, list(resource["timelines"])))
+        return found
+
+    def registry_file(self) -> tuple[Path, str]:
+        """The registry the manifest's one Registry resource names: its path,
+        and its path from the root.
+
+        Raises:
+            ValueError: If the manifest names no resource, or several, of the
+                type ``Registry``, or the registry lies outside the root.
+        """
+        found = self.resources("Registry")
+        if len(found) != 1:
+            many = "no resource" if not found else f"{len(found)} resources"
+            raise ValueError(
+                f"the manifest '{self.location}' names {many} of the type Registry"
+            )
+        path = found[0][0]
+        if path is None:
+            raise ValueError(
+                f"the registry of the manifest '{self.location}' is no file or "
+                "folder of a package"
+            )
+        return self.root / path, path
+
+    def sources(self) -> _Sources:
+        """The non-event rows the manifest gives: its elements', at its
+        location, then those of the MatchClaims of each MatchClaim resource
+        that belong to it (:func:`~timetoshare.tables.read_table` with the
+        timelines the resource lists), at the table's path from the root. A
+        table that is missing, holds a Git LFS pointer or cannot be read
+        gives none."""
+        parts = [non_event_rows_of(self.value, self.location)]
+        for path, timelines in self.resources("MatchClaim"):
+            if path is None or not (self.root / path).exists():
+                continue
+            files = table_files(self.root / path)
+            if any(map(_is_lfs_pointer, files)):
+                continue
+            try:
+                ids = read_table(
+                    self.root / path,
+                    timelines=timelines,
+                    columns=["id"],
+                    type="MatchClaim",
+                )
+            except TableError:
+                continue
+            if "id" in ids.column_names:
+                ids = _strings(ids, "id")
+                parts.append(table_non_event_rows(ids, "MatchClaim", path))
+        rows = pa.concat_tables(parts)
+        own = package_path(self.location) or self.location
+        return _Sources(rows, (), frozenset(), own)
+
+
+def _source_of(path: str | os.PathLike[str]) -> _Package | _Lone:
+    """A package root (a folder holding ``package.yaml``), or a manifest file
+    acted on alone.
+
+    Raises:
+        FileNotFoundError: If ``path`` is a folder holding no
+            ``package.yaml``, or neither a folder nor a file.
+    """
+    path = Path(path)
+    if path.is_file():
+        return _Lone.at(path)
+    if not path.is_dir():
+        raise FileNotFoundError(f"no package or manifest lies at '{path}'")
+    return _Package.at(path)
+
+
 def _as_registry(table: pa.Table) -> pa.Table:
     """Non-event rows in the registry's columns and order, every other column null."""
     return pa.table(
@@ -311,8 +438,9 @@ def _as_registry(table: pa.Table) -> pa.Table:
     )
 
 
-def non_event_rows(package_root: str | os.PathLike[str]) -> pa.Table:
-    """The non-event rows of a package, as its manifests and tables give them.
+def non_event_rows(path: str | os.PathLike[str]) -> pa.Table:
+    """The non-event rows of a package, as its manifests and tables give them,
+    or those a manifest gives alone.
 
     One row per element with an ID of each valid manifest ``package.yaml``
     lists (``kind`` the schema's name of the element, ``location`` the
@@ -322,12 +450,22 @@ def non_event_rows(package_root: str | os.PathLike[str]) -> pa.Table:
     of the Parse table (``location`` the table entry's URL); built by
     :func:`~timetoshare.tables.package.non_event_rows_of` and
     :func:`~timetoshare.tables.package.table_non_event_rows`, as the package
-    check builds them. Every other column is null.
+    check builds them. Every other column is null. Given a manifest file,
+    the rows it gives alone: its elements', at its path from its root
+    (:func:`package_root_of`), then those of the MatchClaims belonging to it
+    in the tables its MatchClaim resources name, at each table's path from
+    the root; no Parse rows, since only a ``package.yaml`` lists the Parse
+    table.
+
+    Args:
+        path: A folder holding ``package.yaml``, or a manifest file.
 
     Raises:
-        FileNotFoundError: If ``package_root`` holds no ``package.yaml``.
+        FileNotFoundError: If ``path`` is a folder holding no
+            ``package.yaml``, or neither a folder nor a file.
+        ValueError: If a manifest file is no valid manifest.
     """
-    return _as_registry(_Package.at(package_root).sources().rows)
+    return _as_registry(_source_of(path).sources().rows)
 
 
 # Writing the registry.
@@ -584,10 +722,10 @@ def _at_unread(table: pa.Table, unread: Iterable[str]) -> pa.Array:
 
 
 def write_non_event_rows(
-    package_root: str | os.PathLike[str], *, max_bytes: int | None = None
+    path: str | os.PathLike[str], *, max_bytes: int | None = None
 ) -> Path:
     """Rewrite the non-event rows inside the registry from the package's
-    sources.
+    sources, or those of one manifest alone.
 
     The registry then holds the non-event rows of :func:`non_event_rows`,
     with the non-event rows it held at a manifest or table that could not
@@ -628,8 +766,15 @@ def write_non_event_rows(
     written. A registry that is one file is written whole whatever
     ``max_bytes``.
 
+    Given a manifest file, the registry is the one its Registry resource
+    names, and only the manifest's own non-event rows are rebuilt: those
+    at its location and those it gives (:func:`non_event_rows`); every
+    other row is kept as it is, as are the rows at a manifest or table that
+    could not be read, so that the rows of other manifests sharing the
+    registry stay untouched.
+
     Args:
-        package_root: The folder holding ``package.yaml``.
+        path: The folder holding ``package.yaml``, or a manifest file.
         max_bytes: The bytes after which a part written anew rolls over
             into a further part; ``None`` writes each part whole.
 
@@ -637,10 +782,13 @@ def write_non_event_rows(
         The path of the registry, a file or a folder.
 
     Raises:
-        FileNotFoundError: If ``package_root`` holds no ``package.yaml``, or
-            the registry is a folder that does not exist.
+        FileNotFoundError: If ``path`` is a folder holding no
+            ``package.yaml``, or neither a folder nor a file, or the
+            registry is a folder that does not exist.
         ValueError: If ``package.yaml`` lists no table, or two tables, of the
-            type ``Registry``, or the registry lies outside the package, or
+            type ``Registry``, or a manifest file is no valid manifest or
+            names no resource, or several, of that type, or the registry
+            lies outside the package, or
             is a folder holding no part, or a file of it is a Git LFS
             pointer, or its parts cannot be read as one table
             (``TableError``), or a column of the registry's has another
@@ -650,7 +798,7 @@ def write_non_event_rows(
     """
     if max_bytes is not None and max_bytes <= 0:
         raise ValueError(f"max_bytes must be positive, not {max_bytes}")
-    package = _Package.at(package_root)
+    package = _source_of(path)
     file, at = package.registry_file()
     folder = at.endswith("/")
     if folder and not file.is_dir():
@@ -672,7 +820,7 @@ def write_non_event_rows(
         if held is not None:
             for rows in _batches(file):
                 non_event = is_non_event(_strings(rows, "kind"))
-                kept = pc.or_(pc.invert(non_event), _at_unread(rows, sources.unread))
+                kept = pc.or_(pc.invert(non_event), sources.kept(rows))
                 writer.write(_aligned(rows.filter(kept), schema))
     return file
 
@@ -825,7 +973,9 @@ class _Placing:
     its key (:func:`_row_keys`), in the parts' order, else the first part.
     Only the held rows' keys are held, each with its part."""
 
-    def __init__(self, files: Sequence[Path], unread: Iterable[str]) -> None:
+    def __init__(
+        self, files: Sequence[Path], kept: Callable[[pa.Table], pa.Array]
+    ) -> None:
         keys = [pa.array([], pa.string())]
         parts = [pa.array([], pa.int64())]
         self.states = [_PartState() for _ in files]
@@ -836,7 +986,7 @@ class _Placing:
                 valid = pc.is_valid(key)
                 keys.append(key.filter(valid))
                 parts.append(pa.repeat(pa.scalar(index, pa.int64()), _count(valid)))
-                at = _at_unread(rows, unread)
+                at = kept(rows)
                 others = pc.cumulative_sum(pc.invert(at).cast(pa.int64()))
                 before = pc.add(others, state.rows - state.unread)
                 if pc.any(pc.and_(at, pc.greater(before, 0))).as_py():
@@ -959,7 +1109,7 @@ def _write_parts(folder: Path, sources: _Sources, max_bytes: int | None) -> None
     for each part written. Only the held rows' keys with their parts are
     held, and a batch of rows of each part compared or written."""
     files = table_files(folder)
-    placing = _Placing(files, sources.unread)
+    placing = _Placing(files, sources.kept)
     states = placing.states
     readers: dict[int, _PartRows] = {}
     for rows in sources.batches():
@@ -987,9 +1137,7 @@ def _write_parts(folder: Path, sources: _Sources, max_bytes: int | None) -> None
         schema = _with_registry_fields(pq.read_schema(file).remove_metadata())
         with _RollingPart(file, max_bytes) as writer:
             for rows in _non_event_batches(file):
-                writer.write(
-                    _aligned(rows.filter(_at_unread(rows, sources.unread)), schema)
-                )
+                writer.write(_aligned(rows.filter(sources.kept(rows)), schema))
             for rows in sources.batches():
                 rows = _as_registry(rows)
                 writer.write(
@@ -1000,11 +1148,9 @@ def _write_parts(folder: Path, sources: _Sources, max_bytes: int | None) -> None
                 writer.write(_aligned(rows.filter(events), schema))
 
 
-def stale_non_event_rows(
-    package_root: str | os.PathLike[str],
-) -> list[PackageProblem]:
+def stale_non_event_rows(path: str | os.PathLike[str]) -> list[PackageProblem]:
     """Where the registry's non-event rows disagree with the package's
-    sources.
+    sources, or with one manifest's.
 
     The non-event rows of the registry, a file or every part of a folder,
     are compared with :func:`non_event_rows`
@@ -1019,17 +1165,31 @@ def stale_non_event_rows(
     columns are not the registry's has none compared, its table check's to
     report.
 
+    Given a manifest file, only the manifest's own rows are compared, in the
+    registry its Registry resource names: a row at its location that it
+    does not give is extra, a row it gives is missing or differs; every
+    other row may be another manifest's and is passed over, so that
+    neither the rows needed by no manifest nor IDs across manifests are
+    checked, which only a ``package.yaml`` listing the manifests affords.
+
+    Args:
+        path: The folder holding ``package.yaml``, or a manifest file.
+
     Raises:
-        FileNotFoundError: If ``package_root`` holds no ``package.yaml``.
+        FileNotFoundError: If ``path`` is a folder holding no
+            ``package.yaml``, or neither a folder nor a file.
         ValueError: If ``package.yaml`` lists no table, or two tables, of the
-            type ``Registry``, or the registry lies outside the package, or a
-            file of it is a Git LFS pointer, or its parts cannot be read as
-            one table (``TableError``).
+            type ``Registry``, or a manifest file is no valid manifest or
+            names no resource, or several, of that type, or the registry
+            lies outside the package, or a file of it is a Git LFS pointer,
+            or its parts cannot be read as one table (``TableError``).
     """
-    package = _Package.at(package_root)
+    package = _source_of(path)
     file, at = package.registry_file()
     sources = package.sources()
-    stale = _StaleRows(_held_non_events(file, at), at, sources.unread)
+    held = _held_non_events(file, at)
+    held = held.filter(pc.invert(sources.kept(held)))
+    stale = _StaleRows(held, at, sources.unread)
     for rows in sources.batches():
         stale.feed(rows)
     return stale.problems()
@@ -1295,11 +1455,26 @@ def _resolution(
     return Resolution(row["kind"], row["location"], manifest, row, content)
 
 
-def _package_root_of(manifest: Path) -> tuple[Path, str]:
-    """The root of the package a manifest file lies in, and the manifest's
-    URL from it as ``package.yaml`` lists it: the nearest folder above it
-    whose ``package.yaml`` lists it, else its own folder."""
-    resolved = manifest.resolve()
+def package_root_of(manifest: str | os.PathLike[str]) -> tuple[Path, str]:
+    """The root a manifest file's URLs and its registry's locations are
+    resolved against, and the manifest's URL from it.
+
+    The root is the nearest folder above the manifest whose ``package.yaml``
+    lists it, the URL then as ``package.yaml`` lists it. A manifest no
+    ``package.yaml`` lists stands alone: its root is the nearest folder
+    holding the manifest and every file and folder its table resources
+    name (a relative URL; an absolute URI names a table outside), so that a
+    manifest in a folder of manifests naming ``../tables/registry.parquet``
+    has the folder above as its root, as a ``package.yaml`` there would;
+    its URL is then its path from that root.
+
+    Args:
+        manifest: The manifest file.
+
+    Returns:
+        The root, a resolved path, and the manifest's URL from it.
+    """
+    resolved = Path(manifest).resolve()
     for folder in resolved.parents:
         if not (folder / PACKAGE_FILE).is_file():
             continue
@@ -1307,7 +1482,28 @@ def _package_root_of(manifest: Path) -> tuple[Path, str]:
             path = package_path(url)
             if path is not None and (folder / path).resolve() == resolved:
                 return folder, url
-    return resolved.parent, resolved.name
+    places = [resolved.parent]
+    try:
+        value = loads(resolved.read_text(encoding="utf-8"))
+    except ValueError:
+        value = None
+    resources = entries_of(value, "resources") if isinstance(value, Mapping) else []
+    for resource in resources:
+        url = resource.get("url") if isinstance(resource, Mapping) else None
+        if not isinstance(url, str) or not isinstance(resource.get("type"), str):
+            continue
+        parts = urlsplit(url)
+        if (
+            parts.scheme
+            or parts.netloc
+            or parts.query
+            or parts.path.startswith("/")
+            or not is_table_resource(resource)
+        ):
+            continue
+        places.append(Path(os.path.normpath(resolved.parent / unquote(parts.path))))
+    root = Path(os.path.commonpath(places))
+    return root, resolved.relative_to(root).as_posix()
 
 
 def _rows_with(root: Path, paths: Iterable[str], id: str) -> pa.Table:
@@ -1358,7 +1554,7 @@ def _through_package(root: Path, id: str) -> list[Resolution]:
 
 
 def _through_manifest(file: Path, id: str) -> list[Resolution]:
-    root, location = _package_root_of(file)
+    root, location = package_root_of(file)
     written = loads(file.read_text(encoding="utf-8"))
     manifest = with_bare_ids(written)
     at = package_path(location) or location
@@ -1432,9 +1628,13 @@ def resolve(path: str | os.PathLike[str], id: str) -> list[Resolution]:
 
     Through a package root (a folder holding ``package.yaml``): every row of
     its registry with the ID, an element's with its manifest. Through a
-    manifest file: the element of the manifest with the ID first (with its
-    non-event row, or ``None`` without a registry or where the registry
-    lacks it),
+    folder holding no ``package.yaml``: through each manifest file under it,
+    at any depth outside ``.git`` and named ``<name>.tts.yaml``
+    (``.tts.yml``, ``.tts.json``), alone, in the order of their paths.
+    Through a manifest file, resolved against its root
+    (:func:`package_root_of`): the element of the manifest with the ID
+    first (with its non-event row, or ``None`` without a registry or where
+    the registry lacks it),
     then the rows of its Registry resources' registries that belong to it:
     an event row on a timeline those resources list, a MatchClaim row of a
     table its MatchClaim resources name, a Parse row one of its event
@@ -1456,7 +1656,8 @@ def resolve(path: str | os.PathLike[str], id: str) -> list[Resolution]:
         The resolutions; an empty list where nothing holds the ID.
 
     Raises:
-        FileNotFoundError: If ``path`` is neither a package root nor a file.
+        FileNotFoundError: If ``path`` is neither a folder nor a file, or a
+            folder holding neither ``package.yaml`` nor a manifest file.
         ValueError: If a package root's ``package.yaml`` lists no table, or
             two tables, of the type ``Registry``; if a file of a registry or
             of a table holding the ID's content is a Git LFS pointer, its
@@ -1467,8 +1668,15 @@ def resolve(path: str | os.PathLike[str], id: str) -> list[Resolution]:
     """
     bare = _bare(id)
     path = Path(path)
-    if path.is_dir():
+    if path.is_dir() and (path / PACKAGE_FILE).is_file():
         return _through_package(path, bare)
+    if path.is_dir():
+        files = manifest_files(path)
+        if not files:
+            raise FileNotFoundError(
+                f"no {PACKAGE_FILE} and no manifest file lies in '{path}'"
+            )
+        return [found for file in files for found in _through_manifest(file, bare)]
     if not path.is_file():
         raise FileNotFoundError(f"no package or manifest lies at '{path}'")
     return _through_manifest(path, bare)

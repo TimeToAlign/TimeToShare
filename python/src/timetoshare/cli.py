@@ -86,7 +86,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from ._urls import is_manifest_name
+from ._urls import PACKAGE_FILE, manifest_files
 from .commit_types import (
     _SKIPPED,
     check_message,
@@ -367,20 +367,8 @@ def file_problems(path: Path) -> tuple[list[str], list[str]] | None:
     ]
 
 
-def _found_files(root: Path) -> list[Path]:
-    """The files under ``root`` outside ``.git`` named like manifest files
-    (``<name>.tts.yaml``, ``.tts.yml`` or ``.tts.json``), sorted."""
-    return sorted(
-        file
-        for file in root.rglob("*")
-        if is_manifest_name(file.name)
-        and ".git" not in file.relative_to(root).parts
-        and file.is_file()
-    )
-
-
 def _validate(arguments: argparse.Namespace) -> int:
-    paths = [Path(p) for p in arguments.paths] or _found_files(Path("."))
+    paths = [Path(p) for p in arguments.paths] or manifest_files(Path("."))
     refused = False
     for path in paths:
         found = file_problems(path)
@@ -395,24 +383,55 @@ def _validate(arguments: argparse.Namespace) -> int:
 
 def _registry(arguments: argparse.Namespace) -> int:
     try:
-        from .tables import stale_non_event_rows, write_non_event_rows
+        from .tables import (
+            package_root_of,
+            stale_non_event_rows,
+            write_non_event_rows,
+        )
     except ImportError as error:
         print(f"timetoshare: {error}", file=sys.stderr)
         return 1
-    root = Path(arguments.package)
+    path = Path(arguments.package)
     try:
-        if not arguments.check:
-            written = write_non_event_rows(root)
-            print(f"wrote {written.relative_to(root).as_posix()}")
-            return 0
-        problems = stale_non_event_rows(root)
+        targets = _targets(path)
+        stale = False
+        for target in targets:
+            if not arguments.check:
+                written = write_non_event_rows(target)
+                root = target if target.is_dir() else package_root_of(target)[0]
+                shown = written.resolve().relative_to(root.resolve())
+                print(f"wrote {shown.as_posix()}")
+                continue
+            problems = stale_non_event_rows(target)
+            stale = stale or bool(problems)
+            for problem in problems:
+                at = "" if problem.row is None else f" row {problem.row}:"
+                print(f"{problem.file}:{at} {problem.code}: {problem.message}")
     except (OSError, ValueError) as error:
         print(f"timetoshare: {error}", file=sys.stderr)
         return 1
-    for problem in problems:
-        at = "" if problem.row is None else f" row {problem.row}:"
-        print(f"{problem.file}:{at} {problem.code}: {problem.message}")
-    return 1 if problems else 0
+    return 1 if stale else 0
+
+
+def _targets(path: Path) -> list[Path]:
+    """What a command acting on a package or on manifests alone acts on: a
+    manifest file itself; a folder holding ``package.yaml`` as one package;
+    a folder without one as each manifest file under it, alone.
+
+    Raises:
+        FileNotFoundError: If ``path`` is neither a folder nor a file, or a
+            folder holding neither ``package.yaml`` nor a manifest file.
+    """
+    if path.is_file() or (path / PACKAGE_FILE).is_file():
+        return [path]
+    if not path.is_dir():
+        raise FileNotFoundError(f"no package or manifest lies at '{path}'")
+    found = manifest_files(path)
+    if not found:
+        raise FileNotFoundError(
+            f"no {PACKAGE_FILE} and no manifest file lies in '{path}'"
+        )
+    return found
 
 
 def _resolve(arguments: argparse.Namespace) -> int:
@@ -618,14 +637,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     step.set_defaults(run=_step)
     registry = commands.add_parser(
-        "registry", help="rewrite or check the non-event rows of a package's registry"
+        "registry",
+        help="rewrite or check the non-event rows of a package's registry, or a "
+        "manifest's own rows",
     )
     registry.add_argument(
         "package",
-        metavar="PACKAGE",
+        metavar="PATH",
         nargs="?",
         default=".",
-        help="a folder holding package.yaml (default: .)",
+        help="a folder holding package.yaml: the package; a manifest file: its "
+        "own rows alone; any other folder: each manifest file under it alone, "
+        "named <name>.tts.yaml, .tts.yml or .tts.json (default: .)",
     )
     registry.add_argument(
         "--check",
@@ -642,7 +665,9 @@ def _parser() -> argparse.ArgumentParser:
     resolving.add_argument(
         "path",
         metavar="PATH",
-        help="a package root (a folder holding package.yaml) or a manifest file",
+        help="a folder holding package.yaml: through its registry; a manifest "
+        "file: through the manifest alone; any other folder: through each "
+        "manifest file under it alone",
     )
     resolving.add_argument("id", metavar="ID", help="the ID, bare or written #id")
     resolving.set_defaults(run=_resolve)
