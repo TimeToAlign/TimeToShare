@@ -1783,6 +1783,27 @@ def test_the_flow_drawing_vocabulary_validates() -> None:
     assert unknown_keys(value) == []
 
 
+def test_the_tick_properties_of_a_boundary_validate() -> None:
+    rules = [
+        {
+            "select": {"element": "boundary"},
+            "set": {"tick-length": 0, "tick-side": "above"},
+        },
+        {
+            "select": {"element": "boundary"},
+            "set": {"tick-length": 2.5, "tick-side": "below"},
+        },
+        {"select": {"element": "boundary"}, "set": {"tick-side": "both"}},
+    ]
+    value = manifest(timeline("score"), graphical={"rules": rules})
+    validate(value)
+    assert unknown_keys(value) == []
+    for key, wrong in (("tick-length", -1), ("tick-side", "left")):
+        rule = {"select": {"element": "boundary"}, "set": {key: wrong}}
+        value = manifest(timeline("score"), graphical={"rules": [rule]})
+        assert _problem(value)[0] == ("graphical", "rules", 0, "set", key)
+
+
 def test_a_class_is_a_class_word_or_an_iri() -> None:
     rule = {"select": {"class": "tts AtomicSection"}, "set": {"display": "none"}}
     value = manifest(timeline("score"), graphical={"rules": [rule]})

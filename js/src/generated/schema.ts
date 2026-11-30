@@ -2349,7 +2349,7 @@ export const schema = {
     },
     "Declaration": {
       "type": "object",
-      "description": "Presentation properties. Where SVG has the property, it carries SVG's name; content, max-width, rotation, shadow, label-display, flow and the four elision properties are TimeToShare's own. An element reads only the properties its type reads; the others are ignored.",
+      "description": "Presentation properties. Where SVG has the property, it carries SVG's name; content, max-width, rotation, shadow, label-display, flow, the four elision properties and the two tick properties are TimeToShare's own. An element reads only the properties its type reads; the others are ignored.",
       "properties": {
         "stroke": {
           "$ref": "#/$defs/Paint"
@@ -2454,6 +2454,20 @@ export const schema = {
         "flow": {
           "$ref": "#/$defs/Id",
           "description": "The flow a card of a timeline is drawn in: the ID of a FlowMap of that timeline, or of a virtual timeline applying such a FlowMap to that timeline without `through`; the card is then drawn on the FlowMap's played axis, and a frame holding it with every member carried through the group. Absent, the card is drawn as written. Read by a card alone, and only from a rule of the manifest's own `rules` whose selector names `addresses` alone, each the address of a timeline's cards; a style never sets it. Checked after the schema."
+        },
+        "tick-length": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The length of each tick of a boundary (read by a boundary alone), from the edge of its line outwards. Initially 4."
+        },
+        "tick-side": {
+          "type": "string",
+          "enum": [
+            "above",
+            "below",
+            "both"
+          ],
+          "description": "The side of its line a boundary's tick lies on (read by a boundary alone): `above`, the side of the segment labels, `below`, or `both`, one tick on each side; a tick starts at the edge of the line and points away from it, so the line is never covered. Initially `above`."
         },
         "label-display": {
           "type": "string",

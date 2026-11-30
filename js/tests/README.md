@@ -354,6 +354,10 @@ and `label-display` set to `none`, `label` and `name id label`, while a
 `class` that is neither a class word nor an IRI (`tts AtomicSection`) is
 refused at the selector's `class`, and the word `bracket`, which `fork`
 replaced, at the selector's `element` and at an address's `part`
+(`validate.test.ts`). A boundary's tick properties validate likewise,
+`tick-length` 0 and 2.5 and `tick-side` `above`, `below` and `both`,
+leaving `unknownKeys` empty, while a `tick-length` of −1 is refused at
+`tick-length` and the `tick-side` `left` at `tick-side`
 (`validate.test.ts`).
 
 ## Metric maps

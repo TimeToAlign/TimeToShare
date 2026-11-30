@@ -2029,7 +2029,7 @@ export interface Address {
   part?: [Part | number, ...(Part | number)[]];
 }
 /**
- * Presentation properties. Where SVG has the property, it carries SVG's name; content, max-width, rotation, shadow, label-display, flow and the four elision properties are TimeToShare's own. An element reads only the properties its type reads; the others are ignored.
+ * Presentation properties. Where SVG has the property, it carries SVG's name; content, max-width, rotation, shadow, label-display, flow, the four elision properties and the two tick properties are TimeToShare's own. An element reads only the properties its type reads; the others are ignored.
  *
  * This interface was referenced by `Manifest`'s JSON-Schema
  * via the `definition` "Declaration".
@@ -2073,6 +2073,14 @@ export interface Declaration {
    * The flow a card of a timeline is drawn in: the ID of a FlowMap of that timeline, or of a virtual timeline applying such a FlowMap to that timeline without `through`; the card is then drawn on the FlowMap's played axis, and a frame holding it with every member carried through the group. Absent, the card is drawn as written. Read by a card alone, and only from a rule of the manifest's own `rules` whose selector names `addresses` alone, each the address of a timeline's cards; a style never sets it. Checked after the schema.
    */
   flow?: Id;
+  /**
+   * The length of each tick of a boundary (read by a boundary alone), from the edge of its line outwards. Initially 4.
+   */
+  "tick-length"?: number;
+  /**
+   * The side of its line a boundary's tick lies on (read by a boundary alone): `above`, the side of the segment labels, `below`, or `both`, one tick on each side; a tick starts at the edge of the line and points away from it, so the line is never covered. Initially `above`.
+   */
+  "tick-side"?: "above" | "below" | "both";
   /**
    * Which labels a flow-control element draws (read by a break, a section break, a barline and a jump): `none`, or words from `name` (its name), `id` (its ID) and `label` (its own label, and on a jump also the labels of its arcs, each its destination's label) separated by single spaces; the order and a repeated word carry no meaning. Initially `name label`.
    */

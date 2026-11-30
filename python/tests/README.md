@@ -2817,7 +2817,12 @@ at the selector's `class`, and a `label-display` word other than `name`,
 `id` and `label` at the property (the shared case
 `rule_set_label_display_unknown`, the word `names`). The word
 `bracket`, which `fork` replaced, is refused as an element type at the
-selector's `element` and as a part at the address's `part`. The
+selector's `element` and as a part at the address's `part`. A boundary's
+tick properties validate on `{"element": "boundary"}` and leave
+`unknown_keys` empty: `tick-length` 0 and 2.5, `tick-side` `above`,
+`below` and `both`; a negative `tick-length` (−1) is refused at
+`tick-length` and a `tick-side` outside the three words (`left`) at
+`tick-side`. The
 rules naming `card`, `frame`, `inside: ancestor` and `shadow`
 validate, and so do `{"element": "ancestor_card"}` and the rule that
 addresses the ancestor cards of one root, `{"element": "ancestor_card", "addresses":

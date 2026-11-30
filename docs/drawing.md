@@ -401,7 +401,7 @@ of a timeline, which draws nothing of its own:
 | `child` | a child timeline's line, at any depth |
 | `band` | one of the five bands of a timeline, each drawing one of its facets: its markers, conversion maps, children, regions or flow control (below; section 6.4), of the window of a chunk (below; section 8.10), or the regions band of an ancestor line (section 8.3) |
 | `chunk` | a chunk: the segment of the line of a virtual timeline, or of the root line of a switched card, that one drawn entry of its FlowMap plays (section 8.10); it draws nothing of its own, and on a virtual timeline it holds the five bands of its **window**, which show what its source holds in its stretch |
-| `boundary` | the start of a segment on its segment line, or of a chunk on the line of a virtual timeline or of a switched card (section 8.10), drawn as a thin vertical rule (section 6.4) |
+| `boundary` | the start of a segment on its segment line, or of a chunk on the line of a virtual timeline or of a switched card (section 8.10), drawn as a short tick on one side of the line, or one on each side, never over the line (sections 6.4 and 6.6) |
 | `ancestor` | the faded line of an ancestor of a member that is a child timeline, clipped to the member, with its regions band (section 8.3) |
 | `map` | a conversion map, drawn as a closed double line on the line of its timeline and, inherited, on the line of each of its timeline's descendants (section 6.4, Conversion maps) |
 | `region` | a region, drawn as a brace |
@@ -783,8 +783,8 @@ restyles the labels of the second, fourth, … regions alone.
 
 Presentation properties carry SVG's names and values where SVG has the
 property; the writers map them to TikZ (section 7.4). `content`,
-`max-width`, `shadow`, `rotation`, `label-display`, `flow` and the four
-elision properties are the format's own; a turned wedge is written by its points, never with a
+`max-width`, `shadow`, `rotation`, `label-display`, `flow`, the four
+elision properties and the two tick properties are the format's own; a turned wedge is written by its points, never with a
 `transform` (section 7.2).
 
 | Property | Values | Inherited | Read by |
@@ -806,6 +806,8 @@ elision properties are the format's own; a turned wedge is written by its points
 | `elision-proportion` | `auto`, or a number greater than 0 and at most 1 | no | `card`, `ancestor_card` (section 8.9) |
 | `elision-depths` | `auto`, or positive integers separated by single spaces | no | `card`, `ancestor_card` (section 8.9) |
 | `elision-display` | `none`, or words of an elision's `display` separated by single spaces | no | `card`, `ancestor_card` (section 8.9) |
+| `tick-length` | a number ≥ 0 | no | `boundary` (the length of each of its ticks, section 6.6) |
+| `tick-side` | `above`, `below` or `both` | no | `boundary` (the side of its line its tick lies on, above being the side of the segment labels; `both` one tick on each side, section 6.6) |
 | `flow` | the ID of a FlowMap of the card's timeline, or of a virtual timeline applying such a FlowMap to that timeline without `through` (in a manifest file `#` followed by the ID) | no | `card` (section 8.10) |
 
 `flow` is read from the manifest's own `graphical` alone: a rule of
@@ -1011,7 +1013,8 @@ The value of a property on an element is found per property:
    `font-size` 9, `rx` 0, `shadow` `none`, `display` `inline`, `content`
    `none`, `max-width` `none`, `rotation` 0, `elision-mode` `custom`,
    `elision-proportion` `auto`, `elision-depths` `auto`, `elision-display`
-   `ellipsis name`, `label-display` `name label`, and `flow` none, which
+   `ellipsis name`, `label-display` `name label`, `tick-length` 4,
+   `tick-side` `above`, and `flow` none, which
    no declaration writes: the card is drawn as written.
 
 The rank of a rule is, from the most to the least significant:
@@ -1300,7 +1303,7 @@ between them and the manifest's own `graphical` object (section 1).
     {"select": {"element": "symbol"}, "set": {"fill": "#000000", "font-size": 12}},
     {"select": {"element": "fork"}, "set": {"stroke": "#000000", "stroke-width": 1, "stroke-dasharray": "none", "fill": "#000000", "font-size": 9}},
     {"select": {"element": "leader"}, "set": {"stroke": "#9CA3AF", "stroke-width": 0.5, "stroke-dasharray": "none"}},
-    {"select": {"element": "boundary"}, "set": {"stroke": "#000000", "stroke-width": 1, "stroke-dasharray": "none"}},
+    {"select": {"element": "boundary"}, "set": {"stroke": "#B0B0B0", "stroke-width": 1, "stroke-dasharray": "none", "tick-length": 4, "tick-side": "above"}},
     {"select": {"element": "cross_section"}, "set": {"stroke": "#1BA1E2", "stroke-width": 1, "stroke-dasharray": "3 3"}},
     {"select": {"element": "alignment_anchor"}, "set": {"stroke": "#1BA1E2", "stroke-width": 1, "stroke-dasharray": "3 3"}},
     {"select": {"element": "ancestor"}, "set": {"stroke-width": 3, "opacity": 0.35}},
@@ -1957,11 +1960,12 @@ order of the steps gives the same starts.
 a segment line or draws chunks (section 8.10), by its
 boundaries, `k` both ways, and above by its segment
 labels, which belong to the line and to no band, so its segment labels lie
-beyond the maps against it. A drawn boundary spans `k` to either side of
-the line, so a line with a drawn boundary reaches at least `k` on both
-sides. A markers or conversion maps band at level 1 or −1 thus lies over
-the line's boundaries, and every other band beyond them and its segment
-labels.
+beyond the maps against it. A drawn boundary reserves `k` to either side of
+the line, whatever its `tick-side` and `tick-length`, so a line with a
+drawn boundary reaches at least `k` on both sides; its ticks are drawn
+inside that room (section 6.6, Boundaries). A markers or conversion maps
+band at level 1 or −1 thus lies over the line's boundaries, and every
+other band beyond them and its segment labels.
 
 **Conversion maps.** The conversion maps band of a timeline `T` holds its
 displayed maps (section 2.4), those that its segments without a line
@@ -2060,8 +2064,10 @@ map, of its stretch, and the side and level
 of each band and on which side of it its line's children band lies.
 
 **Segment lines.** Every segment of a segment line except its first (in
-canonical order) has a **boundary**: a thin vertical rule at `x` of the
-segment's start, `k` to either side of the segment line's line. A line's
+canonical order) has a **boundary**: a short tick at `x` of the segment's
+start on the side or sides its `tick-side` names, starting at the edge of
+the segment line's line and pointing away from it (section 6.6,
+Boundaries). A line's
 boundaries are those of its own segments, drawn on it; the boundary of a
 segment that is itself a segment line lies on its segment line's line, not
 on its own. The labels
@@ -2733,10 +2739,21 @@ one below it.
   are stroked and not filled, with no dash. Every arrow of a drawing follows one rule:
   its shaft ends at its head's base, and the head continues the shaft's
   direction at that point.
-- **Boundaries.** A line from `(X, y − k)` to `(X, y + k)`, `X` the
-  segment's start and `y` its segment line's ordinate (section 6.4), or `X`
-  the drawn start of a chunk and `y` the ordinate of the line that draws
-  it (section 8.10), drawn over the line.
+- **Boundaries.** A tick on each side its `tick-side` names, `above`
+  (the side of the segment labels), `below`, or `both` (one on each
+  side), starting at the edge of the line and pointing away from it, so
+  that the line itself is never covered: above from `(X, y − w / 2 − l)`
+  to `(X, y − w / 2)`, below from `(X, y + w / 2)` to `(X, y + w / 2 +
+  l)`, each distance from `y` summed first, `X` the segment's start and
+  `y` its segment line's ordinate (section 6.4), or `X` the drawn start of
+  a chunk and `y` the ordinate of the line that draws it (section 8.10),
+  `w` the stroke width of that line and `l` the boundary's `tick-length`.
+  The ticks lie inside the half-height `k` the boundary reserves on each
+  side of the line (section 6.4, Level 0), which they never change: the
+  default tick on a line of stroke width 3 reaches `1.5 + 4 = 5.5` from
+  `y`, and a tick longer than `k − w / 2` reaches beyond that room without
+  moving anything. A chunk's boundary is the same element as a segment's
+  and is drawn alike.
 - **Segment labels.** Centred on `x` of the midpoint of the segment's start and end,
   or of a chunk's drawn span, in its tier (section 6.4).
 - **Wedges.** A filled triangle, not stroked, its tip at `X`, at the
@@ -3277,7 +3294,7 @@ opens like `M290.9775 63.8555C253.4775 74.5221`.
 | fork | its stem, `<line x1="{X − 8}" y1="{yb}" x2="{X}" y2="{yb}">`, `yb` the ordinate of the distance `e`; then branch by branch in the order of the branches its shaft, `<line x1="{X}" y1="{yb}" x2="{xc}" y2="{yc}">` to the centre `(xc, yc)` of its arrowhead's base, and its arrowhead, `<polygon points="{tip} {first corner} {second corner}">` (section 6.4, Forks); then the texts in the order of the branches, `<text x="{xt}" y="{baseline}" text-anchor="start" font-size="{z}">` each, `xt = (X + 18 × ck) + 3` 3 right of its branch's tip |
 | leader | `<line x1="{X}" y1="{y1}" x2="{X}" y2="{y2}">`, `y1` the ordinate of the element's end of the leader and `y2` that of the label's (section 6.6, Leaders) |
 | symbol | `<text x="{x}" y="{baseline}" text-anchor="middle" font-size="{z}">` (section 6.4, Symbols) |
-| boundary | `<line x1="{X}" y1="{y−k}" x2="{X}" y2="{y+k}">` (section 6.6) |
+| boundary | per tick, the one above first, `<line x1="{X}" y1="{y1}" x2="{X}" y2="{y2}">`, `y1` the smaller ordinate of its ends (section 6.6) |
 | cross-section line | for each of its lines (section 6.6: up to two in a card, one on each side of its gap, and a groupstamp's up to two in a frame), `<line x1="{X}" y1="{y1}" x2="{X}" y2="{y2}">`, from `(X, y1)` to `(X, y2)`, `y1` the smaller ordinate, the upper line first |
 | alignment anchor | `<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">`, from the point on the first timestamp's line to the point on the second's (section 8.7) |
 | elision | its gap, `<rect x="{x(a)}" y="{yt}" width="{x(b) − x(a)}" height="{yb − yt}">`, filled and not stroked, written only when its `fill` is not `none`; then its continuations, `<line x1="{x(a)}" y1="{y}" x2="{x(b)}" y2="{y}">` each, in the order of its rows (section 8.5) |
@@ -5448,7 +5465,9 @@ lines), its segments the chunks, and every chunk has
   `boundary` element `{"id": V, "part": [k, "start"]}` drawn as a
   segment's (section 6.6, Boundaries), held by the line and hidden with
   it, reaching the boundary half-height 8 on both sides of the line
-  (section 6.4, Level 0);
+  (section 6.4, Level 0), its ticks drawn inside it on the sides its
+  `tick-side` names, so that every rule styling segment boundaries styles
+  chunk boundaries alike;
 - on a virtual card, where it is no gap, its **window** (Windows, below).
 
 **The virtual card.** A virtual timeline `V` is drawn as the root of its

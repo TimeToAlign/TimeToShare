@@ -1597,6 +1597,26 @@ describe("the graphical object", () => {
     expect(unknownKeys(value)).toEqual([]);
   });
 
+  it("validates the tick properties of a boundary and refuses values outside them", () => {
+    const rules = [
+      { select: { element: "boundary" }, set: { "tick-length": 0, "tick-side": "above" } },
+      { select: { element: "boundary" }, set: { "tick-length": 2.5, "tick-side": "below" } },
+      { select: { element: "boundary" }, set: { "tick-side": "both" } },
+    ];
+    const value = manifest([timeline("score", "quarters", [8, 1])], { graphical: { rules } });
+    validate(value);
+    expect(unknownKeys(value)).toEqual([]);
+    for (const [key, wrong] of [
+      ["tick-length", -1],
+      ["tick-side", "left"],
+    ] as const) {
+      const refused = manifest([timeline("score", "quarters", [8, 1])], {
+        graphical: { rules: [{ select: { element: "boundary" }, set: { [key]: wrong } }] },
+      });
+      expect(problem(refused)[0]).toEqual(["graphical", "rules", 0, "set", key]);
+    }
+  });
+
   it("refuses a class that is neither a class word nor an IRI", () => {
     const rules = [{ select: { class: "tts AtomicSection" }, set: { display: "none" } }];
     const value = manifest([timeline("score", "quarters", [8, 1])], { graphical: { rules } });
