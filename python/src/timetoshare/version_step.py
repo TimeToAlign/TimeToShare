@@ -1097,7 +1097,9 @@ def _id_keys(ids: Any) -> Any:
 def _claim_changes(old_file: Path, new_file: Path, kind: str) -> list[_RowChange]:
     """The rows of two states of a table paired by ``id``, a later row of an
     ``id`` replacing an earlier one: removed, added, edited, or changed in
-    their provenance's beliefs alone, sorted by ``id``.
+    their provenance's beliefs alone, sorted by ``id``. Each file is read
+    under the type its metadata states, ``kind`` where it states none: the
+    rows are compared whatever type the file names.
 
     The tables are read column by column: Python reads the IDs of the rows
     reported and the provenance cells of the edited rows whose other cells
@@ -1108,7 +1110,8 @@ def _claim_changes(old_file: Path, new_file: Path, kind: str) -> list[_RowChange
 
     from .tables import row_provenance
 
-    old_table, new_table = _Columns(old_file, kind), _Columns(new_file, kind)
+    old_table = _Columns(old_file, kind, as_stated=True)
+    new_table = _Columns(new_file, kind, as_stated=True)
     for table in (old_table, new_table):
         if "id" not in table.names:
             raise KeyError("the table has no column id")
@@ -1345,20 +1348,36 @@ def _same_bytes(old: Path, new: Path) -> bool:
 class _Columns:
     """A table, a file or a folder of parts, read one column at a time (as
     :func:`~timetoshare.tables.read_table` reads it), its rows ``rows`` (all
-    where ``None``): the table never stands whole in memory.
+    where ``None``): the table never stands whole in memory. ``as_stated``
+    reads it under the one type its files state, ``kind`` where they state
+    none.
 
     Raises:
         FileNotFoundError: If ``path`` is neither a file nor a folder.
     """
 
-    def __init__(self, path: Path, kind: str, rows: Any = None) -> None:
+    def __init__(
+        self, path: Path, kind: str, rows: Any = None, *, as_stated: bool = False
+    ) -> None:
         import pyarrow.parquet as pq
 
-        from .tables.package import _table_schema, table_files
+        from .tables.package import (
+            TYPE_METADATA_KEY,
+            _metadata,
+            _table_schema,
+            table_files,
+        )
 
         files = table_files(path)
+        schemas = [pq.read_schema(f) for f in files]
+        if as_stated:
+            # Read under the one type the files state, ``kind`` where none.
+            stated = {_metadata(schema, TYPE_METADATA_KEY) for schema in schemas}
+            stated.discard(None)
+            if len(stated) == 1:
+                kind = stated.pop()
         self.path, self.kind, self.rows = path, kind, rows
-        self.schema = _table_schema(files, [pq.read_schema(f) for f in files], kind)
+        self.schema = _table_schema(files, schemas, kind)
         self.names: list[str] = self.schema.names
         self._length = sum(pq.read_metadata(f).num_rows for f in files)
 

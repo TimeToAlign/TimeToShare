@@ -634,6 +634,31 @@ def test_a_table_of_another_type_is_undetermined(tmp_path: Path) -> None:
     )
 
 
+def test_a_claim_file_stating_another_type_is_compared_by_rows(
+    tmp_path: Path,
+) -> None:
+    pq = pytest.importorskip("pyarrow.parquet")
+    rows = claim_rows()
+    fewer = [row for row in rows if row["id"] != "claim_18"]
+    table_trees(tmp_path, rows, fewer)
+    for side in ("old", "new"):
+        file = tmp_path / side / "match_claims.parquet"
+        table = pq.read_table(file)
+        metadata = {**(table.schema.metadata or {}), b"timetoshare:type": b"Registry"}
+        pq.write_table(table.replace_schema_metadata(metadata), file)
+    report = tree_step(tmp_path / "old", tmp_path / "new")
+    assert report.findings == (
+        Finding(
+            "removed_row",
+            "major",
+            "claims.tts.yaml",
+            "claim_18",
+            "row claim_18 of match_claims.parquet",
+        ),
+    )
+    assert (report.step, report.undetermined) == ("major", False)
+
+
 def many_claims() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Two states of a MatchClaim table of 3,000 rows, each case of the
     column-wise comparison once (README, "Tables of many rows")."""

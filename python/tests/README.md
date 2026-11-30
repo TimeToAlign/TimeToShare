@@ -4395,7 +4395,10 @@ ID `claim_18`; the reverse gives `added_row`, minor; a belief of
 patch; its first node's `event_name` changed gives `edited_row`, minor. Without
 pyarrow (its import made to fail) and for a resource of another type whose
 bytes differ, the change is `changed_table`, undetermined, and the step
-does not rise.
+does not rise. A MatchClaim resource's file is compared by its rows
+whatever type its metadata states: both states' files made to state
+`Registry`, the later without `claim_18`, give `removed_row`, major, ID
+`claim_18`, and the report is not undetermined.
 
 **Tables of many rows.** A MatchClaim table is compared column by column
 in Arrow, never as one Python value per row, so the tests must show that
