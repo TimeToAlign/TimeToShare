@@ -48,11 +48,10 @@ export const HASH = "#";
 export const NOMATCH_SENTINEL = "NOMATCH_SENTINEL";
 
 /**
- * The event ID of a CHUNK node in a MatchClaim table: a synchronous MatchClaim
- * states a coordinate on this node's timeline, which holds no event for it;
- * the coordinate is the node's `start` (and `end`). It is no event, and no
- * element has it as its ID. Python's `timetoshare.tables.CHUNK_SENTINEL` is
- * the same string.
+ * The event ID of a CHUNK node of a MatchClaim: the node states a coordinate,
+ * its `start` (and `end`), on a timeline that holds no event for it. It is no
+ * event and never an element's ID. Python's
+ * `timetoshare.tables.CHUNK_SENTINEL` is the same string.
  */
 export const CHUNK_SENTINEL = "CHUNK_SENTINEL";
 
