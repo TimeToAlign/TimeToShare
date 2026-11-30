@@ -43,6 +43,7 @@ export type ValidationCode =
   | "order_key"
   | "display_order"
   | "item_order"
+  | "stack_item"
   | "band_order"
   | "timestamp_timeline"
   | "timestamp_coordinate"

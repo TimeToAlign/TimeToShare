@@ -108,7 +108,8 @@ export function bundleItems(
 }
 
 /**
- * Yield unknown order keys, display-order, band-order and item-order problems.
+ * Yield unknown order keys, display-order, band-order and item-order problems,
+ * and then the problems of the stacks (`stackProblems`).
  * The item order, the entry keyed by the manifest's own ID, lists items of
  * the manifest's block (`bundleItems`), each once, any subset of them.
  *
@@ -150,6 +151,39 @@ export function* orderProblems(
         path,
         `'${key}' names no group, timeline or virtual timeline of this manifest`,
       );
+    }
+  }
+  yield* stackProblems(manifest, timelines, virtual);
+}
+
+/**
+ * Yield each entry of `graphical.stacks` that is no item of the manifest's
+ * block (`bundleItems`), then, in the same pass, each item met a second time,
+ * within a stack or across stacks, at that occurrence.
+ */
+export function* stackProblems(
+  manifest: JsonObject,
+  timelines: ReadonlyMap<string, string | null>,
+  virtual: ReadonlySet<string>,
+): Generator<SchemaValidationError> {
+  const graphical = isJsonObject(manifest.graphical) ? manifest.graphical : {};
+  const stacks = Array.isArray(graphical.stacks) ? (graphical.stacks as string[][]) : [];
+  if (stacks.length === 0) return;
+  const items = bundleItems(manifest, timelines, virtual);
+  const seen = new Set<string>();
+  for (const [index, stack] of stacks.entries()) {
+    for (const [position, entry] of stack.entries()) {
+      const path = ["graphical", "stacks", index, position];
+      if (!items.has(entry)) {
+        yield new SchemaValidationError(
+          "stack_item",
+          path,
+          `'${entry}' is not an item of the manifest's block`,
+        );
+      } else if (seen.has(entry)) {
+        yield new SchemaValidationError("stack_item", path, `'${entry}' is in more than one stack`);
+      }
+      seen.add(entry);
     }
   }
 }

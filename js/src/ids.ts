@@ -58,15 +58,15 @@ export const CHUNK_SENTINEL = "CHUNK_SENTINEL";
 
 /**
  * How a member holds IDs: `id` the member is one ID; `ids` a list of IDs, an
- * item that is no string (a FlowMap's gap) kept as it is;
- * `order` an object keyed by IDs whose value, where the key names a group, is
+ * item that is no string (a FlowMap's gap) kept as it is; `stacks` a list of
+ * such lists (the stacks of `graphical`); `order` an object keyed by IDs whose value, where the key names a group, is
  * a list of member IDs, where it is the manifest's own ID a list of the IDs of
  * the bundle's items (a timeline's value holds band words); `keyed` an
  * object (an address) whose keys are IDs where their values are objects, any
  * other key a layer's (counts stated alone), and a value that is no object
  * kept as it is (a position on the axis).
  */
-export type IdShape = "id" | "ids" | "order" | "keyed";
+export type IdShape = "id" | "ids" | "stacks" | "order" | "keyed";
 
 /** Every member of a schema definition that holds IDs, and how it holds them. */
 export const ID_POSITIONS: readonly (readonly [string, string, IdShape])[] = [
@@ -75,6 +75,7 @@ export const ID_POSITIONS: readonly (readonly [string, string, IdShape])[] = [
   ["Group", "id", "id"],
   ["Group", "members", "ids"],
   ["Graphical", "order", "order"],
+  ["Graphical", "stacks", "stacks"],
   ["Timestamp", "id", "id"],
   ["Timestamp", "timeline", "id"],
   ["Elision", "id", "id"],
@@ -304,6 +305,11 @@ class Converter {
   ids(value: unknown, path: Path): unknown {
     if (!Array.isArray(value)) return clone(value);
     return value.map((item, index) => this.id(item, [...path, index]));
+  }
+
+  stacks(value: unknown, path: Path): unknown {
+    if (!Array.isArray(value)) return clone(value);
+    return value.map((item, index) => this.ids(item, [...path, index]));
   }
 
   order(value: unknown, path: Path): unknown {

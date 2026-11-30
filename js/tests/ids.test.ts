@@ -74,6 +74,7 @@ graphical:
     score: [line, children]
     g: [score]
     op35: [g]
+  stacks: [[g, score]]
   rules:
   - select:
       addresses: [{id: verse, part: [name]}]
@@ -159,6 +160,7 @@ graphical:
     "#score": [line, children]
     "#g": ["#score"]
     "#op35": ["#g"]
+  stacks: [["#g", "#score"]]
   rules:
   - select:
       addresses: [{id: "#verse", part: [name]}]
@@ -351,6 +353,7 @@ const ID = "#/$defs/Id";
 const HOW: Record<string, string> = {
   id: "value",
   ids: "items",
+  stacks: "nested items",
   order: "propertyNames",
   keyed: "keys",
 };
@@ -363,7 +366,8 @@ const refOf = (node: unknown) => (isJsonObject(node) ? node.$ref : undefined);
 /**
  * Where the schema types a value as `$defs/Id`, and how. The items of a list
  * count where each is an ID or one of several shapes of which one is an ID,
- * as a FlowMap's chunks are an ID or a gap; the keys of an object count where
+ * as a FlowMap's chunks are an ID or a gap, and the items of a list's lists
+ * (the stacks of `graphical`); the keys of an object count where
  * the member is, or may be (a branch of `oneOf`, `then` or `else`), an object
  * whose property names are IDs, as an address is.
  */
@@ -376,6 +380,9 @@ function schemaIdPositions(): string[] {
       const choices = isJsonObject(at.items) ? ((at.items.oneOf ?? []) as Node[]) : [];
       if (refOf(at.items) === ID || choices.some((choice) => choice.$ref === ID)) {
         found.push(`${definition}.${member}.items`);
+      }
+      if (isJsonObject(at.items) && refOf(at.items.items) === ID) {
+        found.push(`${definition}.${member}.nested items`);
       }
       if (refOf(at.propertyNames) === ID) found.push(`${definition}.${member}.propertyNames`);
       if (((at.anyOf ?? []) as Node[]).some((branch) => branch.$ref === ID)) {

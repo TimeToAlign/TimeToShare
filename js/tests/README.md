@@ -249,13 +249,26 @@ elisions accepted without a warning, the number-type readings and the
 shared ID scope (`identity.test.ts`), each with the Python suite's code,
 path and message.
 
-## Virtual timelines named where timelines are
+## The item order and the stacks of a bundle
 
 The Python README's bullet "The item order of a bundle" is proved here with
 the same documents, paths and messages (`identity.test.ts`): the acceptance
 case `item_order_subset` read as its text, the subset, the full and the
 empty order validating, every stranger one `item_order` at its entry, and
 the key one `order_key` without the manifest's `id`.
+
+The Python README's bullet "The stacks of a block" is proved here with the
+same documents, paths and messages (`identity.test.ts`): the acceptance
+case `stack_group_and_roots` read as its text, one stack, two stacks and
+none validating, and the stack without the manifest's `id`; every
+stranger and every repeat one `stack_item`, in one pass stack by stack and
+entry by entry, a repeat at its later occurrence; and the shared cases
+`stack_item_child` and `stack_item_twice` with their paths and messages
+(`stack_of_one`, the schema's, is one of the shared rejection cases). The
+stacks' IDs gain and lose the `#` item by item (`ids.test.ts`), and the
+ID positions the schema types include the items of a list's lists.
+
+## Virtual timelines named where timelines are
 
 The Python README's bullets "Groups and orders" and "Named timestamps" on
 virtual timelines are proved here with the same documents, paths and
@@ -381,7 +394,7 @@ an undeclared prefix refused as `iri`. The shared rejection cases
 
 ## Shared rejection cases
 
-Each of the 305 cases (`validate.test.ts`), found by its name whatever
+Each of the 308 cases (`validate.test.ts`), found by its name whatever
 its extension and read by `loads`, is stored as the writers write it,
 byte for byte (a canonical YAML text is `dumps`'s bytes, a JSON text the
 bytes of `dumps` in pretty JSON) and raises

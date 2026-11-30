@@ -67,6 +67,7 @@ export const DEFAULTS = {
     styles: {},
     rules: [],
     order: {},
+    stacks: [],
     timestamps: [],
     matchstamps: [],
     elisions: [],

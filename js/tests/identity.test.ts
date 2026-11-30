@@ -1815,3 +1815,82 @@ describe("the item order of a bundle", () => {
     expect(found).toEqual([["order_key", ["graphical", "order", "bundle_1"]]]);
   });
 });
+
+describe("the stacks of a bundle", () => {
+  const acceptance = resolve(
+    repositoryRoot,
+    "fixtures",
+    "acceptances",
+    "0.2.0",
+    "stack_group_and_roots.yaml",
+  );
+  const text = readFileSync(acceptance, "utf8");
+  const notAnItem = (entry: string): string => `'${entry}' is not an item of the manifest's block`;
+  const repeated = (entry: string): string => `'${entry}' is in more than one stack`;
+
+  /** The bare manifest of the acceptance case, its stacks replaced. */
+  const withStacks = (stacks: string[][]): JsonObject => {
+    const value = timetoshare.withBareIds((loads(text) as JsonObject).manifest) as JsonObject;
+    (value.graphical as JsonObject).stacks = stacks;
+    return value;
+  };
+
+  it("reads the acceptance case as its canonical text and validates it", () => {
+    const testCase = loads(text) as JsonObject;
+    expect(Object.keys(testCase).sort()).toEqual(["manifest", "reason"]);
+    expect(timetoshare.dumps(testCase)).toBe(text);
+    const graphical = (testCase.manifest as JsonObject).graphical as JsonObject;
+    expect(graphical.stacks).toEqual([["#group_2", "#annotations", "#page"]]);
+    timetoshare.validate(testCase.manifest);
+  });
+
+  it.each([
+    [[["group_2", "annotations", "page"]]],
+    [
+      [
+        ["page", "group_1"],
+        ["annotations", "group_2"],
+      ],
+    ],
+    [[]],
+  ])("admits the stacks %j", (stacks) => {
+    const value = withStacks(stacks);
+    expect(problems(value)).toEqual([]);
+    validate(value);
+  });
+
+  it("reports every stranger and every repeat as one stack_item problem", () => {
+    const value = withStacks([
+      ["excerpt", "group_2", "recording", "group_2"],
+      ["ghost", "annotations", "group_2"],
+    ]);
+    const found = identityProblems(value).map((problem) => [
+      problem.code,
+      problem.path,
+      problem.detail,
+    ]);
+    expect(found).toEqual([
+      ["stack_item", ["graphical", "stacks", 0, 0], notAnItem("excerpt")],
+      ["stack_item", ["graphical", "stacks", 0, 2], notAnItem("recording")],
+      ["stack_item", ["graphical", "stacks", 0, 3], repeated("group_2")],
+      ["stack_item", ["graphical", "stacks", 1, 0], notAnItem("ghost")],
+      ["stack_item", ["graphical", "stacks", 1, 2], repeated("group_2")],
+    ]);
+  });
+
+  it("admits stacks in a manifest without an id", () => {
+    const value = withStacks([["group_2", "annotations"]]);
+    delete value.id;
+    expect(problems(value)).toEqual([]);
+  });
+
+  it.each([
+    ["stack_item_child", ["graphical", "stacks", 0, 1], notAnItem("excerpt")],
+    ["stack_item_twice", ["graphical", "stacks", 1, 1], repeated("annotations")],
+  ])("states the message of the shared case %s", (name, path, message) => {
+    const testCase = rejectionCase(name);
+    if (!isJsonObject(testCase.manifest)) throw new Error(`${name} holds no manifest object`);
+    expect(testCase.code).toBe("stack_item");
+    expect(only(timetoshare.withBareIds(testCase.manifest))).toEqual([path, message]);
+  });
+});
