@@ -621,6 +621,12 @@ The nested segment line `form` ("Form", 32 quarters) of the segments `a`
 - `x0` = 16 + 28.294921875 + 8 = 52.294921875 → 52.2949; the segment
   labels give at most `A` −30.921630859375 and `origin`'s label
   22.416015625.
+- Boundaries: each is one tick above (the default `tick-side`, `tick-length`
+  `l` = 4, stroke `#B0B0B0` 1 wide, §4), from `y − (w / 2 + l)` to `y − w /
+  2` on its segment line of width `w` = 3 (§6.6). `b` and `c` on `form`'s
+  line at 68.953125, from 63.453125 → 63.4531 to 67.453125 → 67.4531; `b2`
+  on `b`'s line at 36.4765625, from 30.9765625 → 30.9766 to 34.9765625 →
+  34.9766. They lie inside the `k` = 8 their lines reserve.
 - `R` = the label `32 ♩` of `length` at 461.573974609375, beyond the arrowhead tip
   461.294921875.
 - `Hm` = 60.953125 + 26.9765625 + 8 = 95.9296875.
@@ -637,6 +643,13 @@ pixels. A row of segment lines has no name, so `Pages` is the only one.
 - `N` = w(`Pages`, 11) = 32.85498046875.
 - `x0` = 16 + 32.85498046875 + 8 = 56.85498046875 → 56.855; the label of
   the first accolade, `u` = 200 / 7016, gives only 7.460528557493586.
+- Boundaries: each is one tick above (the default `tick-side`, `tick-length`
+  `l` = 4, stroke `#B0B0B0` 1 wide, §4), from `y − (w / 2 + l)` to `y − w /
+  2` on its segment line of width `w` = 3 (§6.6). The pages' boundaries on
+  `pages`'s line at 68.953125, from 63.453125 → 63.4531 to 67.453125 →
+  67.4531; the accolades' on the pages' lines at 36.4765625, from 30.9765625
+  → 30.9766 to 34.9765625 → 34.9766. They lie inside the `k` = 8 their lines
+  reserve.
 - `R` = the label `7 016 px` of `length`, its digits grouped by three on
   the `int` axis (§5.2): the advances 4 × 1303 + 2 × 651 + 1300 + 1212 =
   9026, so it is 9026 × 9 / 2048 = 39.6650390625 wide and ends at
@@ -686,6 +699,14 @@ name, so `Skeleton` is the only one.
   `y_root` = 8 + 85.4296875 = 93.4296875, the pages' lines at 60.953125 and
   the accolades' at 28.4765625 (each + 8 → 101.4297, 68.9531, 36.4766 as
   drawn).
+- Boundaries: each is one tick above (the default `tick-side`, `tick-length`
+  `l` = 4, stroke `#B0B0B0` 1 wide, §4), from `y − (w / 2 + l)` to `y − w /
+  2` on its segment line of width `w` = 3 (§6.6). `page_2`'s on the root's
+  line at 101.4296875, from 95.9296875 → 95.9297 to 99.9296875 → 99.9297;
+  `page_1`'s second accolade on its line at 68.953125, from 63.453125 →
+  63.4531 to 67.453125 → 67.4531; the measures' on the accolades' lines at
+  36.4765625, from 30.9765625 → 30.9766 to 34.9765625 → 34.9766. They lie
+  inside the `k` they reserve, which sets the rows above.
 - Segment labels, each `w1` = 1303 × 9 / 2048 = 5.72607421875 wide for one
   digit and `w2` = 11.4521484375 for two, so an extent `w / 2 + g` =
   8.589111328125 or 11.4521484375 to either side of its centre:
@@ -1339,11 +1360,15 @@ after segment in traversal order (§6.4, Segments without a line):
   4), open. The three chevrons come before the open arrowhead of a segment
   line in §6.6.
 - The boundaries of `b` and `c` lie at `x(8)` = 238.07562614889704 →
-  238.0756 and `x(14)` = 379.2520967371323 → 379.2521, and reach `k` = 8
-  to both sides. No band is present above: the children band holds only
-  segments without a line and draws nothing, and there is no map. The
-  above side's outer edge is therefore the line's reach, `Ea` = 8, and
-  `y_root` = 8 + 8 = 16 in the member drawing. No segment has a label.
+  238.0756 and `x(14)` = 379.2520967371323 → 379.2521, and reserve `k` = 8
+  to both sides, so the line reaches 8 on each. Each is one tick above (the
+  default `tick-side`, `tick-length` `l` = 4, stroke `#B0B0B0` 1 wide, §4),
+  from `y − (w / 2 + l)` to `y − w / 2` on `form`'s line at 24 (in the
+  drawing), width `w` = 3 (§6.6): from 24 − 5.5 = 18.5 to 24 − 1.5 = 22.5.
+  No band is present above: the children band holds only segments without a
+  line and draws nothing, and there is no map. The above side's outer edge
+  is therefore the line's reach, `Ea` = 8, and `y_root` = 8 + 8 = 16 in the
+  member drawing. No segment has a label.
 - Below, the markers band lies against the line at level −1, `origin`'s
   wedge and its label `0 ♩` in one tier, 26.9765625 wide and beyond the
   boundaries' 8.
@@ -1477,12 +1502,14 @@ and in place coordinates until the place origin is added, last (§8.4).
   → 229.5859 to 231.5859375 → 231.5859, from 287.0625 to 289.0625 and from
   36.8046875 → 36.8047 to 38.8046875 → 38.8047; the boundaries of `pages` at
   `u` = 1/3 and 2/3, item x 205.03694661458331 and 338.37027994791663, →
-  281.0369 and 414.3703; the break of `score` at `x` 279.70361328125 →
-  279.7036, from the flow row at 84.7578125 → 84.7578 to 36.8046875 →
-  36.8047, where the top of its map's outline lies too, dotted red
-  (`#D62728`, 1.5 wide, dashed `1.5 1.5`, §4), its label's baseline at
-  82.63525390625 → 82.6353, and its symbols at 279.7036 and 479.7036 with
-  their baselines at 97.896484375 → 97.8965. The shadow of
+  281.0369 and 414.3703, each one tick above its line (§6.6), from
+  236.0859375 − (1.5 + 4) = 230.5859375 → 230.5859 to 236.0859375 − 1.5 =
+  234.5859375 → 234.5859, stroke `#B0B0B0` 1 wide (§4); the break of `score`
+  at `x` 279.70361328125 → 279.7036, from the flow row at 84.7578125 →
+  84.7578 to 36.8046875 → 36.8047, where the top of its map's outline lies
+  too, dotted red (`#D62728`, 1.5 wide, dashed `1.5 1.5`, §4), its label's
+  baseline at 82.63525390625 → 82.6353, and its symbols at 279.7036 and
+  479.7036 with their baselines at 97.896484375 → 97.8965. The shadow of
   `score`'s card ends at 150.8046875, 56.8046875 above the card of `pages`,
   and no card overlaps another or the title.
 - Page 627.3271484375 × 370.5390625 → **627.3271 × 370.5391**.
@@ -1521,7 +1548,12 @@ that the items after a scaled one start below its drawn bottom (§8.6).
   size 16.5, baseline 100.2578125 + 1.5 × 18.30810546875 =
   127.719970703125 → 127.72; its labels in size 13.5, baseline 100.2578125
   + 1.5 × 39.35400390625 = 159.288818359375 → 159.2888.
-- `pages` and `score` are drawn as in a block with no places, `score`
+- `pages` and `score` are drawn as in a block with no places: `pages`'s
+  line at 28.8046875 + 28.4765625 = 57.28125 → 57.2812, its boundaries at
+  8 + 205.03694661458331 → 213.0369 and 8 + 338.37027994791663 → 346.3703,
+  each one tick above the line (§6.6), from 57.28125 − (1.5 + 4) =
+  51.78125 → 51.7812 to 57.28125 − 1.5 = 55.78125 → 55.7812, stroke
+  `#B0B0B0` 1 wide (§4); `score`
   24.73828125 = 0.5 × 49.4765625 lower: its line at 182.47265625 + 14.5 =
   196.97265625 → 196.9727, its flow row at 182.47265625 + 55.953125 =
   238.42578125 → 238.4258, its symbols' baselines at 182.47265625 +
@@ -1577,6 +1609,12 @@ places, only lower.
   49.4765625 = 165.734375; `score` at (8, 165.734375 + 24 = 189.734375 →
   189.7344). Every `length` is 400 and every `scale` 1, so a position
   `(px, py)` in item coordinates is drawn at `(8 + px, y + py)` (§8.6).
+- `pages`, at its place in a block with no places: its line at 28.8046875
+  + 28.4765625 = 57.28125 → 57.2812, its boundaries at 8 +
+  205.03694661458331 → 213.0369 and 8 + 338.37027994791663 → 346.3703,
+  each one tick above the line (§6.6), from 57.28125 − (1.5 + 4) =
+  51.78125 → 51.7812 to 57.28125 − 1.5 = 55.78125 → 55.7812, stroke
+  `#B0B0B0` 1 wide (§4).
 - `recording`, 16 lower than in a block with no places: its card at (8,
   116.2578125), 509.3271484375 → 509.3271 wide and 49.4766 high, its
   shadow at (10, 118.2578125); its map's outline from 116.2578125 + 8 =
@@ -1892,7 +1930,7 @@ nothing. A segment without a name has no label.
   `ticks_b`, which ends where it starts, and shares sub-slot 2. So `J` = 2,
   `ticks_form` lies 5.5 above the line and `ticks_b` and `ticks_c` 10.5, and
   the band is 11.5 wide (Shared quantities).
-- The boundaries of `b` and `c` reach `k` = 8 on both sides of the line, and
+- The boundaries of `b` and `c` reserve `k` = 8 on both sides of the line, and
   no segment label fills a tier, so the line reaches max(11.5, 8) = 11.5
   above and 8 below (§6.4, Segment lines). Above, the conversion maps band at
   level 1 is the outer edge, `Ea` = 11.5; below, the markers band at level
@@ -1901,9 +1939,10 @@ nothing. A segment without a name has no label.
   + 8 = 54.4765625 → 54.4766.
 - Drawn: the line at 27.5; `ticks_form`'s outline from 21 to 23, those of
   `ticks_b` and `ticks_c` from 16 to 18, at `P` below the card's top; the
-  boundaries from 19.5 to 35.5; the wedges from 29 to 42, and their labels'
-  baseline at 27.5 + 16.5 + `a(9)` = 52.35400390625 → 52.354; the name
-  `Form`'s baseline at 31.30810546875 → 31.3081.
+  boundaries, one tick above the line each (§6.6), from 27.5 − (1.5 + 4) =
+  22 to 27.5 − 1.5 = 26, stroke `#B0B0B0` 1 wide (§4); the wedges from 29 to
+  42, and their labels' baseline at 27.5 + 16.5 + `a(9)` = 52.35400390625 →
+  52.354; the name `Form`'s baseline at 31.30810546875 → 31.3081.
 - `N` = w(`Form`, 11) = 28.294921875.
 - `x0` = 16 + 28.294921875 + 8 = 52.294921875 → 52.2949. `x(8)` =
   152.294921875 → 152.2949 (the boundary of `b`, the start of `ticks_b`),
