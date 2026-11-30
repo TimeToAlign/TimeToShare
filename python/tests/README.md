@@ -5079,7 +5079,9 @@ other Parquet files are `scripts/emit_versions.py`'s: for each case the
 script names (exactly the six), each tree's event rows of the registry
 (its rows whose kind is no non-event kind, in the file's order) and Parse
 table equal, cell for cell and with their metadata, the tables the script
-builds from its literal rows.
+builds from its literal rows; its Parse table holds neither `log` nor
+`log_url`, which no row fills, as a writer leaves out a column it has
+nothing for.
 Inline: a locator changed in one step's value (`note_1`'s `message` `0`
 made `5`) or by one step more (`note_2` given a step `key` `n2`) is
 `edited_row`, minor, at `score.tts.yaml`, for each of the two, while

@@ -2507,15 +2507,18 @@ def test_a_further_column_takes_no_part_in_the_succession() -> None:
 # The fixture
 
 
-def _script() -> Any:
+def _script(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The script, loaded with its directory on the path, as running it puts
+    it there for the helpers it shares with the other scripts."""
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
     spec = importlib.util.spec_from_file_location("emit_tables", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def test_the_fixture_files_are_the_scripts() -> None:
-    script = _script()
+def test_the_fixture_files_are_the_scripts(monkeypatch: pytest.MonkeyPatch) -> None:
+    script = _script(monkeypatch)
     directory = fixture_path("tables.tts.yaml").parent
     assert sorted(path.name for path in directory.iterdir()) == [
         "expected.yaml",

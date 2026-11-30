@@ -37,6 +37,7 @@ from typing import Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from fixtures.tables import table_of
 
 from timetoshare import SCHEMA_VERSION
 from timetoshare.tables import (
@@ -150,7 +151,7 @@ class Tree:
 
     def write(self, root: Path) -> None:
         for name, (rows, schema, kind) in self.tables.items():
-            table = pa.Table.from_pylist(rows, schema=schema).replace_schema_metadata(
+            table = table_of(rows, schema).replace_schema_metadata(
                 {TYPE_METADATA_KEY: kind, VERSION_METADATA_KEY: SCHEMA_VERSION}
             )
             _write_table(root / name, table)

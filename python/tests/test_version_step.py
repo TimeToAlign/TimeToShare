@@ -167,7 +167,7 @@ def test_every_case_package_has_fresh_non_event_rows(root: Path) -> None:
     assert stale_non_event_rows(root) == []
 
 
-def test_the_case_tables_are_the_scripts() -> None:
+def test_the_case_tables_are_the_scripts(monkeypatch: pytest.MonkeyPatch) -> None:
     pa = pytest.importorskip("pyarrow")
     pc = pytest.importorskip("pyarrow.compute")
     pq = pytest.importorskip("pyarrow.parquet")
@@ -176,6 +176,7 @@ def test_the_case_tables_are_the_scripts() -> None:
     from timetoshare.tables import NON_EVENT_KINDS
 
     script_path = Path(__file__).resolve().parents[2] / "scripts" / "emit_versions.py"
+    monkeypatch.syspath_prepend(str(script_path.parent))
     spec = importlib.util.spec_from_file_location("emit_versions", script_path)
     assert spec is not None and spec.loader is not None
     script = importlib.util.module_from_spec(spec)
@@ -190,7 +191,7 @@ def test_the_case_tables_are_the_scripts() -> None:
                 change(tree)
             root = VERSIONS / name / side
             for file, (rows, schema, kind) in tree.tables.items():
-                table = script.pa.Table.from_pylist(rows, schema=schema)
+                table = script.table_of(rows, schema)
                 table = table.replace_schema_metadata(
                     {"timetoshare:type": kind, "timetoshare:version": "0.2.0"}
                 )

@@ -88,6 +88,7 @@ from typing import Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from fixtures.tables import table_of
 
 from timetoshare import FORMAT_CONTEXT, SCHEMA_VERSION, dumps, validate, with_file_ids
 from timetoshare.tables import (
@@ -793,7 +794,7 @@ def registry_table() -> pa.Table:
 
 
 def parses_table() -> pa.Table:
-    return pa.Table.from_pylist(PARSES, schema=PARSE_SCHEMA)
+    return table_of(PARSES, PARSE_SCHEMA)
 
 
 def _write_text(path: Path, text: str) -> None:

@@ -66,6 +66,7 @@ from typing import Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from fixtures.tables import table_of
 
 from timetoshare import SCHEMA_VERSION, dumps, validate, validate_package, with_file_ids
 from timetoshare.tables import (
@@ -747,8 +748,7 @@ class Package:
 
     def table(self, name: str) -> pa.Table:
         rows, schema = self.tables[name]
-        table = pa.Table.from_pylist(rows, schema=schema)
-        return table.replace_schema_metadata(self.metadata[name])
+        return table_of(rows, schema).replace_schema_metadata(self.metadata[name])
 
     def write(self, directory: Path) -> None:
         directory.mkdir(parents=True, exist_ok=True)
