@@ -2007,7 +2007,8 @@ gives their codes and messages):
 
 - It holds at least two nodes. Two or more nodes may lie on one timeline
   (a repeat), but no two nodes of one row are identical: the same
-  timeline, event, `start` and `end`.
+  timeline, event, `start` and `end`, a coordinate compared by its unit,
+  number type and exact value (`2/4` is `1/2`).
 - A synchronous MatchClaim: every node has a `start`, and either every
   node or none has an `end` (the claim is an instant or an interval as a
   whole); each node is an event or CHUNK, never NOMATCH.
@@ -2220,7 +2221,7 @@ The MatchClaim table:
 | A node has an end and no start | `claim_anchors` | `nodes[<i>].end` | `an end needs a start` |
 | A node's coordinate (its start before its end) is malformed | `invalid_coordinate` | the cell, such as `nodes[1].start` | a cell's message (below) |
 | Such a coordinate lies off its timeline's axis | `axis_mismatch` | the cell | an axis message (below) |
-| A node repeats an earlier node of its MatchClaim: the same timeline, event, start and end | `claim_nodes` | the later node, `nodes[<i>]` | `the node repeats nodes[<j>]` |
+| A node repeats an earlier node of its MatchClaim: the same timeline, event, start and end, a coordinate by its unit, number type and exact value | `claim_nodes` | the later node, `nodes[<i>]` | `the node repeats nodes[<j>]` |
 | Then the whole MatchClaim: some nodes of a synchronous MatchClaim have an end, others none | `claim_anchors` | its first node without one, `nodes[<i>].end` | `the nodes of a synchronous MatchClaim have an end all or none` |
 | Every node of a MatchClaim that is not synchronous is NOMATCH | `claim_events` | `nodes` | `a NOMATCH MatchClaim names an event on one of its nodes` |
 | `certainty` lies outside [0, 1] | `invalid_certainty` | `certainty` | `the certainty <value> lies outside [0, 1]` |

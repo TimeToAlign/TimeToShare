@@ -43,6 +43,7 @@ from timetoshare.tables.columns import (
     MATCH_CLAIM_REQUIRED,
     MATCH_CLAIM_SCHEMA,
     NON_EVENT_KINDS,
+    NUMBER_MEMBERS,
     REGISTRY_EVENT_REQUIRED,
     REGISTRY_REQUIRED,
     REGISTRY_SCHEMA,
@@ -197,10 +198,15 @@ def _node_nulls(index: int, nodes: list[Any]) -> Iterator[TableProblem]:
 
 
 def _same(cell: Mapping[str, Any] | None) -> Any:
-    """A coordinate cell as compared for identical nodes: equal floats,
-    zero's two signs included, compare equal by their bits."""
+    """A coordinate cell as compared for identical nodes: a number of its
+    number type by its unit, number type and exact value (``2/4`` is
+    ``1/2``); any other cell as written, equal floats, zero's two signs
+    included, compared equal by their bits."""
     if cell is None:
         return None
+    kind = cell["number_type"]
+    if kind in NUMBER_MEMBERS and _number_problem(cell, kind, "coordinate") is None:
+        return ("exact", cell["unit"], kind, coordinate_value(cell))
     value = cell["value"]
     bits = None if value is None else struct.pack("<d", value + 0.0)
     return (*(cell[key] for key in COORDINATE_KEYS if key != "value"), bits)

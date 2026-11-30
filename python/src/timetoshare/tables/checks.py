@@ -956,7 +956,8 @@ def _claim_problems(
     without coordinates; a CHUNK node, on any MatchClaim, and every node of
     a synchronous MatchClaim have a start; an end needs a start; each
     coordinate is one, on its timeline's axis; no node repeats an earlier
-    one (same timeline, event, start and end). Then the whole MatchClaim: a
+    one (same timeline, event, start and end, a coordinate by its unit,
+    number type and exact value). Then the whole MatchClaim: a
     synchronous one's nodes have an end all or none; one that is not
     synchronous holds some node that is no NOMATCH."""
     nodes = _Nodes.of(table)
@@ -1065,13 +1066,17 @@ def _claim_problems(
         "an end needs a start",
     )
     _cell_problems(found, nodes, manifest, seen)
+    place = _combined([nodes.row, _dense(nodes.timeline), _dense(nodes.event)])
+    counted = pc.value_counts(place)
+    shared = counted.field("values").filter(
+        pc.greater(counted.field("counts"), _int(1))
+    )
+    alike = pc.is_in(place, value_set=shared)
     identity = _combined(
         [
-            nodes.row,
-            _dense(nodes.timeline),
-            _dense(nodes.event),
-            _codes(nodes.start),
-            _codes(nodes.end),
+            place,
+            _node_cell_codes(nodes.start, alike),
+            _node_cell_codes(nodes.end, alike),
         ]
     )
     earlier = _first_rows(identity, identity)
@@ -1120,6 +1125,26 @@ def _on_many_timelines(nodes: _Nodes) -> pa.Array:
     )
     many = counted.filter(pc.greater_equal(counted["timeline_count"], _int(3)))
     return pc.is_in(nodes.row, value_set=many.column("row").combine_chunks())
+
+
+def _node_cell_codes(cells: pa.Array, alike: pa.Array) -> pa.Array:
+    """A code per coordinate cell of the nodes, two codes equal where the
+    cells are (:func:`_codes`) and, among the nodes ``alike`` flags (those
+    sharing their row, timeline and event with another node), where two
+    numbers of their number type have the same unit, number type and exact
+    value, as the succession rule compares them (:func:`_exact_codes`):
+    ``2/4`` and ``1/2`` one code, the integer 1 and the fraction ``1/1`` two.
+    Only the flagged cells are read in Python, each distinct one once."""
+    raw = _codes(cells)
+    exact = _all(
+        alike, pc.is_valid(cells), _number_held(cells, _member(cells, "number_type"))
+    )
+    rows = _indices(exact)
+    if not len(rows):
+        return raw
+    width = (pc.max(raw).as_py() or 0) + 1
+    read = pc.add(_exact_codes(cells.take(rows)), _int(width))
+    return _dense(pc.replace_with_mask(raw, exact, read))
 
 
 def _per_row(nodes: _Nodes, mask: pa.Array) -> pa.Array:

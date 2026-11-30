@@ -3003,7 +3003,9 @@ extraction's are without fontTools. What proves them:
   the member); fewer than two nodes (`claim_nodes`, `a MatchClaim has at
   least two nodes, this one 1`, and one of none) and a node repeating an
   earlier node of its row, the same timeline, event, start and end
-  (`claim_nodes`, `the node repeats nodes[0]`); a sentinel where it cannot
+  (`claim_nodes`, `the node repeats nodes[0]`), a coordinate compared by
+  its unit, number type and exact value, so that a node whose start and
+  end are written `2/2` and `4/2` repeats one at `1` and `2`; a sentinel where it cannot
   stand (`claim_events`, see the sentinels below); a NOMATCH node with a
   coordinate, a node of a synchronous MatchClaim without a start, a CHUNK
   node without a start, an end without a start, and a synchronous

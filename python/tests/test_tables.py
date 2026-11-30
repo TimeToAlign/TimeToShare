@@ -1284,6 +1284,12 @@ CLAIM_CASES = [
         "the node repeats nodes[0]",
     ),
     (
+        "identical_nodes_respelled",
+        lambda rows: rows[1]["nodes"].append(node("clt_1", "note_2", q(2, 2), q(4, 2))),
+        [("claim_nodes", 1, ("nodes", 2))],
+        "the node repeats nodes[0]",
+    ),
+    (
         "certainty",
         put(1, "certainty", value=1.5),
         [("invalid_certainty", 1, ("certainty",))],
