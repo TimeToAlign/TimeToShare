@@ -3050,17 +3050,16 @@ extraction's are without fontTools. What proves them:
   (`schema_violation`); a Projection whose `projection_of` is null (a
   position a source states without an event of its own) is admitted. A
   Projection standing for an event of `clt_9`, a timeline the manifest
-  lacks, is no problem without the manifest; against the manifest alone it
-  is `unknown_timeline` at `projection_of.timeline_id` (`the manifest has
-  no timeline 'clt_9'`); given the timelines of a package that holds
-  `clt_9` (the manifest's and `clt_9`) it is admitted, since the projected
-  event may lie in another manifest of the package sharing the Projection's
-  timeline; given a package's timelines without `clt_9` it is
-  `unknown_timeline` there again, worded for the package (`no manifest of
-  the package has the timeline 'clt_9'`). Both halves are needed: the
-  first proves a lone manifest refuses what no timeline of it holds, the
-  second that a package's reader, filtering the shared registry for one
-  manifest, does not refuse another manifest's event. A registry's event
+  lacks, is no problem without the manifest nor against the manifest
+  checked alone, since the projected event may lie on a timeline of
+  another manifest sharing the file; given the timelines of a package that
+  holds `clt_9` (the manifest's and `clt_9`) it is admitted; given a
+  package's timelines without `clt_9` it is `unknown_timeline`, worded for
+  the package (`no manifest of the package has the timeline 'clt_9'`),
+  with and without the manifest. Both halves are needed: the first proves
+  a manifest checked alone passes over what may be another manifest's, the
+  second that a package, which knows every manifest, refuses what none
+  holds. A registry's event
   row (its `kind` none of `NON_EVENT_KINDS`) whose `timeline_id`, `unit`,
   `number_type`, `start` or `parse_id` is null, and a row whose `id`
   or `kind` is null (`schema_violation`, `'<column>' is null`, row by row,
@@ -3283,39 +3282,38 @@ extraction's are without fontTools. What proves them:
   `alignment_anchors` gives the table with `(2, 2, null)` exactly the
   anchors and MatchClaim IDs of the table with `(1, 1, null)`. A test
   that refuses one of these cells, or reads it as another value, fails.
-- **Given a manifest, every row is the manifest's.** A file may hold the
-  rows of several manifests of a package. A manifest reads its rows by
-  filtering first (`read_table` with the timelines its resource lists,
-  a MatchClaim kept whole where it belongs to the manifest: two of its
-  timelines listed, or the one timeline all its nodes lie on); the checks
-  themselves pass no row over, so a lone manifest is a package of one.
-  Each timeline a row names that the manifest does not hold is
-  `unknown_timeline` at that row and column, except on a MatchClaim that
-  belongs to the manifest: one the manifest holds at least two distinct
-  timelines of, or the one timeline all its nodes lie on, whose other
-  nodes may lie on timelines another manifest holds. The package fixture
-  `claim_on_three_timelines` (a claim on Bach's `clt_1` and `dpt_1` and
-  Handel's `dpt_2`) proves both sides (`test_packages.py`): read for each
-  manifest, the claim is read for both; against Bach's manifest it has no
-  problem, against Handel's exactly `unknown_timeline` at
-  `nodes[0].timeline_id` (`clt_1`) and `nodes[2].timeline_id` (`dpt_1`).
-  What proves the rule for event rows and two-timeline claims
+- **A manifest checked alone passes over the rows of other timelines.**
+  A file may hold the rows of several manifests that share it, with or
+  without a `package.yaml`. Checked against one manifest, a row or a node
+  on a timeline the manifest does not hold may be another manifest's, so
+  it is passed over: no `unknown_timeline`, and its cells are not compared
+  with any axis of the manifest; every rule of the row itself still holds.
+  That some manifest holds every timeline is the package check's, which
+  only a `package.yaml` listing the manifests runs (below). A manifest
+  reads its rows by filtering first (`read_table` with the timelines its
+  resource lists, a MatchClaim kept whole where it belongs to the
+  manifest: two of its timelines listed, or the one timeline all its nodes
+  lie on). The package fixture `claim_on_three_timelines` (a claim on
+  Bach's `clt_1` and `dpt_1` and Handel's `dpt_2`) proves the reading
+  (`test_packages.py`): read for Bach's manifest the claim is kept whole,
+  its node on `dpt_2` included, and has no problem; read for Handel's it is
+  not kept, and the whole claim checked against Handel's manifest has no
+  problem either. What proves the rule for event rows and claims
   (`test_tables.py`): the inline tables with three rows of foreign
   timelines (`dpt_8`, `dpt_9`), valid otherwise, inserted before, between
-  and after their own rows give against the manifest exactly
-  `unknown_timeline` at rows 0, 3 and 6, at `nodes[0].timeline_id` then
-  `nodes[1].timeline_id` (`the manifest has no timeline 'dpt_8'`, then `'dpt_9'`),
-  and for the registry's event rows at rows 0, 3 and 5, at `timeline_id`;
-  without the manifest, no problem. An event row whose `timeline_id` is
-  `ghost` (row 2) is `unknown_timeline` at `timeline_id` (`the manifest
-  has no timeline 'ghost'`), and no problem without the manifest; a
-  Projection standing for an event of `clt_9` is `unknown_timeline` at
-  `projection_of.timeline_id` against the manifest, and admitted given
-  timelines of the package that hold it (above). A MatchClaim of two
-  nodes with exactly one of their timelines in the manifest (row 4) is
-  `unknown_timeline` at the other node's timeline alone,
-  `nodes[1].timeline_id` (`the manifest has no timeline 'dpt_9'`). A null
-  timeline names no timeline of the manifest: an event row whose
+  and after their own rows, give no problem against the manifest and none
+  without it; the same foreign rows each made faulty in a rule of the row
+  itself (a claim with one node, an event row with a negative duration)
+  are refused at their rows with and without the manifest, so that
+  passing over is no blanket exemption. An event row whose `timeline_id`
+  is `ghost` (row 2) is no problem against the manifest; a Projection
+  standing for an event of `clt_9` is no problem against the manifest
+  alone, and refused given timelines of a package that lack it (above). A
+  MatchClaim of two nodes with exactly one of their timelines in the
+  manifest (row 4) is no problem, and its node on the manifest's timeline
+  is still compared with its axis: moved to seconds on `clt_1`'s quarters
+  it is `axis_mismatch` at that node's `start`. A null timeline names no
+  timeline of the manifest: an event row whose
   `timeline_id` is null (row 1) and a MatchClaim both of whose nodes'
   timelines are null (row 1) are `schema_violation` at each null column
   (`'timeline_id' is null`, `'nodes[0].timeline_id' is null`), with and
@@ -3324,12 +3322,11 @@ extraction's are without fontTools. What proves them:
   their manifest (`test_packages.py`). The comparison with the reference
   (`test_table_checks.py`) holds the rule on every mutated table.
 - **Against a manifest.** Given a manifest (as read from its file), every
-  timeline a cell or a row names exists, a virtual timeline of the
-  manifest included (a claim on `virtual_1` passes against the manifest
-  stating it and is `unknown_timeline` against one without it)
-  (`unknown_timeline`), and every
-  cell, every event row, is in its timeline's own unit and number
-  type (`axis_mismatch`): seconds on a samples timeline and a float on a
+  cell, every event row, on a timeline of the manifest, a virtual timeline
+  included, is in its timeline's own unit and number type
+  (`axis_mismatch`; a claim's samples cell on a seconds `virtual_1` is
+  refused against the manifest stating it and passed over against one
+  without it): seconds on a samples timeline and a float on a
   fraction axis are refused, the same cells and rows without a manifest
   are not. A number type the unit does not admit is no question of the
   manifest: a MatchClaim's `samples` cell as `float` and an event row's
@@ -3638,13 +3635,14 @@ What proves them (`test_packages.py`, needs pyarrow):
   manifests sharing a timeline ID share its event rows, which pass the
   registry check against either manifest given the timelines of both as
   those a Projection may name, and the ID resolves through each; the
-  Projections on `dpt_1` stand for Bach's notes on `clt_1`, so against
-  Handel's manifest alone they are `unknown_timeline` (`the manifest has
-  no timeline 'clt_1'`) and against Bach's they pass;
-  `claim_on_three_timelines`, a MatchClaim on Bach's `clt_1` and `dpt_1`
-  and Handel's `dpt_2`, which belongs to Bach's manifest and not to
-  Handel's, so the package check reports neither `claim_across_manifests`
-  nor Handel's `unknown_timeline` for it; `re_parsable_event`, an `Onset` event row without a
+  Projections on `dpt_1` stand for Bach's notes on `clt_1`, which
+  Handel's manifest checked alone passes over, as Bach's admits them,
+  while given the package's timelines without `clt_1` they are
+  `unknown_timeline` (`no manifest of the package has the timeline
+  'clt_1'`); `claim_on_three_timelines`, a MatchClaim on Bach's `clt_1`
+  and `dpt_1` and Handel's `dpt_2`, which belongs to Bach's manifest and
+  not to Handel's, so the package check reports no
+  `claim_across_manifests` for it; `re_parsable_event`, an `Onset` event row without a
   location, its content only re-parsable from its parse's source;
   `external_location`, the event row of `note_1` whose `location`
   is the absolute URI `https://example.org/events/note_1`, its

@@ -667,7 +667,6 @@ EVENT_TIMELINES = ("timeline_id",)
 """The column naming the timeline a registry's event row lies on."""
 
 
-_NO_TIMELINE = "the manifest has no timeline '{}'"
 _NO_PACKAGE_TIMELINE = "no manifest of the package has the timeline '{}'"
 
 
@@ -678,11 +677,9 @@ def _unknown_problems(
     place: int,
     column: Column,
     mask: pa.Array | None = None,
-    message: str = _NO_TIMELINE,
 ) -> None:
     """A timeline ID that is none of ``known`` (``unknown_timeline``), at
-    ``place`` of its row, among the rows ``mask`` flags where given, worded
-    by ``message`` with the ID in its place."""
+    ``place`` of its row, among the rows ``mask`` flags where given."""
     unknown = _not(pc.is_in(timelines, value_set=known))
     rows = _rows(unknown if mask is None else _all(mask, unknown))
     for row, value in zip(rows, _at(timelines, rows), strict=True):
@@ -693,7 +690,7 @@ def _unknown_problems(
                 "unknown_timeline",
                 row,
                 column,
-                message.format(value),
+                _NO_PACKAGE_TIMELINE.format(value),
             ),
         )
 
@@ -964,10 +961,8 @@ def _claim_problems(
     """The rules of a MatchClaim's nodes, node by node, then of the whole
     MatchClaim and its certainty; ``seen`` as :func:`_mismatched`'s.
 
-    A row holds at least two nodes. Each node, in turn: its timeline is one
-    of the manifest's, where one is given and the MatchClaim does not belong
-    to it (:func:`_belonging`); its event ID is an ID or a
-    sentinel's string; ``NOMATCH_SENTINEL`` stands only on a MatchClaim that
+    A row holds at least two nodes. Each node, in turn: its event ID is an
+    ID or a sentinel's string; ``NOMATCH_SENTINEL`` stands only on a MatchClaim that
     is not synchronous, at most once per timeline, without a name and
     without coordinates; a CHUNK node, on any MatchClaim, and every node of
     a synchronous MatchClaim have a start; an end needs a start; each
@@ -994,20 +989,6 @@ def _claim_problems(
     nomatch = _held(pc.equal(nodes.event, NOMATCH))
     start = pc.is_valid(nodes.start)
     end = pc.is_valid(nodes.end)
-    if manifest is not None:
-        unknown = _all(
-            _not(pc.is_in(nodes.timeline, value_set=manifest.ids)),
-            _not(_belonging(nodes, manifest)),
-        )
-        nodes.add(
-            found,
-            unknown,
-            0,
-            "unknown_timeline",
-            "timeline_id",
-            lambda index, value: _NO_TIMELINE.format(value),
-            nodes.timeline,
-        )
     nodes.add(
         found,
         _malformed(nodes.event, reserved=False),
@@ -1124,14 +1105,6 @@ def _claim_problems(
                 f"the certainty {value} lies outside [0, 1]",
             ),
         )
-
-
-def _belonging(nodes: _Nodes, manifest: _Manifest) -> pa.Array:
-    """Where a node's MatchClaim belongs to the manifest
-    (:func:`_member_rows`). The other nodes of such a MatchClaim may lie on
-    timelines other manifests of a package hold."""
-    rows = _member_rows(nodes.row, nodes.timeline, manifest.ids)
-    return pc.is_in(nodes.row, value_set=rows)
 
 
 def _member_rows(rows: pa.Array, timelines: pa.Array, listed: pa.Array) -> pa.Array:
@@ -1376,18 +1349,15 @@ def match_claim_problems(
     """Every problem of a MatchClaim table, checked against a manifest (as
     read from its file, IDs written ``#``) where one is given.
 
-    A MatchClaim's ID is unique in the table. Given a manifest, a
-    MatchClaim belongs to it where the manifest holds at least two of its
-    distinct timelines, or the one timeline all its nodes lie on; the other
-    nodes of such a MatchClaim may lie on timelines another manifest of the
-    package holds (the package check refuses a timeline no manifest holds).
-    Each node of a MatchClaim that does not belong to the manifest names one
-    of its timelines, else ``unknown_timeline``. A file the manifests of a
-    package share is read for one manifest by filtering first
+    A MatchClaim's ID is unique in the table. Given a manifest, each node's
+    coordinates on a timeline of the manifest lie on its axis; a node on a
+    timeline the manifest does not hold is passed over, since its timeline
+    may be another manifest's. Which manifest a MatchClaim belongs to, and
+    that some manifest holds each of its timelines, is the package check's
+    (:func:`timetoshare.tables.package_problems`). A file several manifests
+    share is read for one manifest by filtering first
     (:func:`timetoshare.tables.read_table` with the timelines its resource
-    lists), which keeps a MatchClaim any of whose nodes' timelines is
-    listed, so that one reaching another manifest without belonging to this
-    one is refused.
+    lists), which keeps the MatchClaims belonging to it.
     An actor holds one belief in a row; against a manifest, actors are
     compared as the IRIs they stand for under its ``@context``, so a compact
     and an absolute IRI of one actor are one actor, else as written."""
@@ -1445,13 +1415,12 @@ def _projection_problems(
     kinds: pa.Array,
     timelines: pa.Array,
     projected: pa.Array | None,
-    message: str,
 ) -> None:
     """A registry row's ``projection_of``: set on a row of the kind
     ``Projection`` alone (place 6); on a Projection row, both members given
     (7 and 8), the event no sentinel (8), on another timeline than the
     Projection's own (9) and, where ``projected`` is given, on one of those
-    timelines (10, worded by ``message``). A null ``projection_of`` is a
+    timelines (10). A null ``projection_of`` is a
     position a source states without an event of its own."""
     source = _array(table, "projection_of")
     present = pc.is_valid(source)
@@ -1521,7 +1490,6 @@ def _projection_problems(
             10,
             ("projection_of", "timeline_id"),
             named,
-            message,
         )
 
 
@@ -1607,19 +1575,18 @@ def registry_problems(
     ``projection_of`` is set on a Projection row alone; where set, it names
     its event by both members, never a sentinel, on another timeline than
     the Projection's own (``invalid_projection_of``).
-    Given a manifest, every event row's timeline is one of it, else
-    ``unknown_timeline``: a registry the manifests of a package share is
-    read for one manifest by filtering first
+    Given a manifest, an event row on one of its timelines lies on that
+    timeline's axis; a row of a timeline the manifest does not hold is
+    passed over, since it may be another manifest's: a registry several
+    manifests share is read for one manifest by filtering first
     (:func:`timetoshare.tables.read_table` with the timelines its Registry
     resource lists). The timeline of a Projection's ``projection_of`` is one
-    of ``projected_timelines``, the timelines of every manifest of the
+    of ``projected_timelines``, the timelines of every manifest of a
     package, else ``unknown_timeline`` (``no manifest of the package has the
-    timeline '<id>'``); where they are not given, one of the manifest's
-    (``the manifest has no timeline '<id>'``), and unchecked without a
-    manifest. A Projection on a timeline the manifests of a package share may
-    stand for an event of another manifest than the one it is read for, so
-    a package's reader gives them. Non-event rows are checked against the
-    manifests by the package check."""
+    timeline '<id>'``); unchecked where they are not given, since the
+    projected event may lie on another manifest's timeline. That some
+    manifest holds every event row's timeline, and the non-event rows, are
+    checked against the manifests by the package check."""
     return _RegistryCheck.problems_of(
         table, manifest, projected_timelines=projected_timelines
     )
@@ -1653,12 +1620,11 @@ class _RegistryCheck(_BatchedCheck):
     ) -> None:
         super().__init__(schema, duplicates=duplicates)
         self._manifest = None if manifest is None else _Manifest(manifest)
-        if projected_timelines is not None:
-            self._projected = pa.array(list(projected_timelines), pa.string())
-            self._message = _NO_PACKAGE_TIMELINE
-        else:
-            self._projected = None if self._manifest is None else self._manifest.ids
-            self._message = _NO_TIMELINE
+        self._projected = (
+            None
+            if projected_timelines is None
+            else pa.array(list(projected_timelines), pa.string())
+        )
         self._axes: dict[Any, tuple[Any, Any]] = {}
         self._elements: list[tuple[pa.Array, pa.Array, pa.Array]] = []
         self._locators: list[tuple[pa.Array, pa.Array]] = []
@@ -1688,15 +1654,9 @@ class _RegistryCheck(_BatchedCheck):
                 )
             )
         timelines = _array(table, "timeline_id")
-        if self._manifest is not None:
-            _unknown_problems(
-                found, self._manifest.ids, timelines, 1, ("timeline_id",), event
-            )
         _event_numbers(found, table, timelines, self._manifest, event, self._axes)
         self._keep_locators(table, event, start)
-        _projection_problems(
-            found, table, kinds, timelines, self._projected, self._message
-        )
+        _projection_problems(found, table, kinds, timelines, self._projected)
 
     def _keep_locators(
         self, table: pa.Table, event: pa.Array, start: pa.Scalar

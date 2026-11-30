@@ -2148,16 +2148,17 @@ The Python package checks the three table types in `timetoshare.tables`
 `parse_problems(table)` and
 `match_claim_problems(table, manifest=None)` list every problem of a
 table; given a manifest (as read from its file, IDs written `#`), they
-also refuse a timeline the manifest does not hold and a position or a
-cell off its timeline's axis. The event a Projection stands for may lie
-on a timeline of another manifest of the package, so its timeline is
-checked against `projected_timelines`, the IDs of the timelines such an
-event may lie on: by default the manifest's own, all a manifest alone
-holds; a manifest of a package is checked, as the package check checks
-it, against the timelines of every manifest of the package. Given a manifest, every row is the manifest's, a
-row of another manifest's timelines included: a file the manifests of a
-package share is read filtered first, by `read_table` with the timelines
-a resource lists ([Packages](#packages)), and then checked; what the
+also refuse a position or a cell off the axis of its timeline in the
+manifest. A row or a node on a timeline the manifest does not hold is
+passed over, since a file may hold the rows of other manifests sharing
+it: it is not compared with the manifest, while every rule of the row
+itself still holds. A file several manifests share is read for one of
+them filtered first, by `read_table` with the timelines a resource lists
+([Packages](#packages)), and then checked. The event a Projection
+stands for may lie on a timeline of another manifest, so its timeline is
+checked only where `projected_timelines` is given, the IDs of the
+timelines of every manifest of a package, as the package check gives
+them. That some manifest holds every timeline a row names, and what the
 tables hold together, a registry row and the content its `location`
 names, is checked by the package check ([Packages](#packages)). Each
 problem is a `TableProblem` of a `code`, a `row`
@@ -2189,7 +2190,6 @@ other row an event row:
 | An ID is empty, holds a control character or is a reserved string | `invalid_id` | `id` | as in the MatchClaim table |
 | An event, MatchClaim or parse ID repeats such an ID of an earlier row | `duplicate_id` | `id` | `the ID '<id>' is given twice` |
 | A manifest element's ID repeats the ID of an earlier element row of the same `location` | `duplicate_id` | `id` | `the ID '<id>' is given twice at '<location>'` |
-| An event row's `timeline_id` names no timeline and no virtual timeline of the manifest | `unknown_timeline` | `timeline_id` | `the manifest has no timeline '<id>'` |
 | An event row's `unit` is none of the format's units, or its `number_type` none of `int`, `float` and `fraction` or one the unit does not admit | `invalid_coordinate` | `unit`, else `number_type` | `'<unit>' is no unit`, `'<number type>' is no number type`, `'<unit>' admits no number type '<number type>'` |
 | An event row's unit and number type are not those of its timeline in the manifest, the axis of its root, or not those of an earlier row of its timeline | `axis_mismatch` | `unit` where the units differ, else `number_type` | an axis message (below) |
 | `start`, then `duration`, is malformed | `invalid_coordinate` | the number | a number's message (below) |
@@ -2199,7 +2199,7 @@ other row an event row:
 | On a Projection row, a member of `projection_of` is null or empty | `invalid_projection_of` | `projection_of.timeline_id`, `projection_of.event_id` | `the projected event has no timeline_id`, `the projected event has no event_id` |
 | `projection_of.event_id` is a reserved string, `NOMATCH_SENTINEL` or `CHUNK_SENTINEL` | `invalid_projection_of` | `projection_of.event_id` | `'<string>' is reserved for a sentinel` |
 | `projection_of.timeline_id` is the Projection's own `timeline_id` | `invalid_projection_of` | `projection_of.timeline_id` | `a Projection stands for an event of another timeline than '<id>'` |
-| `projection_of.timeline_id` is none of `projected_timelines`, or, where none are given, none of the manifest's timelines and virtual timelines (only given a manifest) | `unknown_timeline` | `projection_of.timeline_id` | `no manifest of the package has the timeline '<id>'` given `projected_timelines`, else `the manifest has no timeline '<id>'` |
+| `projection_of.timeline_id` is none of `projected_timelines` (only where they are given) | `unknown_timeline` | `projection_of.timeline_id` | `no manifest of the package has the timeline '<id>'` |
 
 The Parse table:
 
@@ -2228,8 +2228,7 @@ The MatchClaim table:
 | An ID is a reserved string, `NOMATCH_SENTINEL` or `CHUNK_SENTINEL` (in a node's `event_id` such a string is its sentinel) | `invalid_id` | `id` | `'<string>' is reserved for a sentinel` |
 | An ID repeats the ID of an earlier row | `duplicate_id` | `id` | `the ID '<id>' is given twice` |
 | A MatchClaim holds fewer than two nodes | `claim_nodes` | `nodes` | `a MatchClaim has at least two nodes, this one <count>` |
-| Then node by node, in their order: a node's timeline names no timeline and no virtual timeline of the manifest, on a MatchClaim that does not belong to the manifest (one belongs to it where the manifest holds at least two of its distinct timelines, or the one timeline all its nodes lie on; its other nodes may then lie on timelines other manifests of the package hold) | `unknown_timeline` | `nodes[<i>].timeline_id` | `the manifest has no timeline '<id>'` |
-| A node's event ID that is not a reserved string is empty or holds a control character | `invalid_id` | `nodes[<i>].event_id` | `the event ID is empty`, `the event ID '<id>' holds a control character` |
+| Then node by node, in their order: a node's event ID that is not a reserved string is empty or holds a control character | `invalid_id` | `nodes[<i>].event_id` | `the event ID is empty`, `the event ID '<id>' holds a control character` |
 | `NOMATCH_SENTINEL` on a node of a synchronous MatchClaim | `claim_events` | `nodes[<i>].event_id` | `NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous` |
 | A NOMATCH node has a name | `claim_events` | `nodes[<i>].event_name` | `a NOMATCH node has no name` |
 | A second NOMATCH node on one timeline of a MatchClaim that is not synchronous | `claim_events` | the later node's `nodes[<i>].event_id` | `a second NOMATCH node on the timeline '<id>'` |
@@ -2689,8 +2688,7 @@ order:
    manifest, of each MatchClaim table its resources name, in the order
    they first name it, over the rows of the timelines those resources
    list. A problem a package rule already
-   reports at the same file, row and column with the same code, or an
-   `unknown_timeline` on a MatchClaim reaching another manifest, is not
+   reports at the same file, row and column with the same code is not
    repeated.
 
 | Rule | Code | File, path | Message |
@@ -3716,8 +3714,9 @@ else:
   table, the table's
   own first, then row by row, each a `TableProblem` (`code`, `row`,
   `column`, `message`), checked against the manifest's timelines where one
-  is given (a Projection's projected event against `projected_timelines`,
-  the IDs of the timelines it may lie on, by default the manifest's),
+  is given, rows of its other timelines passed over (a Projection's
+  projected event against `projected_timelines`, the IDs of the timelines
+  of every manifest of a package, where given),
   and `check_registry`, `check_parses` and
   `check_match_claims` raise the first as a
   `TableError` ([Checking the tables](#checking-the-tables) gives every

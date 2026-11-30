@@ -11,8 +11,10 @@ string is refused by the package's message of an ID, and so is a projected
 event's ID, by a message written here. The registry is read one row at a
 time: an event row's axis, positions, nulls, scoped ID and locator, and a
 ``projection_of``, set on a Projection's row alone, naming its event by both
-members, no sentinel, on another timeline than the Projection's own and on
-one the manifest (or the package) holds. The helpers the change left as
+members, no sentinel, on another timeline than the Projection's own and,
+where the package's timelines are given, on one of them. Against a
+manifest, a row or node of a timeline the manifest does not hold is passed
+over. The helpers the change left as
 they were (the shape check, the messages, the check of a provenance entry)
 are the package's own, imported; the row loops are this module's. It is no part of the
 package.
@@ -68,18 +70,6 @@ class _Axes:
         self.timelines = (
             None if manifest is None else timelines_by_id(with_bare_ids(manifest))
         )
-
-    def timeline(
-        self, row: int, column: Column, timeline_id: Any
-    ) -> TableProblem | None:
-        if self.timelines is not None and timeline_id not in self.timelines:
-            return TableProblem(
-                "unknown_timeline",
-                row,
-                column,
-                f"the manifest has no timeline '{timeline_id}'",
-            )
-        return None
 
     def expected(self, timeline_id: str) -> tuple[str, str] | None:
         """The axis a timeline's cells must have: the manifest's timeline's,
@@ -226,19 +216,10 @@ def _claim_problems(
         )
     absent: set[str] = set()
     seen: dict[tuple, int] = {}
-    # A MatchClaim belongs to a manifest holding two of its timelines, or the
-    # one timeline of all its nodes; its other nodes may lie outside it.
-    distinct = {node["timeline_id"] for node in nodes} - {None}
-    held = distinct & set(axes.timelines or ())
-    assigned = not (len(held) >= 2 or (len(distinct) == 1 and held))
     for number, node in enumerate(nodes):
         timeline, event = node["timeline_id"], node["event_id"]
         start, end = node["start"], node["end"]
         nomatch = event == NOMATCH_SENTINEL
-        if assigned:
-            problem = axes.timeline(index, ("nodes", number, "timeline_id"), timeline)
-            if problem:
-                yield problem
         if event not in (CHUNK_SENTINEL, NOMATCH_SENTINEL):
             problem = _id_problem(event, "the event ID")
             if problem:
@@ -498,7 +479,7 @@ def registry_problems(
 ) -> list[TableProblem]:
     """Every problem of a registry, checked against a manifest where one is
     given, one row at a time; a Projection's projected timeline checked
-    against ``projected_timelines`` where given, else the manifest's."""
+    against ``projected_timelines`` where given."""
     problems = _schema_problems(table, REGISTRY_SCHEMA)
     if problems:
         return problems
@@ -514,8 +495,6 @@ def registry_problems(
             set(projected_timelines),
             "no manifest of the package has the timeline '{}'",
         )
-    elif axes.timelines is not None:
-        projected = (set(axes.timelines), "the manifest has no timeline '{}'")
     locators: set[tuple[str, tuple[Any, ...]]] = set()
     for index, row in enumerate(rows):
         value = row["id"]
@@ -539,9 +518,6 @@ def registry_problems(
         if row["kind"] in NON_EVENT_KINDS:
             problems.extend(_projection_of(index, row, projected))
             continue
-        problem = axes.timeline(index, ("timeline_id",), row["timeline_id"])
-        if problem:
-            problems.append(problem)
         problems.extend(_projection_numbers(index, row, axes))
         if row["locator"] is not None:
             located = (

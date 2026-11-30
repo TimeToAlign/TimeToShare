@@ -1663,16 +1663,13 @@ def test_a_number_type_the_unit_does_not_admit_needs_no_manifest() -> None:
     assert registry_problems(registry, MANIFEST) == expected
 
 
-def test_an_unknown_timeline_is_refused_only_against_the_manifest() -> None:
+def test_a_node_on_a_timeline_the_manifest_lacks_is_passed_over() -> None:
     table = claims_table(
         changed(CLAIMS, put(3, "nodes", 1, "timeline_id", value="dpt_9"))
     )
     assert match_claim_problems(table) == []
-    assert found(match_claim_problems(table, MANIFEST)) == [
-        ("unknown_timeline", 3, ("nodes", 1, "timeline_id"))
-    ]
-    with pytest.raises(TableError, match="^the manifest has no timeline 'dpt_9'$"):
-        check_match_claims(table, MANIFEST)
+    assert match_claim_problems(table, MANIFEST) == []
+    check_match_claims(table, MANIFEST)
 
 
 def test_a_virtual_timeline_of_the_manifest_is_known() -> None:
@@ -1680,18 +1677,20 @@ def test_a_virtual_timeline_of_the_manifest_is_known() -> None:
         "id": "virtual_1",
         "map": "flow_map_1",
         "timeline": "dpt_1",
-        "unit": "samples",
-        "number_type": "int",
-        "length": 705600,
+        "unit": "seconds",
+        "number_type": "float",
+        "length": 16.0,
     }
     manifest = with_file_ids(with_bare_ids(MANIFEST) | {"virtual_timelines": [virtual]})
     table = claims_table(
-        changed(CLAIMS, put(1, "nodes", 1, "timeline_id", value="virtual_1"))
+        changed(CLAIMS, put(0, "nodes", 1, "timeline_id", value="virtual_1"))
     )
-    assert match_claim_problems(table, manifest) == []
-    assert found(match_claim_problems(table, MANIFEST)) == [
-        ("unknown_timeline", 1, ("nodes", 1, "timeline_id"))
-    ]
+    problems = match_claim_problems(table, manifest)
+    assert found(problems) == [("axis_mismatch", 0, ("nodes", 1, "start"))]
+    assert problems[0].message == (
+        "a coordinate in samples (int) on the timeline 'virtual_1' in seconds (float)"
+    )
+    assert match_claim_problems(table, MANIFEST) == []
 
 
 def test_a_row_stating_no_provenance_is_admitted() -> None:
@@ -1849,18 +1848,17 @@ def test_a_joined_string_is_no_projected_event() -> None:
 
 
 def test_a_projected_event_of_another_manifest_is_the_packages_alone() -> None:
-    # A lone manifest refuses a projected event of a timeline it lacks; a
-    # package's reader, giving every manifest's timelines, admits one of
-    # another manifest's and refuses one that no manifest holds.
+    # A manifest checked alone passes over a projected event of a timeline
+    # it lacks, which may be another manifest's; a package's reader, giving
+    # every manifest's timelines, admits one of another manifest's and
+    # refuses one that no manifest holds.
     rows = changed(REGISTRY, put(0, "projection_of", "timeline_id", value="clt_9"))
     table = registry_table(rows)
     assert REGISTRY[0]["kind"] == "Projection"
     assert registry_problems(table) == []
     refused = [("unknown_timeline", 0, ("projection_of", "timeline_id"))]
-    assert found(registry_problems(table, MANIFEST)) == refused
-    with pytest.raises(TableError) as error:
-        check_registry(table, MANIFEST)
-    assert str(error.value) == "the manifest has no timeline 'clt_9'"
+    assert registry_problems(table, MANIFEST) == []
+    check_registry(table, MANIFEST)
     package = ("clt_1", "dpt_1", "clt_9")
     assert registry_problems(table, MANIFEST, projected_timelines=package) == []
     check_registry(table, MANIFEST, projected_timelines=package)
@@ -2192,16 +2190,11 @@ def test_non_event_rows_are_not_checked_against_the_manifest() -> None:
     assert registry_problems(registry_table(rows), MANIFEST) == []
 
 
-def test_an_event_row_on_an_unknown_timeline_is_refused_only_against_the_manifest() -> (
-    None
-):
+def test_an_event_row_on_a_timeline_the_manifest_lacks_is_passed_over() -> None:
     table = registry_table(changed(REGISTRY, put(2, "timeline_id", value="ghost")))
     assert registry_problems(table) == []
-    assert found(registry_problems(table, MANIFEST)) == [
-        ("unknown_timeline", 2, ("timeline_id",))
-    ]
-    with pytest.raises(TableError, match="^the manifest has no timeline 'ghost'$"):
-        check_registry(table, MANIFEST)
+    assert registry_problems(table, MANIFEST) == []
+    check_registry(table, MANIFEST)
 
 
 # The Parse table
@@ -2714,35 +2707,45 @@ def _interleaved(own: list[dict], foreign: list[dict]) -> list[dict]:
     return [foreign[0], own[0], own[1], foreign[1], *own[2:], foreign[2]]
 
 
-def test_the_rows_of_other_manifests_are_unknown_timelines() -> None:
+def test_the_rows_of_other_manifests_are_passed_over() -> None:
     foreign = [_foreign_claim(f"claim_{n}") for n in (7, 8, 9)]
     claims = claims_table(_interleaved(CLAIMS, foreign))
-    problems = match_claim_problems(claims, MANIFEST)
-    assert found(problems) == [
-        ("unknown_timeline", row, ("nodes", node, "timeline_id"))
-        for row in (0, 3, 6)
-        for node in (0, 1)
-    ]
-    assert [problem.message for problem in problems[:2]] == [
-        "the manifest has no timeline 'dpt_8'",
-        "the manifest has no timeline 'dpt_9'",
-    ]
+    assert match_claim_problems(claims, MANIFEST) == []
     assert match_claim_problems(claims) == []
     foreign = [_foreign_event(f"projection_{n}") for n in (7, 8, 9)]
     registry = registry_table(_interleaved(EVENTS, foreign))
-    problems = registry_problems(registry, MANIFEST)
-    assert found(problems) == [
-        ("unknown_timeline", row, ("timeline_id",)) for row in (0, 3, 5)
-    ]
-    assert problems[0].message == "the manifest has no timeline 'dpt_9'"
+    assert registry_problems(registry, MANIFEST) == []
     assert registry_problems(registry) == []
 
 
-def test_a_claim_half_in_the_manifest_is_refused_at_its_other_side() -> None:
+def test_a_passed_over_row_still_keeps_the_rules_of_a_row() -> None:
+    # Passing over spares a row its timeline, not the rules of the row itself.
+    lone = _foreign_claim("claim_8")
+    lone["nodes"] = lone["nodes"][:1]
+    foreign = [_foreign_claim("claim_7"), lone, _foreign_claim("claim_9")]
+    claims = claims_table(_interleaved(CLAIMS, foreign))
+    for manifest in (MANIFEST, None):
+        assert found(match_claim_problems(claims, manifest)) == [
+            ("claim_nodes", 3, ("nodes",))
+        ]
+    foreign = [_foreign_event(f"projection_{n}") for n in (7, 8, 9)]
+    foreign[1]["duration"] = number(smp(-1))
+    registry = registry_table(_interleaved(EVENTS, foreign))
+    for manifest in (MANIFEST, None):
+        assert found(registry_problems(registry, manifest)) == [
+            ("invalid_duration", 3, ("duration",))
+        ]
+
+
+def test_a_claim_half_in_the_manifest_keeps_its_own_side_on_the_axis() -> None:
     rows = [*CLAIMS, _foreign_claim("claim_9", first="clt_1")]
+    assert match_claim_problems(claims_table(rows), MANIFEST) == []
+    rows[4]["nodes"][0]["start"] = sec(0.0)
     problems = match_claim_problems(claims_table(rows), MANIFEST)
-    assert found(problems) == [("unknown_timeline", 4, ("nodes", 1, "timeline_id"))]
-    assert problems[0].message == "the manifest has no timeline 'dpt_9'"
+    assert found(problems) == [("axis_mismatch", 4, ("nodes", 0, "start"))]
+    assert problems[0].message == (
+        "a coordinate in seconds (float) on the timeline 'clt_1' in quarters (fraction)"
+    )
 
 
 def test_a_null_timeline_is_refused_with_a_manifest() -> None:

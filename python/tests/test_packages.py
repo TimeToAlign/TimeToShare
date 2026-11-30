@@ -723,8 +723,9 @@ def test_a_claim_belongs_to_a_manifest_holding_two_of_its_timelines() -> None:
     # claim_6 lies on clt_1 and dpt_1 (Bach's) and dpt_2 (Handel's). Read for
     # Bach's manifest it is kept whole, its node on dpt_2 included, and is
     # no problem there; read for Handel's, which holds one of its timelines,
-    # it is not kept. Checked against Handel's manifest, its two other nodes
-    # name timelines Handel's manifest lacks.
+    # it is not kept. Checked whole against Handel's manifest alone, its two
+    # other nodes lie on timelines Handel's manifest lacks and are passed
+    # over.
     directory = package_fixture_path("acceptances", "claim_on_three_timelines")
     tables = directory / "tables/MatchClaim"
     read = {}
@@ -742,22 +743,7 @@ def test_a_claim_belongs_to_a_manifest_holding_two_of_its_timelines() -> None:
     assert "claim_6" not in read["handel.tts.yaml"].column("id").to_pylist()
     whole = read_table(tables)
     claim = whole.filter(pc.equal(whole["id"], "claim_6"))
-    found = [
-        (problem.code, problem.column, problem.message)
-        for problem in match_claim_problems(claim, _read(directory / "handel.tts.yaml"))
-    ]
-    assert found == [
-        (
-            "unknown_timeline",
-            ("nodes", 0, "timeline_id"),
-            "the manifest has no timeline 'clt_1'",
-        ),
-        (
-            "unknown_timeline",
-            ("nodes", 2, "timeline_id"),
-            "the manifest has no timeline 'dpt_1'",
-        ),
-    ]
+    assert match_claim_problems(claim, _read(directory / "handel.tts.yaml")) == []
 
 
 def test_an_external_table_entry_changes_no_read() -> None:
@@ -831,13 +817,18 @@ def test_a_shared_timeline_keeps_its_event_rows_in_both_manifests() -> None:
             "projection_9",
         ]
         check_registry(table, _read(directory / name), projected_timelines=package)
-    # The Projections on dpt_1 stand for Bach's notes on clt_1: read for
-    # Handel without the package's timelines, they name a timeline Handel's
-    # manifest lacks.
+    # The Projections on dpt_1 stand for Bach's notes on clt_1: Handel's
+    # manifest checked alone passes them over, and a package without clt_1
+    # refuses them.
     check_registry(table, _read(directory / "bach.tts.yaml"))
+    check_registry(table, _read(directory / "handel.tts.yaml"))
     with pytest.raises(TableError) as error:
-        check_registry(table, _read(directory / "handel.tts.yaml"))
-    assert str(error.value) == "the manifest has no timeline 'clt_1'"
+        check_registry(
+            table,
+            _read(directory / "handel.tts.yaml"),
+            projected_timelines=["dpt_1", "clt_2", "dpt_2"],
+        )
+    assert str(error.value) == "no manifest of the package has the timeline 'clt_1'"
 
 
 def test_every_rejection_is_stated() -> None:

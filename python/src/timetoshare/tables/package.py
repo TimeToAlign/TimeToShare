@@ -684,9 +684,7 @@ def package_problems(path: str | os.PathLike[str]) -> list[PackageProblem]:
     batch in the columns its type declares, never a whole table at once,
     and a MatchClaim table once for every manifest checking it. Each problem
     is placed in its file and row; a problem a package rule already reports
-    at the same file, row and column with the same code, or an
-    ``unknown_timeline`` on a MatchClaim reaching another manifest, is not
-    repeated.
+    at the same file, row and column with the same code is not repeated.
 
     Raises:
         FileNotFoundError: If ``path`` is no file.
@@ -1943,11 +1941,7 @@ class _Check:
     def _across(self, claims: pa.Table, nodes: pa.Table) -> None:
         """A MatchClaim each of whose nodes lies on a timeline some manifest
         of the package holds, but which belongs to no manifest
-        (:meth:`_claim_manifests`). A manifest's table check may report a
-        node of a MatchClaim on a timeline outside it (``unknown_timeline``);
-        that is not repeated for a MatchClaim reported here, nor for one
-        belonging to a manifest, whose nodes may lie on timelines other
-        manifests hold."""
+        (:meth:`_claim_manifests`)."""
         timelines = _array(nodes, "timeline_id")
         unheld = pc.invert(pc.is_valid(self._owners(timelines)))
         claim = _array(nodes, "claim")
@@ -1975,10 +1969,6 @@ class _Check:
             )
 
         self._add_rows("claim_across_manifests", placed, across, "nodes", message)
-        self.settled = {
-            (row["file"], row["row"])
-            for row in claims.filter(pc.or_(across, belongs)).to_pylist()
-        }
 
     # The table checks.
 
@@ -2159,7 +2149,6 @@ class _Check:
         """Put each problem of a table check in its file and row, ``located``
         giving the file (an index of :attr:`names`) and the row in the file of
         a row of the table checked, unless a package rule reports it already."""
-        settled = {(self.names[file], row) for file, row in self.settled}
         for problem in checked:
             if problem.row is None:
                 file, row = entry.url, None
@@ -2167,8 +2156,6 @@ class _Check:
                 number, row = located(problem.row)
                 file = self.names[number]
             if (problem.code, file, row, problem.column) in self.package:
-                continue
-            if problem.code == "unknown_timeline" and (file, row) in settled:
                 continue
             placed = PackageProblem(
                 problem.code, file, row, problem.column, problem.message
