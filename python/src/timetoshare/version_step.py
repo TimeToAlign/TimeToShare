@@ -56,7 +56,7 @@ import subprocess
 import tempfile
 from collections import Counter
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from functools import cache
 from pathlib import Path, PurePosixPath
@@ -1223,15 +1223,18 @@ class _Registry:
 
     root: str
     namers: list[_Namer]
+    _listing: dict[Any, list[_Namer]] | None = field(default=None, repr=False)
 
     def owners(self, timeline: Any) -> list[_Namer]:
         """The manifests whose Registry resource lists ``timeline``, else the
         ``package.yaml``, else the first document naming the registry."""
-        listed = [
-            namer
-            for namer in self.namers
-            if namer.timelines is not None and timeline in namer.timelines
-        ]
+        if self._listing is None:
+            # Built once the namers are complete, at the first question.
+            self._listing = {}
+            for namer in self.namers:
+                for listed_timeline in namer.timelines or ():
+                    self._listing.setdefault(listed_timeline, []).append(namer)
+        listed = self._listing.get(timeline, [])
         if listed:
             return listed
         packages = [namer for namer in self.namers if namer.timelines is None]
