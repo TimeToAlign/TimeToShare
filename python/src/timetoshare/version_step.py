@@ -1735,9 +1735,11 @@ def tree_step(old_root: Path, new_root: Path) -> StepReport:
     one tree and cannot be read in the other gives ``unreadable_manifest``,
     undetermined, never a removal or an addition. For a resource of the type
     ``MatchClaim`` in both states whose file's bytes
-    differ, the rows are compared by their ``id``, which needs pyarrow;
-    without it, or for a table of any other type, the change is
-    undetermined.
+    differ, the rows are compared by their ``id``, which needs pyarrow,
+    whatever table type the file's metadata states; their cells compare as
+    written (a float by its value and sign, NaN equal to NaN, cells of two
+    Arrow types by their values). Without pyarrow, or for a table of any
+    other type, the change is undetermined.
 
     A registry, the table of the type ``Registry`` that a ``package.yaml``
     lists or a manifest's resource names (a file or a folder of parts), is
@@ -1749,7 +1751,10 @@ def tree_step(old_root: Path, new_root: Path) -> StepReport:
     tables they are derived from are. A finding lies at each manifest whose
     Registry resource lists the row's timeline, else at the
     ``package.yaml`` listing the registry. Rows are paired by their first
-    occurrence of an ``id``; a row without one is not compared.
+    occurrence of an ``id``; a row without one is not compared. A
+    registry's cells compare as Arrow compares them: NaN differs from NaN,
+    -0.0 equals 0.0, and cells of two Arrow types compare by value where
+    Arrow casts one type to the other.
 
     Args:
         old_root: The directory of the earlier state; a missing directory is
