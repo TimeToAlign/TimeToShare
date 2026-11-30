@@ -3229,11 +3229,11 @@ extraction's are without fontTools. What proves them:
   `the CHUNK node nodes[0] has no start`, never also `a node of a
   synchronous MatchClaim has a start` (one problem per cell); a CHUNK node
   without a start beside an event node gives exactly that problem at its
-  own `start`. On a claim that is not synchronous, the CHUNK node without
-  a start gives `the CHUNK node nodes[1] has no start` at `nodes[1].start`;
-  that test compares only the problems at that path, because whether CHUNK
-  may stand on such a claim at all is no rule yet, and no test asserts
-  either outcome of it.
+  own `start`. **CHUNK stands on any claim**: a CHUNK node with its start
+  on a claim that is not synchronous is admitted, with and without the
+  manifest (`chunk_not_synchronous`); the same node without a start gives
+  exactly one problem, `the CHUNK node nodes[1] has no start` at
+  `nodes[1].start`.
 - **A fraction in any terms is its value.** No check asks a fraction
   cell for lowest terms: an unreduced fraction is read, and it is the
   same value as its reduced form wherever cells are compared. The
@@ -3252,10 +3252,16 @@ extraction's are without fontTools. What proves them:
   a MatchClaim kept where any of its nodes' timelines is listed); the checks
   themselves pass no row over, so a lone manifest is a package of one.
   Each timeline a row names that the manifest does not hold is
-  `unknown_timeline` at that row and column; for a MatchClaim this holds
-  where its nodes lie on two timelines (or one), while one on three or
-  more is not yet assigned to manifests and no test states either way
-  what the check gives for it. What proves it
+  `unknown_timeline` at that row and column, except on a MatchClaim that
+  belongs to the manifest: one the manifest holds at least two distinct
+  timelines of, or the one timeline all its nodes lie on, whose other
+  nodes may lie on timelines another manifest holds. The package fixture
+  `claim_on_three_timelines` (a claim on Bach's `clt_1` and `dpt_1` and
+  Handel's `dpt_2`) proves both sides (`test_packages.py`): read for each
+  manifest, the claim is read for both; against Bach's manifest it has no
+  problem, against Handel's exactly `unknown_timeline` at
+  `nodes[0].timeline_id` (`clt_1`) and `nodes[2].timeline_id` (`dpt_1`).
+  What proves the rule for event rows and two-timeline claims
   (`test_tables.py`): the inline tables with three rows of foreign
   timelines (`dpt_8`, `dpt_9`), valid otherwise, inserted before, between
   and after their own rows give against the manifest exactly
@@ -3322,10 +3328,14 @@ extraction's are without fontTools. What proves them:
   claim written as three two-node claims gives, so that a reader that
   pairs only the first two nodes, or the first node with the others,
   fails; an interval claim gives the anchor of its starts and the anchor
-  of its ends, never a start with an end; of two nodes on one timeline (a
-  repeat), each pairs with the node of the other timeline, and the three
-  coordinates are one potential MatchStamp (whether the two nodes on one
-  timeline give an anchor between them is not asserted);
+  of its ends, never a start with an end; two nodes on one timeline (a
+  repeat) give an anchor between them, so the claim of nodes at `a` 1,
+  `a` 9 and `b` 4 gives exactly the three anchors `(a 1, a 9)`,
+  `(a 1, b 4)`, `(a 9, b 4)` and one potential MatchStamp; **no anchor is
+  dropped as a duplicate**: a claim of two events at `a` 1 and one at
+  `b` 4 gives `(a 1, a 1)` once and `(a 1, b 4)` twice, and with a second
+  claim stating `(a 1, b 4)` that anchor names `claim_1`, `claim_1`,
+  `claim_2`, so a reader that keeps a set of anchors fails;
   a claim that is not synchronous gives no anchor, whether its nodes hold
   coordinates, hold none, or are NOMATCH.
 - **The derivation is checked against values written by hand.** The
@@ -3589,7 +3599,11 @@ What proves them (`test_packages.py`, needs pyarrow):
   those a Projection may name, and the ID resolves through each; the
   Projections on `dpt_1` stand for Bach's notes on `clt_1`, so against
   Handel's manifest alone they are `unknown_timeline` (`the manifest has
-  no timeline 'clt_1'`) and against Bach's they pass; `re_parsable_event`, an `Onset` event row without a
+  no timeline 'clt_1'`) and against Bach's they pass;
+  `claim_on_three_timelines`, a MatchClaim on Bach's `clt_1` and `dpt_1`
+  and Handel's `dpt_2`, which belongs to Bach's manifest and not to
+  Handel's, so the package check reports neither `claim_across_manifests`
+  nor Handel's `unknown_timeline` for it; `re_parsable_event`, an `Onset` event row without a
   location, its content only re-parsable from its parse's source;
   `external_location`, the event row of `note_1` whose `location`
   is the absolute URI `https://example.org/events/note_1`, its
@@ -3616,6 +3630,7 @@ What proves them (`test_packages.py`, needs pyarrow):
 | --- | --- | --- |
 | `row_of_no_manifest` | `unknown_timeline` | `registry.parquet`, 33, `[timeline_id]` |
 | `claim_across_manifests` | `claim_across_manifests` | `tables/MatchClaim/part_a.parquet`, 2, `[nodes]` |
+| `claim_across_three_manifests` | `claim_across_manifests` | `tables/MatchClaim/part_a.parquet`, 5, `[nodes]` |
 | `claim_of_one_node` | `claim_nodes` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes]` |
 | `claim_repeating_a_node` | `claim_nodes` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes, 2]` |
 | `second_nomatch_on_a_timeline` | `claim_events`, then `claim_nodes` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes, 2, event_id]`, then `[nodes, 2]` |

@@ -2016,6 +2016,8 @@ gives their codes and messages):
   or more NOMATCH nodes, at most one on each timeline, and at least one
   node holding an event or a CHUNK coordinate. Its event nodes may hold
   coordinates; a NOMATCH node holds none.
+- A CHUNK node stands on any MatchClaim, synchronous or not, and always
+  has a `start`: it is a position, and without one it states nothing.
 - A NOMATCH node has no name: its `event_name` is null. A CHUNK node may
   carry one, the name of the position it states.
 - An `end` comes only with a `start`.
@@ -2210,7 +2212,7 @@ The MatchClaim table:
 | An ID is a reserved string, `NOMATCH_SENTINEL` or `CHUNK_SENTINEL` (in a node's `event_id` such a string is its sentinel) | `invalid_id` | `id` | `'<string>' is reserved for a sentinel` |
 | An ID repeats the ID of an earlier row | `duplicate_id` | `id` | `the ID '<id>' is given twice` |
 | A MatchClaim holds fewer than two nodes | `claim_nodes` | `nodes` | `a MatchClaim has at least two nodes, this one <count>` |
-| Then node by node, in their order: a node's timeline names no timeline and no virtual timeline of the manifest, on a MatchClaim whose nodes lie on two timelines (or one); a MatchClaim on three or more is not yet assigned to manifests, and this rule checks nothing of it | `unknown_timeline` | `nodes[<i>].timeline_id` | `the manifest has no timeline '<id>'` |
+| Then node by node, in their order: a node's timeline names no timeline and no virtual timeline of the manifest, on a MatchClaim that does not belong to the manifest (one belongs to it where the manifest holds at least two of its distinct timelines, or the one timeline all its nodes lie on; its other nodes may then lie on timelines other manifests of the package hold) | `unknown_timeline` | `nodes[<i>].timeline_id` | `the manifest has no timeline '<id>'` |
 | A node's event ID that is not a reserved string is empty or holds a control character | `invalid_id` | `nodes[<i>].event_id` | `the event ID is empty`, `the event ID '<id>' holds a control character` |
 | `NOMATCH_SENTINEL` on a node of a synchronous MatchClaim | `claim_events` | `nodes[<i>].event_id` | `NOMATCH_SENTINEL stands only on a MatchClaim that is not synchronous` |
 | A NOMATCH node has a name | `claim_events` | `nodes[<i>].event_name` | `a NOMATCH node has no name` |
@@ -2365,10 +2367,15 @@ open:
   its manifest only ([Identity](#identity)), so two manifests of a
   package may hold a timeline of one ID, such as two layers stating the
   same score; they then share that timeline's event rows, and each is
-  checked against them on its own axis. A MatchClaim whose nodes lie on
-  two timelines belongs to every manifest holding both. Claims on three or
-  more timelines are not yet assigned to manifests: the check states and
-  refuses nothing about which manifests they belong to.
+  checked against them on its own axis.
+- **A MatchClaim belongs to every manifest holding two of its
+  timelines.** A MatchClaim belongs to each manifest of the package that
+  holds at least two of its distinct timelines, whatever its number of
+  timelines; one whose nodes all lie on one timeline belongs to each
+  manifest holding that timeline. Its other nodes may lie on timelines
+  other manifests hold: a claim on a score and a take of one manifest and
+  a take of another belongs to the first. A MatchClaim no manifest holds
+  two timelines of belongs to none and is refused.
 - **A file's metadata** states its type (`timetoshare:type`, such as
   `Registry`) and its format version (`timetoshare:version`). Nothing
   else of a file's metadata is read.
@@ -2696,7 +2703,7 @@ order:
 | A row of a pre-parsed table has an `id` no event row of the table's type has | `unregistered_id` | that table's file and row, `id` | `no event row of the type <type> in the registry has the ID '<id>'` |
 | A Projection row's `projection_of` names a timeline no manifest holds | `unknown_timeline` | the registry's row, `projection_of.timeline_id` | `no manifest of the package has the timeline '<id>'` |
 | A non-event row stands for nothing a manifest element, a MatchClaim or a parse gives at its `location`, or repeats an earlier non-event row there; its `kind` or `timeline_id` differs from what they give; or a row they give is missing, one problem per row | `stale_non_event_row` | the registry's file holding the row, at that row, or the registry itself for a missing row, row `None`; `id` for an extra or a missing row, else the differing column | `the registry holds the non-event row of the ID '<id>' at '<location>', which no manifest or table holds there`, `the non-event row of the ID '<id>' at '<location>' has the <column> <value>, not <value>`, `the registry lacks the non-event row of the ID '<id>' at '<location>'` |
-| A MatchClaim's nodes lie on two timelines, each held by a manifest of the package, but no one manifest holds both (the rule covers claims on two timelines; claims on more are not yet assigned to manifests by the check) | `claim_across_manifests` | the row, `nodes` | `no manifest of the package holds every timeline of the MatchClaim: '<id>', '<id>'` (each timeline once, in the order of the nodes) |
+| Each of a MatchClaim's nodes lies on a timeline a manifest of the package holds, but no one manifest holds two of its timelines (nor, for a MatchClaim whose nodes all lie on one timeline, that timeline) | `claim_across_manifests` | the row, `nodes` | `no manifest of the package holds two of the timelines of the MatchClaim: '<id>', '<id>'` (each timeline once, in the order of the nodes) |
 
 In the message of a differing non-event row, each `<value>` is written as
 Python's `repr` writes it: a string in single quotes, a missing value

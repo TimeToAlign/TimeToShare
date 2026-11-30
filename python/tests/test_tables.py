@@ -1403,6 +1403,10 @@ def _conceptual_coordinates(rows: list[dict]) -> None:
     rows[3]["nodes"][1]["start"] = smp(132300)
 
 
+def _chunk_not_synchronous(rows: list[dict]) -> None:
+    rows[3]["nodes"][1].update(event_id=CHUNK, start=smp(132300))
+
+
 def _repeat_on_a_timeline(rows: list[dict]) -> None:
     rows[1]["nodes"].append(node("clt_1", "note_5", q(1), q(3, 2)))
 
@@ -1419,6 +1423,7 @@ ADMITTED_CASES = [
         _nodes_of(0, event_id=CHUNK, event_name="downbeat 3"),
     ),
     ("chunk_both_named_interval", _nodes_of(1, event_id=CHUNK, event_name="")),
+    ("chunk_not_synchronous", _chunk_not_synchronous),
     ("nomatch_a", _nomatch_first()),
     ("three_nodes", _third_node),
     ("repeat_synchronous", _repeat_on_a_timeline),
@@ -1429,7 +1434,8 @@ ADMITTED_CASES = [
 ]
 """Rows the format admits, each one change of the inline table: CHUNK on
 either node and on both of a synchronous instant and interval, a CHUNK node
-with a name (the empty name too), a NOMATCH on the first node (the inline
+with a name (the empty name too), a CHUNK node with its start on a claim
+that is not synchronous, a NOMATCH on the first node (the inline
 table's NOMATCH stands on the second), a third node, two nodes on one
 timeline (a repeat) of a synchronous and of a conceptual claim, coordinates
 on the event nodes of a claim that is not synchronous, and a node's parse."""
@@ -1466,23 +1472,16 @@ def test_each_claim_rule(
 
 
 def test_a_chunk_node_without_a_start_on_a_claim_that_is_not_synchronous() -> None:
-    """A CHUNK node states a position: without a start it is refused on a
-    claim that is not synchronous too. Only the problems at the node's
-    ``start`` are compared; whether CHUNK stands on such a claim at all is
-    no rule of this test."""
+    """A CHUNK node states a position: it stands on a claim that is not
+    synchronous (``chunk_not_synchronous`` above), but without a start it
+    is refused there too, its one problem."""
     table = claims_table(changed(CLAIMS, put(3, "nodes", 1, "event_id", value=CHUNK)))
-    at_start = [
-        problem
-        for problem in found(match_claim_problems(table, MANIFEST))
-        if problem[2] == ("nodes", 1, "start")
+    assert found(match_claim_problems(table, MANIFEST)) == [
+        ("claim_anchors", 3, ("nodes", 1, "start"))
     ]
-    assert at_start == [("claim_anchors", 3, ("nodes", 1, "start"))]
-    messages = [
-        problem.message
-        for problem in match_claim_problems(table)
-        if problem.column == ("nodes", 1, "start")
+    assert [problem.message for problem in match_claim_problems(table)] == [
+        "the CHUNK node nodes[1] has no start"
     ]
-    assert messages == ["the CHUNK node nodes[1] has no start"]
 
 
 def _every_cell_of(

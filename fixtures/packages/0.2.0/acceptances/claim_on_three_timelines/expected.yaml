@@ -1,2 +1,2 @@
 problems: []
-reason: "A MatchClaim joins Bach's score and performance with Handel's performance: it belongs to Bach's manifest, which holds two of its timelines, and to Handel's not, which holds one; its node on Handel's timeline is no problem of either manifest."
+reason: "A MatchClaim joins Bach's score and performance with Handel's performance: it belongs to Bach's manifest, which holds two of its timelines, and not to Handel's, which holds one; the package check finds no problem."

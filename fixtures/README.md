@@ -651,6 +651,7 @@ resolutions of some IDs:
 | --- | --- |
 | `external_location` | the content of Bach's `note_1` lies outside the package: its `location` is the absolute URI `https://example.org/events/note_1`, which the package check does not follow, and the pre-parsed tables hold no row of it; it resolves through Bach's manifest with that location |
 | `recording_resource` | Bach's manifest names a recording in the folder `bach/` (`Audio`, `bach/recording.flac`, `audio/flac`), a resource naming no table, which `package.yaml` does not list; the registry holds a non-event row of the resource |
+| `claim_on_three_timelines` | a MatchClaim between Bach's score, CHUNK on Bach's performance and Handel's performance: it belongs to Bach's manifest, which holds two of its timelines, and not to Handel's, which holds one; the package check finds no problem |
 | `timeline_in_two_manifests` | Handel's manifest holds a timeline `dpt_1`, as Bach's does, and keeps its event rows too; `dpt_1` resolves through each manifest to its own element, and through the package root to both, and Bach's `projection_1` resolves through Handel's manifest |
 | `re_parsable_event` | an onset of Bach's parse, `onset_9`, has no pre-parsed content: its `location` is null, its content re-parsable from the parse's source file; it resolves through Bach's manifest with the location `None` |
 | `registry_in_parts` | the registry is the folder `registry/` of two parts, named so by `package.yaml` and both manifests: `part_a.parquet` holds the non-event rows, `part_b.parquet` the event rows; read as one table, every resource reads the rows it reads in the shared package, and every ID resolves as there |
@@ -665,6 +666,7 @@ order (`code`, `file` from the package's root, `row` in that file or null,
 | --- | --- | --- |
 | `row_of_no_manifest` | an event row on `dpt_9`, which no manifest holds | `unknown_timeline` |
 | `claim_across_manifests` | a MatchClaim between Bach's score and Handel's performance | `claim_across_manifests` |
+| `claim_across_three_manifests` | a third manifest, Corelli's, holding a performance `dpt_3`, and a MatchClaim between Bach's score, Handel's performance and CHUNK on Corelli's: no manifest holds two of its timelines | `claim_across_manifests` |
 | `column_in_two_types` | a further column `stem`, an integer in one file of the table of score notes and a string in the other | `column_type_mismatch` |
 | `version_mismatch` | a file declares the version 0.1.0 | `version_mismatch` |
 | `resource_naming_no_table` | a resource names a folder of `Box` events `package.yaml` does not list | `unknown_table` |
