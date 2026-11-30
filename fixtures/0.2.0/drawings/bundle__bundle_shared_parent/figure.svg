@@ -30,10 +30,10 @@
 <line data-id="recapitulation_second" x1="1110.1938" y1="77.5859" x2="1305.6938" y2="77.5859" stroke="#00CC00" stroke-width="3"/>
 <circle data-id="recapitulation_second" cx="1110.1938" cy="77.5859" r="3" fill="#00CC00"/>
 <polygon data-id="recapitulation_second" points="1305.6938,77.5859 1310.1938,73.9859 1314.6938,77.5859 1310.1938,81.1859" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="exposition_second" data-part="start" x1="494.8037" y1="110.5625" x2="494.8037" y2="126.5625" stroke="#000000" stroke-width="1"/>
-<line data-id="recapitulation_first_2" data-part="start" x1="1010.1938" y1="69.5859" x2="1010.1938" y2="85.5859" stroke="#000000" stroke-width="1"/>
-<line data-id="recapitulation_second" data-part="start" x1="1110.1938" y1="110.5625" x2="1110.1938" y2="126.5625" stroke="#000000" stroke-width="1"/>
-<line data-id="recapitulation_second_2" data-part="start" x1="1210.1938" y1="69.5859" x2="1210.1938" y2="85.5859" stroke="#000000" stroke-width="1"/>
+<line data-id="exposition_second" data-part="start" x1="494.8037" y1="113.0625" x2="494.8037" y2="117.0625" stroke="#B0B0B0" stroke-width="1"/>
+<line data-id="recapitulation_first_2" data-part="start" x1="1010.1938" y1="72.0859" x2="1010.1938" y2="76.0859" stroke="#B0B0B0" stroke-width="1"/>
+<line data-id="recapitulation_second" data-part="start" x1="1110.1938" y1="113.0625" x2="1110.1938" y2="117.0625" stroke="#B0B0B0" stroke-width="1"/>
+<line data-id="recapitulation_second_2" data-part="start" x1="1210.1938" y1="72.0859" x2="1210.1938" y2="76.0859" stroke="#B0B0B0" stroke-width="1"/>
 <polygon data-id="timestamp_1" points="294.8037,120.0625 291.8037,133.0625 297.8037,133.0625" fill="#000000"/>
 <polygon data-id="timestamp_2" points="694.8037,120.0625 691.8037,133.0625 697.8037,133.0625" fill="#000000"/>
 <polygon data-id="timestamp_5" points="910.1938,120.0625 907.1938,133.0625 913.1938,133.0625" fill="#000000"/>
@@ -80,7 +80,7 @@
 <line data-id="exposition" x1="294.8037" y1="96.0938" x2="690.3037" y2="96.0938" stroke="#00CC00" stroke-width="3"/>
 <circle data-id="exposition" cx="294.8037" cy="96.0938" r="3" fill="#00CC00"/>
 <polygon data-id="exposition" points="690.3037,96.0938 694.8037,92.4938 699.3037,96.0938 694.8037,99.6937" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="exposition_second" data-part="start" x1="494.8037" y1="88.0938" x2="494.8037" y2="104.0938" stroke="#000000" stroke-width="1"/>
+<line data-id="exposition_second" data-part="start" x1="494.8037" y1="90.5938" x2="494.8037" y2="94.5938" stroke="#B0B0B0" stroke-width="1"/>
 <polygon data-id="timestamp_1" points="294.8037,97.5938 291.8037,110.5938 297.8037,110.5938" fill="#000000"/>
 <polygon data-id="timestamp_2" points="694.8037,97.5938 691.8037,110.5938 697.8037,110.5938" fill="#000000"/>
 <text data-id="score" data-part="name" x="183.4136" y="159.1548" text-anchor="start" font-size="9" fill="#6B7280">Score</text>
@@ -100,7 +100,7 @@
 <line data-id="take_1" x1="294.8037" y1="207.5156" x2="694.8037" y2="207.5156" stroke="#0050EF" stroke-width="3"/>
 <circle data-id="take_1" cx="294.8037" cy="207.5156" r="3" fill="#0050EF"/>
 <circle data-id="take_1" cx="694.8037" cy="207.5156" r="3" fill="#0050EF"/>
-<line data-id="take_1_second" data-part="start" x1="481.4704" y1="199.5156" x2="481.4704" y2="215.5156" stroke="#000000" stroke-width="1"/>
+<line data-id="take_1_second" data-part="start" x1="481.4704" y1="202.0156" x2="481.4704" y2="206.0156" stroke="#B0B0B0" stroke-width="1"/>
 <polygon data-id="timestamp_7" points="294.8037,209.0156 291.8037,222.0156 297.8037,222.0156" fill="#000000"/>
 <polygon data-id="timestamp_8" points="694.8037,209.0156 691.8037,222.0156 697.8037,222.0156" fill="#000000"/>
 <text data-id="take_1" data-part="name" x="183.4136" y="211.3237" text-anchor="start" font-size="11" fill="#000000">Take 1</text>
@@ -129,9 +129,9 @@
 <line data-id="recapitulation_second" x1="1110.1938" y1="85.5859" x2="1305.6938" y2="85.5859" stroke="#00CC00" stroke-width="3"/>
 <circle data-id="recapitulation_second" cx="1110.1938" cy="85.5859" r="3" fill="#00CC00"/>
 <polygon data-id="recapitulation_second" points="1305.6938,85.5859 1310.1938,81.9859 1314.6938,85.5859 1310.1938,89.1859" fill="none" stroke="#00CC00" stroke-width="1.5"/>
-<line data-id="recapitulation_first_2" data-part="start" x1="1010.1938" y1="77.5859" x2="1010.1938" y2="93.5859" stroke="#000000" stroke-width="1"/>
-<line data-id="recapitulation_second" data-part="start" x1="1110.1938" y1="110.0625" x2="1110.1938" y2="126.0625" stroke="#000000" stroke-width="1"/>
-<line data-id="recapitulation_second_2" data-part="start" x1="1210.1938" y1="77.5859" x2="1210.1938" y2="93.5859" stroke="#000000" stroke-width="1"/>
+<line data-id="recapitulation_first_2" data-part="start" x1="1010.1938" y1="80.0859" x2="1010.1938" y2="84.0859" stroke="#B0B0B0" stroke-width="1"/>
+<line data-id="recapitulation_second" data-part="start" x1="1110.1938" y1="112.5625" x2="1110.1938" y2="116.5625" stroke="#B0B0B0" stroke-width="1"/>
+<line data-id="recapitulation_second_2" data-part="start" x1="1210.1938" y1="80.0859" x2="1210.1938" y2="84.0859" stroke="#B0B0B0" stroke-width="1"/>
 <polygon data-id="timestamp_5" points="910.1938,119.5625 907.1938,132.5625 913.1938,132.5625" fill="#000000"/>
 <polygon data-id="timestamp_6" points="1310.1938,119.5625 1307.1938,132.5625 1313.1938,132.5625" fill="#000000"/>
 <text data-id="score" data-part="name" x="798.8037" y="159.1548" text-anchor="start" font-size="9" fill="#6B7280">Score</text>

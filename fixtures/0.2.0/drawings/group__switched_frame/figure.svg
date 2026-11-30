@@ -24,9 +24,9 @@
 <line data-id="allegro" x1="119.8335" y1="61.2812" x2="519.8335" y2="61.2812" stroke="#00CC00" stroke-width="3"/>
 <circle data-id="allegro" cx="119.8335" cy="61.2812" r="3" fill="#00CC00"/>
 <circle data-id="allegro" cx="519.8335" cy="61.2812" r="3" fill="#00CC00"/>
-<line data-id="allegro" data-part="1 start" x1="209.718" y1="53.2812" x2="209.718" y2="69.2812" stroke="#000000" stroke-width="1"/>
-<line data-id="allegro" data-part="2 start" x1="214.1509" y1="53.2812" x2="214.1509" y2="69.2812" stroke="#000000" stroke-width="1"/>
-<line data-id="allegro" data-part="3 start" x1="304.0353" y1="53.2812" x2="304.0353" y2="69.2812" stroke="#000000" stroke-width="1"/>
+<line data-id="allegro" data-part="1 start" x1="209.718" y1="55.7812" x2="209.718" y2="59.7812" stroke="#B0B0B0" stroke-width="1"/>
+<line data-id="allegro" data-part="2 start" x1="214.1509" y1="55.7812" x2="214.1509" y2="59.7812" stroke="#B0B0B0" stroke-width="1"/>
+<line data-id="allegro" data-part="3 start" x1="304.0353" y1="55.7812" x2="304.0353" y2="59.7812" stroke="#B0B0B0" stroke-width="1"/>
 <polygon data-id="timestamp_1" points="119.8335,62.7812 116.8335,75.7812 122.8335,75.7812" fill="#000000"/>
 <polygon data-id="timestamp_1" points="214.1509,62.7812 211.1509,75.7812 217.1509,75.7812" fill="#000000"/>
 <polygon data-id="timestamp_2" points="519.8335,62.7812 516.8335,75.7812 522.8335,75.7812" fill="#000000"/>

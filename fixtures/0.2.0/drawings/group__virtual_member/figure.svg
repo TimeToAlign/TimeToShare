@@ -8,9 +8,9 @@
 <line data-id="allegro_default" x1="189.6577" y1="61.2812" x2="589.6577" y2="61.2812" stroke="#00CC00" stroke-width="3"/>
 <circle data-id="allegro_default" cx="189.6577" cy="61.2812" r="3" fill="#00CC00"/>
 <circle data-id="allegro_default" cx="589.6577" cy="61.2812" r="3" fill="#00CC00"/>
-<line data-id="allegro_default" data-part="1 start" x1="279.5422" y1="53.2812" x2="279.5422" y2="69.2812" stroke="#000000" stroke-width="1"/>
-<line data-id="allegro_default" data-part="2 start" x1="283.9751" y1="53.2812" x2="283.9751" y2="69.2812" stroke="#000000" stroke-width="1"/>
-<line data-id="allegro_default" data-part="3 start" x1="373.8596" y1="53.2812" x2="373.8596" y2="69.2812" stroke="#000000" stroke-width="1"/>
+<line data-id="allegro_default" data-part="1 start" x1="279.5422" y1="55.7812" x2="279.5422" y2="59.7812" stroke="#B0B0B0" stroke-width="1"/>
+<line data-id="allegro_default" data-part="2 start" x1="283.9751" y1="55.7812" x2="283.9751" y2="59.7812" stroke="#B0B0B0" stroke-width="1"/>
+<line data-id="allegro_default" data-part="3 start" x1="373.8596" y1="55.7812" x2="373.8596" y2="59.7812" stroke="#B0B0B0" stroke-width="1"/>
 <polygon data-id="timestamp_3" points="189.6577,62.7812 186.6577,75.7812 192.6577,75.7812" fill="#000000"/>
 <polygon data-id="timestamp_4" points="589.6577,62.7812 586.6577,75.7812 592.6577,75.7812" fill="#000000"/>
 <text data-id="allegro_default" data-part="name" x="24" y="65.0894" text-anchor="start" font-size="11" fill="#000000">Allegro, default · unfolded …</text>
