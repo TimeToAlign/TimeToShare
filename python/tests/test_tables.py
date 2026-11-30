@@ -2370,12 +2370,17 @@ def test_a_missing_claim_breaks_the_succession() -> None:
             "the MatchClaim 'claim_4' changed its 'nodes'",
         ),
         (
+            lambda rows: rows[1]["nodes"].append(node("clt_1", CHUNK, q(1, 2))),
+            [("succession_changed", 1, ("nodes",))],
+            "the MatchClaim 'claim_2' changed its 'nodes'",
+        ),
+        (
             lambda rows: (rows.reverse(), rows[0].update(certainty=0.5)),
             [("succession_changed", 0, ("certainty",))],
             "the MatchClaim 'claim_4' changed its 'certainty'",
         ),
     ],
-    ids=["anchor", "event", "timeline", "reordered"],
+    ids=["anchor", "event", "timeline", "node_added", "reordered"],
 )
 def test_a_changed_claim_breaks_the_succession(
     change: Callable[[list[dict]], None], expected: list[tuple], message: str

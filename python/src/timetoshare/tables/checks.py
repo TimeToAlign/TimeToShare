@@ -1989,10 +1989,28 @@ def _lists_differ(old: pa.Array, new: pa.Array) -> pa.Array:
     meaning: an item of one is not matched by an equal item of the other,
     items compared as :func:`_differs` compares values (a MatchClaim's nodes
     in any order are the same nodes)."""
+    new = new.cast(old.type)
     both = _all(pc.is_valid(old), pc.is_valid(new))
-    codes = _succession_codes(pa.concat_arrays([old, new.cast(old.type)]))
-    unequal = pc.not_equal(codes[: len(old)], codes[len(old) :])
-    return _all(both, unequal)
+    lengths = pc.list_value_length(old)
+    aligned = _indices(_all(both, _held(pc.equal(lengths, pc.list_value_length(new)))))
+    # In stored order first; only the lists that differ there are compared
+    # without regard to order, which reads their coordinate cells in Python.
+    items = _differs(
+        pc.list_flatten(old.take(aligned)), pc.list_flatten(new.take(aligned))
+    )
+    parents = pc.list_parent_indices(old.take(aligned)).cast(pa.int64())
+    reordered = aligned.take(pc.unique(parents.filter(items)))
+    candidates = _indices(
+        _any(
+            _all(both, _not(pc.is_in(_int_range(len(old)), value_set=aligned))),
+            pc.is_in(_int_range(len(old)), value_set=reordered),
+        )
+    )
+    codes = _succession_codes(
+        pa.concat_arrays([old.take(candidates), new.take(candidates)])
+    )
+    unequal = pc.not_equal(codes[: len(candidates)], codes[len(candidates) :])
+    return pc.is_in(_int_range(len(old)), value_set=candidates.filter(unequal))
 
 
 def _succession_codes(values: pa.Array) -> pa.Array:
