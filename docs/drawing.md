@@ -4316,7 +4316,8 @@ a root it hangs on: each of its ancestor cards (Which, above) is either
 the once card it lies on or a **kept card**. A column's anchor on a
 shared root (Columns, below) lies on that root's once card; every other
 ancestor card is kept, behind its own frame, laid out, placed and drawn
-as in a block not arranged (Which, Geometry, above), and moves with its
+as in a block not arranged (Which, Geometry, above), or at one scale
+in a block arranged `vertical` (One scale, below), and moves with its
 frame: the card of a root that one group hangs on, which is no shared
 root, and the card of a shared root behind each group of a column other
 than the column's anchor there, so that a group standing below that
@@ -4746,6 +4747,72 @@ runs on Theme A's run from its start to `xr` = `XO(24)`, the right edge
 of Theme B's frame, and an end gap leaves out 24 to 32, from `xr` to
 `xr` + 32 (`XO(25)` lies 25 right of `xr`, more than 8, and `XO(32)` −
 `XO(24)` = 200 > 32).
+
+**One scale.** In a block whose stated arrangement is drawn `vertical`,
+`vertical` itself or a refused `horizontal` (section 8.6), the roots
+drawn as ancestor cards stand in true proportion. Each unit (section
+3.1) that some shared root of the block has is a **shared unit**, and
+every ancestor card of a root of a shared unit, the once card of a
+shared root and every kept card alike, is drawn at that unit's **shared
+scale** instead of its frame's: with `L` the block's graphical length
+(section 8.2) and `λmax` the largest length, or reach where the length
+is `null`, among the roots of that unit with an ancestor card in the
+block, a stretch `t` of a root's axis is `L × (t / λmax)` long in place
+coordinates, the proportion formed as section 3.2 forms it. So the
+longest such root is `L` long and the drawn lengths of any two stand in
+the ratio of their lengths.
+
+1. **Alone.** `R` is laid out alone as Geometry step 1 lays it out, at
+   the graphical length `LA = L × (λR / λmax) / sG`, `sG` the scale of
+   the group `G` whose frame it stands over, without any gap: such a
+   card draws no card elision, carries no gap of its frame and derives
+   none, in every mode, and has no seam, no start gap and no end gap.
+   `s0'` is the start of `R`'s line in that layout.
+2. **One start.** Every such root's line starts at one abscissa `X0`
+   in place coordinates, the least at which no such card's left edge
+   `X0 − sG × s0'` and no frame placed by a root (step 3) lies left of
+   `P`. A position `t` of `R`'s axis lies at `X0 + L × ((t − z) / λmax)`,
+   `z` the start of `R`, all along its line.
+3. **Groups.** A group hanging on a root of a shared unit stands where
+   its first anchor's start lies on that root: its first anchor on a
+   shared root in core's order of the anchors (Words, above), else its
+   first ancestor card of a root of a shared unit. With `a` that
+   anchor's start, the group lies at `x = X0 + L × ((a − z) / λmax) − sG
+   × x0`, `x0` the start of the block's member drawings, so that the
+   anchor's own line starts under `a` on the root's card. An item of a
+   stack placed by no root stands at the x of the first of its stack's
+   items that is (Horizontally first, above), every other item at `P`.
+   Horizontally first and the runs of a once card are not used: each
+   root lies on one run, and where a group hangs on two roots only its
+   first anchor lies under its position on its root.
+4. **Above the frame.** A group's cards at the shared scale stand above
+   its frame, one under another in the order of its ancestor cards
+   (Which, above), the lowest with its bottom the block's spacing `S`
+   above the frame's top and each other one `S` above the next, in place
+   coordinates. A kept card moves with its frame. A once card takes its
+   line as Vertically (above) gives it, `yM` being the ordinate of `R`'s
+   line in its card so placed above the anchor's frame, in that frame's
+   item coordinates; the column's anchors follow the cards' order, so no
+   gap grows (Vertically, step 3). The items stand so low that the cards
+   above each clear the items above it (No room, step 3).
+
+The ancestor cards of the roots of every other unit are drawn as before,
+behind their frames at their frames' scales. The arrangement `null`
+(Connected structures, above) is not drawn at one scale, not even in a
+structure it draws one under another.
+
+*Worked example.* Four recordings of one performance, 666, 154, 1007
+and 751 seconds long, each holding one excerpt per theme, each theme's
+group listing its excerpt: the first, third and fourth recordings are
+shared roots, two or three groups hanging on each, and the second holds
+one group's excerpt alone, 3.4 seconds long at 0.2 seconds. Arranged
+`vertical` with `L` = 400, `λmax` = 1007, so every recording is drawn at
+400 / 1007 canvas units per second: 264.5482, 61.1718, 400 and 298.3118
+long, each line starting at one `X0`, and the second recording's group
+stands with its excerpt's line starting 400 × 0.2 / 1007 = 0.0794 right
+of `X0`, below that recording's card. At its frame's scale, as in a
+block not arranged, the second recording would be 400 × 154 / 3.4 =
+18 117.6 long beside its frame of 400.
 
 ### 8.9 Elisions
 
