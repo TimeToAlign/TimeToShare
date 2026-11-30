@@ -2920,16 +2920,17 @@ extraction's are without fontTools. What proves them:
   members are the `number`'s followed by `unit` and `number_type`, and
   `provenance` names `provenance.schema.json`, a file beside it.
   `MATCH_CLAIM_SCHEMA` equals, field by field, a literal list of its
-  twelve columns with their Arrow types written out in the test
-  (`timeline_a_id` string, …, the anchors the struct of two coordinate
-  structs, `provenance` the struct of the eight members, `certainty`
-  double, …, `id` string), `REGISTRY_SCHEMA`
-  its twelve and `PARSE_SCHEMA` its ten; every Arrow field is
-  nullable, so a writer need declare nothing, and the columns the file
-  marks `nullable: false` are exactly those a null is refused in in every
-  row (`timeline_a_id`, `timeline_b_id`, `is_synchronous`, `event_a_id`,
-  `event_b_id`, `id`; `id`, `kind`; `id`, `parser`,
-  `parser_version`, `minter`, `id_length`, `date`), each proved below, and
+  five columns with their Arrow types written out in the test (`id`
+  string, `is_synchronous` boolean, `nodes` a list of the node struct,
+  `certainty` double, `provenance` the struct of the eight members), and
+  `NODE_TYPE` the node struct written out (`timeline_id`, `event_id`,
+  `event_name`, the coordinate structs `start` and `end`, `parse_id`),
+  `REGISTRY_SCHEMA` its twelve and `PARSE_SCHEMA` its ten; every Arrow
+  field is nullable, so a writer need declare nothing, and the columns the
+  file marks `nullable: false` are exactly those a null is refused in in
+  every row (`id`, `is_synchronous`, `nodes`; `id`, `kind`; `id`,
+  `parser`, `parser_version`, `minter`, `id_length`, `date`), each proved
+  below, and
   `MATCH_CLAIM_REQUIRED`, `REGISTRY_REQUIRED` and
   `PARSE_REQUIRED` are these tuples; `REGISTRY_EVENT_REQUIRED`,
   `timeline_id`, `unit`, `number_type`, `start`, `parse_id`, are the
@@ -2976,9 +2977,10 @@ extraction's are without fontTools. What proves them:
   without its manifest. The rules: a missing column or a column of
   another type (`schema_violation`; a Parquet round trip, which renames
   list items, changes nothing; a column the type does not declare is
-  kept, as an unknown key is); a null in `id`, a timeline,
-  `is_synchronous` or an event ID (`schema_violation`, `'event_b_id' is
-  null`: a sentinel is a string, never a null); an empty ID or one with a
+  kept, as an unknown key is); a null in `id`, `is_synchronous` or
+  `nodes`, a null node, or a node's null timeline or event ID, node by
+  node (`schema_violation`, `'nodes[1].event_id' is null`: a sentinel is
+  a string, never a null); an empty ID or one with a
   control character, and an `id` that is one of the two reserved strings
   (`invalid_id`, `'NOMATCH_SENTINEL' is reserved for a sentinel`, in the
   MatchClaim table and the registry); an ID twice in a table
@@ -2998,11 +3000,15 @@ extraction's are without fontTools. What proves them:
   refused), a fraction's denominator below 1, a
   non-finite float, a cell without `unit` or `number_type` (`the
   coordinate has no unit`) (`invalid_coordinate`, with the message naming
-  the member); both timelines the same (`claim_timelines`); a sentinel
-  where it cannot stand (`claim_events`, see the sentinels below); a
-  NOMATCH row with an anchor, a conceptual row (two events, not
-  synchronous) with an anchor, a synchronous row without `start_anchor`,
-  an `end_anchor` without a start (`claim_anchors`); a certainty outside
+  the member); fewer than two nodes (`claim_nodes`, `a MatchClaim has at
+  least two nodes, this one 1`, and one of none) and a node repeating an
+  earlier node of its row, the same timeline, event, start and end
+  (`claim_nodes`, `the node repeats nodes[0]`); a sentinel where it cannot
+  stand (`claim_events`, see the sentinels below); a NOMATCH node with a
+  coordinate, a node of a synchronous MatchClaim without a start, a CHUNK
+  node without a start, an end without a start, and a synchronous
+  MatchClaim some of whose nodes have an end and others none
+  (`claim_anchors`); a certainty outside
   [0, 1] (`invalid_certainty`); a row's provenance cell (a null
   member being an absent one) that is no entry of the provenance schema,
   checked by the schema itself and its first problem chosen by the
@@ -3145,13 +3151,13 @@ extraction's are without fontTools. What proves them:
   folder of three parts of 6 rows each, in row groups of 4, read as the
   package check reads it in exactly six batches of 4, 2, 4, 2, 4 and 2
   rows, and checked without a manifest. Every row is a synchronous
-  MatchClaim `claim_<row>` from `note_<row>` on `clt_1` to `onset_<row>`
-  on `dpt_1`, its start anchor at `<row>` quarters (`fraction`) and
-  `<row>` samples (`int`), but for the faults: the ID `claim_1` at rows 1
+  MatchClaim `claim_<row>` of two nodes, `note_<row>` on `clt_1` and
+  `onset_<row>` on `dpt_1`, their starts at `<row>` quarters (`fraction`)
+  and `<row>` samples (`int`), but for the faults: the ID `claim_1` at rows 1
   and 13 (`duplicate_id` at 13, "the ID 'claim_1' is given twice");
   `dpt_1`'s first cell at row 0 in `samples` (`int`), its cell at row 6,
   the first of its batch and of its file, at `6.0` `seconds` (`float`)
-  (`axis_mismatch` at 6, column `start_anchor`, `coordinate_b`, "the
+  (`axis_mismatch` at 6, column `nodes[1].start`, "the
   timeline 'dpt_1' has coordinates in samples (int) and in seconds
   (float)"); and, a rule of one row read in the fifth batch, the
   certainty `1.5` at row 11 (`invalid_certainty` at 11, "the certainty
@@ -3229,7 +3235,7 @@ extraction's are without fontTools. What proves them:
 - **A fraction in any terms is its value.** No check asks a fraction
   cell for lowest terms: an unreduced fraction is read, and it is the
   same value as its reduced form wherever cells are compared. The
-  MatchClaim table with `claim_2`'s start anchor written `(2, 2, null)`
+  MatchClaim table with `claim_2`'s first node's start written `(2, 2, null)`
   (the quarter 1) or `(0, 4, null)` has no problem, with and without its
   manifest, and `coordinate_value` reads the two cells as exactly `1` and
   `0`; so does the registry whose third event row, moved to the quarters
@@ -3241,28 +3247,33 @@ extraction's are without fontTools. What proves them:
 - **Given a manifest, every row is the manifest's.** A file may hold the
   rows of several manifests of a package. A manifest reads its rows by
   filtering first (`read_table` with the timelines its resource lists,
-  a MatchClaim kept where either of its timelines is listed); the checks
+  a MatchClaim kept where any of its nodes' timelines is listed); the checks
   themselves pass no row over, so a lone manifest is a package of one.
   Each timeline a row names that the manifest does not hold is
-  `unknown_timeline` at that row and column. What proves it
+  `unknown_timeline` at that row and column; for a MatchClaim this holds
+  where its nodes lie on two timelines (or one), while one on three or
+  more is not yet assigned to manifests and no test states either way
+  what the check gives for it. What proves it
   (`test_tables.py`): the inline tables with three rows of foreign
   timelines (`dpt_8`, `dpt_9`), valid otherwise, inserted before, between
   and after their own rows give against the manifest exactly
-  `unknown_timeline` at rows 0, 3 and 6, at `timeline_a_id` then
-  `timeline_b_id` (`the manifest has no timeline 'dpt_8'`, then `'dpt_9'`),
+  `unknown_timeline` at rows 0, 3 and 6, at `nodes[0].timeline_id` then
+  `nodes[1].timeline_id` (`the manifest has no timeline 'dpt_8'`, then `'dpt_9'`),
   and for the registry's event rows at rows 0, 3 and 5, at `timeline_id`;
   without the manifest, no problem. An event row whose `timeline_id` is
   `ghost` (row 2) is `unknown_timeline` at `timeline_id` (`the manifest
   has no timeline 'ghost'`), and no problem without the manifest; a
   Projection standing for an event of `clt_9` is `unknown_timeline` at
   `projection_of.timeline_id` against the manifest, and admitted given
-  timelines of the package that hold it (above). A MatchClaim with exactly one of its timelines in the manifest
-  (row 4) is `unknown_timeline` at its other side alone (`the manifest has
-  no timeline 'dpt_9'`). A null timeline names no timeline of the
-  manifest: an event row whose `timeline_id` is null (row 1) and a
-  MatchClaim whose two timelines are null (row 1) are `schema_violation`
-  at each null column (`'timeline_id' is null`, `'timeline_a_id' is
-  null`), with and without the manifest. The shared package fixture's rows, read with
+  timelines of the package that hold it (above). A MatchClaim of two
+  nodes with exactly one of their timelines in the manifest (row 4) is
+  `unknown_timeline` at the other node's timeline alone,
+  `nodes[1].timeline_id` (`the manifest has no timeline 'dpt_9'`). A null
+  timeline names no timeline of the manifest: an event row whose
+  `timeline_id` is null (row 1) and a MatchClaim both of whose nodes'
+  timelines are null (row 1) are `schema_violation` at each null column
+  (`'timeline_id' is null`, `'nodes[0].timeline_id' is null`), with and
+  without the manifest. The shared package fixture's rows, read with
   `read_table(..., timelines=)` for each resource, pass the checks against
   their manifest (`test_packages.py`). The comparison with the reference
   (`test_table_checks.py`) holds the rule on every mutated table.
@@ -3602,7 +3613,14 @@ What proves them (`test_packages.py`, needs pyarrow):
 | Case | Code | File, row, path |
 | --- | --- | --- |
 | `row_of_no_manifest` | `unknown_timeline` | `registry.parquet`, 33, `[timeline_id]` |
-| `claim_across_manifests` | `claim_across_manifests` | `tables/MatchClaim/part_a.parquet`, 2, `[timeline_b_id]` |
+| `claim_across_manifests` | `claim_across_manifests` | `tables/MatchClaim/part_a.parquet`, 2, `[nodes]` |
+| `claim_of_one_node` | `claim_nodes` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes]` |
+| `claim_repeating_a_node` | `claim_nodes` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes, 2]` |
+| `second_nomatch_on_a_timeline` | `claim_events`, then `claim_nodes` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes, 2, event_id]`, then `[nodes, 2]` |
+| `nomatch_with_coordinates` | `claim_anchors` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes, 1, start]` |
+| `end_on_some_nodes` | `claim_anchors` | `tables/MatchClaim/part_a.parquet`, 3, `[nodes, 1, end]` |
+| `chunk_without_start` | `claim_anchors` | `tables/MatchClaim/part_a.parquet`, 1, `[nodes, 1, start]` |
+| `unknown_node_parse` | `unknown_parse` | `tables/MatchClaim/part_a.parquet`, 0, `[nodes, 1, parse_id]` |
 | `column_in_two_types` | `column_type_mismatch` | `tables/ScoreNote/`, null, `[stem]` |
 | `version_mismatch` | `version_mismatch` | `tables/ScoreNote/part_b.parquet`, null, `[]` |
 | `resource_naming_no_table` | `unknown_table` | `bach.tts.yaml`, null, `[resources, 2, url]` |
