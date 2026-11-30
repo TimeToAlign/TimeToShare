@@ -60,6 +60,7 @@ graphical:
     "#group_0p7z3elmgzrxy": ["#cpt_36c2wnc3esuh3"]
     "#group_3f0gkchu0kt0q": ["#cpt_0ig2a624g4mfr"]
   rules: []
+  stacks: []
   styles: {}
   timestamps: []
 groups:
@@ -75,7 +76,7 @@ groups:
     name: rec-ref
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (3cf3b671)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: alignment
 resources: []
 timelines:

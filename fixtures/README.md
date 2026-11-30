@@ -33,8 +33,8 @@ lie the expected RDF of the 4 statement fixtures under
 ([The table fixture](#the-table-fixture)), the vectors of minted IDs under
 `fixtures/ids/` ([Minted ID vectors](#minted-id-vectors)), the package
 fixtures under `fixtures/packages/0.2.0/` ([The package
-fixtures](#the-package-fixtures)), 305 rejection
-cases, 19 warning cases, one table of acceptances and three accepted
+fixtures](#the-package-fixtures)), 308 rejection
+cases, 19 warning cases, one table of acceptances and four accepted
 manifests under `fixtures/acceptances/0.2.0/` ([Acceptance
 cases](#acceptance-cases)) and
 one list of cases of several problems under `fixtures/precedence/0.2.0/`
@@ -1096,6 +1096,14 @@ canonical YAML as `{manifest, reason}`, is the manifest of the rejection
 case `order_unknown_group` without its unknown key and with the item order
 `["#annotations", "#group_2"]` under the manifest's own ID `#bundle_1`, a
 subset of its three items. Both validators accept it.
+
+`fixtures/acceptances/<version>/stack_group_and_roots.yaml`, hand-authored
+in canonical YAML as `{manifest, reason}`, is the manifest of
+`item_order_subset.yaml` without its item order and with `page` taken out
+of `group_2`, so that `annotations` and `page` are ungrouped roots, and
+with the stack `["#group_2", "#annotations", "#page"]` in
+`graphical.stacks`: a group and two ungrouped roots. Both validators
+accept it.
 
 ## Warning cases
 

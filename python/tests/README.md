@@ -613,6 +613,7 @@ package words it as this package does.
 | `order_key` | a `graphical.order` key names a group, a timeline or a virtual timeline, or is the manifest's own ID | the key | `'g9' names no group, timeline or virtual timeline of this manifest` |
 | `display_order` | a group's order permutes its members | the entry, then the order | `'x' is not a member of group 'g'`, `member 'b' of group 'g' is missing` |
 | `item_order` | the order keyed by the manifest's own ID lists items of its block: groups, ungrouped roots, virtual timelines no group names | the entry | `'excerpt' is not an item of the bundle 'bundle_1'` |
+| `stack_item` | every entry of `graphical.stacks` is an item of the block, and no item lies in two stacks or twice in one | the entry, a repeat at its later occurrence | `'excerpt' is not an item of the manifest's block`, `'annotations' is in more than one stack` |
 | `band_order` | a timeline's order lists `line` and any of the five facets | the entry, then the order | `'annotations' is not 'line' or a facet, in the band order of 'score'`, `'line' is missing from the band order of 'score'` |
 | `timestamp_timeline` | a named timestamp's `timeline` names a timeline of the manifest, at any depth, or a virtual timeline | its `timeline` | `'ghost' names no timeline or virtual timeline of this manifest` |
 | `timestamp_coordinate` | its `coordinate` lies from 0 to its timeline's length, from 0 on where the length is null | its `coordinate` | `coordinate [9, 1] of 'timestamp_1' is beyond the length [8, 1] of its timeline 'score'`, `coordinate [-1, 1] of 'timestamp_1' lies before the start of its timeline 'score'` |
@@ -679,12 +680,12 @@ section "Statements").
 ## What proves the rules
 
 **The shared rejection cases are the oracle the two packages share.** Each of
-the 305 cases of `fixtures/rejections/0.2.0/` breaks one rule and stores the
+the 308 cases of `fixtures/rejections/0.2.0/` breaks one rule and stores the
 path, the code and the message (`test_validate.py`); `validate` raises
 `SchemaValidationError` with exactly all three, and the JavaScript suite
 holds its validator to the same three, so the two packages refuse every
 case at one path with one code and one message. The codes of the cases are
-exactly the forty-six of `ValidationCode`, the forty of the table and
+exactly the forty-seven of `ValidationCode`, the forty-one of the table and
 the six of the sections "MatchStamps and resources" and "Groupstamps"
 (`groupstamp`, `alignment_anchor`, `matchstamp`, `match_timestamp`,
 `resource_timeline`, `resource_type`), so every code is reached by a case
@@ -1035,6 +1036,28 @@ documents that bound each rule from the other side:
   names is none. What would prove it wrong: a grouped root or a child
   admitted, an item refused, a subset refused, or the manifest's key
   reported as `order_key` while the manifest carries that `id`.
+- **The stacks of a block.** A stack lists items of the block (the items
+  of the item order), top to bottom, two or more, and an item lies in at
+  most one stack. The acceptance case
+  `fixtures/acceptances/0.2.0/stack_group_and_roots.yaml`, `{manifest,
+  reason}` in canonical YAML, is the manifest of `item_order_subset`
+  without its item order and with `page` taken out of `group_2`, so that
+  `annotations` and `page` are ungrouped roots, and states the stack
+  `["#group_2", "#annotations", "#page"]`, a group and two ungrouped roots
+  (`test_identity.py`): the file is what `dumps` writes of what `loads`
+  reads and its manifest validates, as do two stacks
+  `[["page", "group_1"], ["annotations", "group_2"]]`, no stack, and the
+  stack without the manifest's `id` (a stack needs none). The shared cases
+  `stack_item_child` (`excerpt`, a child, at `[graphical, stacks, 0, 1]`)
+  and `stack_item_twice` (`annotations` in two stacks, at the second
+  occurrence `[graphical, stacks, 1, 1]`) are one `stack_item` each, and
+  `stack_of_one` is the schema's (`minItems` 2), `['#annotations'] is too
+  short` at the stack. In one pass over the stacks, stack by stack and
+  entry by entry, every stranger (a child, a grouped root, an unknown ID)
+  is one problem and every item met before one more, a repeat within one
+  stack included. What would prove it wrong: a child or a grouped root
+  admitted, an item refused, a repeat passed, or a repeat reported at its
+  first occurrence.
 - **Named timestamps.** Timestamps on a root, on a child and on a segment,
   at 0 and at the length, and at any coordinate from 0 on a timeline of
   unknown length pass, as do a timestamp on the second of two roots and two
@@ -2476,7 +2499,7 @@ definition is held (`CONTAINERS`). What proves them:
   `through`, a group, a MeasureMap, a
   timeline's and a group's `graphical.order` entry and the manifest's own
   (its item order, whose IDs gain and lose the `#` as a group's members
-  do), a rule with an address
+  do), the stacks (each ID of each stack alike), a rule with an address
   and `within`, a named timestamp, an elision, a metric map with its
   `timeline`, two readings, the second `varies` the first, three
   oscillators, one starting at an address on the first and stopping at

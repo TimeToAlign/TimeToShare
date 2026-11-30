@@ -53,6 +53,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "styles": {},
         "rules": [],
         "order": {},
+        "stacks": [],
         "timestamps": [],
         "matchstamps": [],
         "elisions": [],

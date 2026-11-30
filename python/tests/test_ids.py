@@ -114,6 +114,7 @@ def every_position() -> dict:
         "statements": {"dcterms:hasPart": [{"id": "#score"}]},
         "graphical": {
             "order": {"score": ["line", "children"], "g": ["score"], "op35": ["g"]},
+            "stacks": [["g", "score"]],
             "rules": [
                 {
                     "select": {
@@ -232,6 +233,7 @@ def every_position_in_file_form() -> dict:
         "#g": ["#score"],
         "#op35": ["#g"],
     }
+    graphical["stacks"] = [["#g", "#score"]]
     graphical["rules"][0]["select"] = {
         "addresses": [{"id": "#verse", "part": ["name"]}],
         "within": "#score",
@@ -353,6 +355,7 @@ HOW = {
     "id": "value",
     "ref": "value",
     "ids": "items",
+    "stacks": "nested items",
     "order": "propertyNames",
     "keyed": "keys",
 }
@@ -362,7 +365,8 @@ def _schema_id_positions(defs: dict[str, Any]) -> Iterator[tuple[str, str, str]]
     """Where the schema types a value as ``$defs/Id``, and how.
 
     The items of a list count where each is an ID or one of several shapes of
-    which one is an ID, as a FlowMap's chunks are an ID or a gap; the keys of
+    which one is an ID, as a FlowMap's chunks are an ID or a gap, and the
+    items of a list's lists (the stacks of ``graphical``); the keys of
     an object count where the member is, or may be (a branch of ``oneOf``,
     ``then`` or ``else``), an object whose property names are IDs, as an
     address is.
@@ -374,6 +378,8 @@ def _schema_id_positions(defs: dict[str, Any]) -> Iterator[tuple[str, str, str]]
             items = declared.get("items", {})
             if items.get("$ref") == ID or {"$ref": ID} in items.get("oneOf", ()):
                 yield definition, member, "items"
+            if items.get("items", {}).get("$ref") == ID:
+                yield definition, member, "nested items"
             if declared.get("propertyNames", {}).get("$ref") == ID:
                 yield definition, member, "propertyNames"
             shapes = [

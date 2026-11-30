@@ -60,6 +60,7 @@ graphical:
     "#group_1": ["#score", "#performance"]
     "#group_2": ["#page", "#excerpt"]
   rules: []
+  stacks: []
   styles: {}
   timestamps:
     -
@@ -155,7 +156,7 @@ groups:
     name: Facsimile
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: Mixed
 resources: []
 timelines:

@@ -56,7 +56,7 @@
 groups: []
 measure_maps:
   -
-    id: "#measure_map_2n8hwqxf5xk4w"
+    id: "#measure_map_1c7sqzkpjhktv"
     meta: {}
     name: null
     rows:
@@ -93,7 +93,7 @@ measure_maps:
         start_repeat: false
         time_signature: "4/4"
 meta:
-  generator: "timetoalign 1.2.0 (3cf3b671)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: null
 resources: []
 timelines:
@@ -102,7 +102,7 @@ timelines:
     conversion_maps:
       -
         extrapolate: linear
-        id: "#cmap_0eo709a75m24g"
+        id: "#cmap_0dstzghov16ho"
         kind: linear
         name: null
         source_unit: ticks
@@ -113,18 +113,10 @@ timelines:
           - [0, 1]
           - [29, 4]
       -
-        id: "#cmap_3e564pkyn9jkr"
-        name: null
-        offset: 0
-        scalar: [1, 480]
-        source_unit: ticks
-        target_unit: quarters
-        type: LinearMap
-      -
-        id: "#cmap_3fi6lwu9utard"
+        id: "#cmap_2orych4td711h"
         maps:
           -
-            id: "#cmap_2ed3lf0cxmw1j"
+            id: "#cmap_3m368874ty22f"
             name: null
             offset: 0
             scalar: [1, 480]
@@ -132,8 +124,8 @@ timelines:
             target_unit: quarters
             type: LinearMap
           -
-            id: "#cmap_0daspbztq9itp"
-            measure_map: "#measure_map_2n8hwqxf5xk4w"
+            id: "#cmap_2jlxybr948ish"
+            measure_map: "#measure_map_1c7sqzkpjhktv"
             name: null
             source_unit: quarters
             target_unit: null
@@ -142,8 +134,16 @@ timelines:
         source_unit: ticks
         target_unit: null
         type: ChainMap
+      -
+        id: "#cmap_3tffhcwcbtg07"
+        name: null
+        offset: 0
+        scalar: [1, 480]
+        source_unit: ticks
+        target_unit: quarters
+        type: LinearMap
     flow_control: []
-    id: "#dlt_2yklvx93ukbwa"
+    id: "#dlt_1gqag7vqym29c"
     is_segment_line: false
     length: 6960
     locked: true

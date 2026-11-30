@@ -76,6 +76,7 @@ graphical:
       name: "Bar 2, downbeat (take 2)"
   order: {}
   rules: []
+  stacks: []
   styles: {}
   timestamps:
     -
@@ -151,7 +152,7 @@ graphical:
 groups: []
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: MatchStamps
 resources: []
 timelines:

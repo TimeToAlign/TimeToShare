@@ -74,6 +74,7 @@ graphical:
   order:
     "#group_1": ["#excerpt", "#voice", "#sketch"]
   rules: []
+  stacks: []
   styles: {}
   timestamps:
     -
@@ -140,7 +141,7 @@ groups:
     name: Theme
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: null
 resources: []
 timelines:

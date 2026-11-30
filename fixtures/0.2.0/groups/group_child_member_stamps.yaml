@@ -68,6 +68,7 @@ graphical:
   order:
     "#group_1": ["#middle", "#recording"]
   rules: []
+  stacks: []
   styles: {}
   timestamps:
     -
@@ -132,7 +133,7 @@ groups:
     name: Middle
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: null
 resources: []
 timelines:

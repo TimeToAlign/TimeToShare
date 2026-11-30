@@ -130,6 +130,7 @@ graphical:
             part: [card]
       set:
         elision-mode: full
+  stacks: []
   styles: {}
   timestamps:
     -
@@ -204,7 +205,7 @@ groups:
     name: Theme
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: Elisions
 resources: []
 timelines:

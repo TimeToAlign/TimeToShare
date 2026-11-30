@@ -103,7 +103,7 @@ flow_maps:
         method: inferred
     timeline: "#allegro"
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: "Virtual cards"
 timelines:
   -

@@ -1987,3 +1987,110 @@ def test_a_virtual_timeline_is_an_item_unless_a_group_names_it() -> None:
     value = _virtually(id="bundle_1", groups=groups, graphical={"order": order})
     path = ("graphical", "order", "bundle_1", 0)
     assert _codes(value) == [("item_order", path, _not_an_item("virtual_1"))]
+
+
+# -- the stacks of a block ----------------------------------------------------------
+
+STACK_ACCEPTANCE = ITEM_ORDER_SUBSET.with_name("stack_group_and_roots.yaml")
+
+
+def _bundle_with_stacks(stacks: list[list[str]]) -> dict[str, Any]:
+    """The bare manifest of the stack acceptance case, its stacks replaced."""
+    case = timetoshare.loads(STACK_ACCEPTANCE.read_text(encoding="utf-8"))
+    value = with_bare_ids(case["manifest"])
+    value["graphical"]["stacks"] = stacks
+    return value
+
+
+def test_the_stack_acceptance_is_canonical_and_validates() -> None:
+    text = STACK_ACCEPTANCE.read_text(encoding="utf-8")
+    case = timetoshare.loads(text)
+    assert sorted(case) == ["manifest", "reason"]
+    assert timetoshare.dumps(case) == text
+    assert case["manifest"]["graphical"]["stacks"] == [
+        ["#group_2", "#annotations", "#page"]
+    ]
+    timetoshare.validate(case["manifest"])
+
+
+@pytest.mark.parametrize(
+    "stacks",
+    [
+        [["group_2", "annotations", "page"]],
+        [["page", "group_1"], ["annotations", "group_2"]],
+        [],
+    ],
+    ids=repr,
+)
+def test_stacks_of_items_have_no_problem(stacks: list[list[str]]) -> None:
+    value = _bundle_with_stacks(stacks)
+    assert _codes(value) == []
+    validate(value)
+
+
+def test_every_stranger_and_repeat_of_the_stacks_is_one_stack_item_problem() -> None:
+    value = _bundle_with_stacks(
+        [
+            ["excerpt", "group_2", "recording", "group_2"],
+            ["ghost", "annotations", "group_2"],
+        ]
+    )
+    block = "is not an item of the manifest's block"
+    assert _codes(value) == [
+        ("stack_item", ("graphical", "stacks", 0, 0), f"'excerpt' {block}"),
+        ("stack_item", ("graphical", "stacks", 0, 2), f"'recording' {block}"),
+        (
+            "stack_item",
+            ("graphical", "stacks", 0, 3),
+            "'group_2' is in more than one stack",
+        ),
+        ("stack_item", ("graphical", "stacks", 1, 0), f"'ghost' {block}"),
+        (
+            "stack_item",
+            ("graphical", "stacks", 1, 2),
+            "'group_2' is in more than one stack",
+        ),
+    ]
+
+
+def test_a_manifest_without_an_id_states_stacks_too() -> None:
+    value = _bundle_with_stacks([["group_2", "annotations"]])
+    del value["id"]
+    assert _codes(value) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "code", "path", "message"),
+    [
+        (
+            "stack_item_child",
+            "stack_item",
+            ("graphical", "stacks", 0, 1),
+            "'excerpt' is not an item of the manifest's block",
+        ),
+        (
+            "stack_item_twice",
+            "stack_item",
+            ("graphical", "stacks", 1, 1),
+            "'annotations' is in more than one stack",
+        ),
+        (
+            "stack_of_one",
+            "schema",
+            ("graphical", "stacks", 0),
+            "['#annotations'] is too short",
+        ),
+    ],
+)
+def test_the_stack_cases_pin_their_messages(
+    name: str, code: str, path: tuple[str | int, ...], message: str
+) -> None:
+    (case_path,) = [p for p in rejection_paths() if p.stem == name]
+    case = rejection_case(case_path)
+    with pytest.raises(SchemaValidationError) as caught:
+        timetoshare.validate(case.manifest)
+    assert (caught.value.code, caught.value.path, caught.value.message) == (
+        code,
+        path,
+        message,
+    )

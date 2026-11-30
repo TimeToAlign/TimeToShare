@@ -78,6 +78,7 @@ graphical:
     "#group_1": ["#score", "#performance"]
     "#group_2": ["#score", "#page"]
   rules: []
+  stacks: []
   styles: {}
   timestamps:
     -
@@ -162,7 +163,7 @@ groups:
     name: Page
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: "MatchStamp cards"
 resources: []
 timelines:

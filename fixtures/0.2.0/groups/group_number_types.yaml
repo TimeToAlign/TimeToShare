@@ -59,6 +59,7 @@ graphical:
   order:
     "#group_1": ["#score", "#page", "#performance"]
   rules: []
+  stacks: []
   styles: {}
   timestamps:
     -
@@ -117,7 +118,7 @@ groups:
     name: Edition
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: null
 resources: []
 timelines:

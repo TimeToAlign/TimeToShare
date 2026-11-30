@@ -87,7 +87,8 @@ def order_problems(
     virtual: Collection[str],
     first_group: Mapping[str, int],
 ) -> Iterator[SchemaValidationError]:
-    """Yield unknown order keys and invalid display, band and item orders.
+    """Yield unknown order keys, invalid display, band and item orders, and
+    then the problems of the stacks (``stack_problems``).
 
     A display order is a permutation of its group's members. The item order,
     the entry keyed by the manifest's own ID, lists items of the manifest's
@@ -146,3 +147,34 @@ def order_problems(
                 f"'{key}' names no group, timeline or virtual timeline of this "
                 "manifest",
             )
+    yield from stack_problems(manifest, timelines, virtual)
+
+
+def stack_problems(
+    manifest: Mapping[str, Any],
+    timelines: Mapping[str, str | None],
+    virtual: Collection[str],
+) -> Iterator[SchemaValidationError]:
+    """Yield each entry of ``graphical.stacks`` that is no item of the
+    manifest's block (``bundle_items``), then, in the same pass, each item
+    met a second time, within a stack or across stacks, at that occurrence.
+    """
+    stacks = (manifest.get("graphical") or {}).get("stacks") or []
+    if not stacks:
+        return
+    items = bundle_items(manifest, timelines, virtual)
+    seen: set[str] = set()
+    for index, stack in enumerate(stacks):
+        for position, entry in enumerate(stack):
+            path = ("graphical", "stacks", index, position)
+            if entry not in items:
+                yield SchemaValidationError(
+                    "stack_item",
+                    path,
+                    f"'{entry}' is not an item of the manifest's block",
+                )
+            elif entry in seen:
+                yield SchemaValidationError(
+                    "stack_item", path, f"'{entry}' is in more than one stack"
+                )
+            seen.add(entry)

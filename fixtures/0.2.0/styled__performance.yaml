@@ -78,6 +78,7 @@ graphical:
       set:
         fill: "#7F00FF"
         stroke: "#7F00FF"
+  stacks: []
   styles: {}
   timestamps:
     -
@@ -99,7 +100,7 @@ graphical:
 groups: []
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: null
 resources: []
 timelines:

@@ -60,6 +60,7 @@ graphical:
     "#g1": ["#t", "#u"]
     "#g2": ["#t", "#v"]
   rules: []
+  stacks: []
   styles: {}
   timestamps:
     -
@@ -123,7 +124,7 @@ groups:
     name: Page
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (0117c0f1)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: Shared
 resources: []
 timelines:

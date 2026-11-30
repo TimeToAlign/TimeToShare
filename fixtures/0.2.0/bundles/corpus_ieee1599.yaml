@@ -64,6 +64,7 @@ graphical:
     "#group_3r6oz86ny5nqu": ["#original_score:dgt_3d47qw9zs5no9"]
     "#group_3usta8k5xt07w": ["#finale_transcription:dgt_1e2vz04c9a42z"]
   rules: []
+  stacks: []
   styles: {}
   timestamps: []
 groups:
@@ -99,7 +100,7 @@ groups:
     name: finale_transcription
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (b76ec413)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: khomus
 resources: []
 timelines:

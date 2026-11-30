@@ -55,7 +55,7 @@
   value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#object"
 measure_maps:
   -
-    id: "#measure_map_2n8hwqxf5xk4w"
+    id: "#measure_map_1c7sqzkpjhktv"
     rows:
       -
         actual_length: [1, 2]
@@ -90,13 +90,13 @@ measure_maps:
         start_repeat: false
         time_signature: "4/4"
 meta:
-  generator: "timetoalign 1.2.0 (3cf3b671)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 timelines:
   -
     conversion_maps:
       -
         extrapolate: linear
-        id: "#cmap_0eo709a75m24g"
+        id: "#cmap_0dstzghov16ho"
         source_unit: ticks
         target_unit: seconds
         type: TableMap
@@ -105,30 +105,30 @@ timelines:
           - [0, 1]
           - [29, 4]
       -
-        id: "#cmap_3e564pkyn9jkr"
-        scalar: [1, 480]
-        source_unit: ticks
-        target_unit: quarters
-        type: LinearMap
-      -
-        id: "#cmap_3fi6lwu9utard"
+        id: "#cmap_2orych4td711h"
         maps:
           -
-            id: "#cmap_2ed3lf0cxmw1j"
+            id: "#cmap_3m368874ty22f"
             scalar: [1, 480]
             source_unit: ticks
             target_unit: quarters
             type: LinearMap
           -
-            id: "#cmap_0daspbztq9itp"
-            measure_map: "#measure_map_2n8hwqxf5xk4w"
+            id: "#cmap_2jlxybr948ish"
+            measure_map: "#measure_map_1c7sqzkpjhktv"
             source_unit: quarters
             target_unit: null
             type: MeasureRecordMap
         source_unit: ticks
         target_unit: null
         type: ChainMap
-    id: "#dlt_2yklvx93ukbwa"
+      -
+        id: "#cmap_3tffhcwcbtg07"
+        scalar: [1, 480]
+        source_unit: ticks
+        target_unit: quarters
+        type: LinearMap
+    id: "#dlt_1gqag7vqym29c"
     length: 6960
     locked: true
     unit: ticks

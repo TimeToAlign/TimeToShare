@@ -59,6 +59,7 @@ graphical:
   order:
     "#group_3b8ri34pch6i7": ["#score:clt_0tin7dvuaknsw"]
   rules: []
+  stacks: []
   styles: {}
   timestamps: []
 groups:
@@ -69,7 +70,7 @@ groups:
     name: score
 measure_maps: []
 meta:
-  generator: "timetoalign 1.2.0 (3cf3b671)"
+  generator: "timetoalign 1.2.0 (868ffdfe)"
 name: null
 resources: []
 timelines:

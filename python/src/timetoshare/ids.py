@@ -56,13 +56,14 @@ SENTINELS = (NOMATCH_SENTINEL, CHUNK_SENTINEL)
 """The two reserved strings: a node's event ID holds them besides event
 IDs, and no element, event, MatchClaim or parse takes either as its ID."""
 
-Shape = Literal["id", "ref", "ids", "order", "keyed"]
+Shape = Literal["id", "ref", "ids", "stacks", "order", "keyed"]
 """How a member holds IDs.
 
 ``id`` the member is one ID; ``ref`` one ID too, in a member named ``id``
 that names another element rather than the object's own (an address's
 ``id``); ``ids`` a list of IDs, an item that is no
-string (a FlowMap's gap) kept as it is; ``order`` an object
+string (a FlowMap's gap) kept as it is; ``stacks`` a list of such lists
+(the stacks of ``graphical``); ``order`` an object
 keyed by IDs whose value, where the key names a group, is a list of member
 IDs, where it is the manifest's own ID a list of the IDs of the bundle's
 items (a timeline's value holds band words); ``keyed`` an object (an
@@ -77,6 +78,7 @@ ID_POSITIONS: tuple[tuple[str, str, Shape], ...] = (
     ("Group", "id", "id"),
     ("Group", "members", "ids"),
     ("Graphical", "order", "order"),
+    ("Graphical", "stacks", "stacks"),
     ("Timestamp", "id", "id"),
     ("Timestamp", "timeline", "id"),
     ("Elision", "id", "id"),
@@ -308,6 +310,12 @@ class _Converter:
         if not isinstance(value, list):
             return _copied(value)
         return [self.id(item, (*path, index)) for index, item in enumerate(value)]
+
+    def stacks(self, value: Any, path: _Path) -> Any:
+        """A list of lists of IDs converted; a value that is no list is copied."""
+        if not isinstance(value, list):
+            return _copied(value)
+        return [self.ids(item, (*path, index)) for index, item in enumerate(value)]
 
     def order(self, value: Any, path: _Path) -> Any:
         """An object keyed by IDs converted, and the IDs a group's key or the
