@@ -42,8 +42,8 @@
 <line data-id="timestamp_11" data-part="line" x1="1374.1247" y1="156.3672" x2="1374.1247" y2="177.7695" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <line data-id="timestamp_12" data-part="line" x1="1574.1247" y1="103.9141" x2="1574.1247" y2="120.4141" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <line data-id="timestamp_12" data-part="line" x1="1574.1247" y1="145.8906" x2="1574.1247" y2="177.7695" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<rect data-id="session" data-part="card" x="611.2051" y="249.1484" width="981.9196" height="63.3789" rx="5" fill="#B8BEC8"/>
-<rect data-id="session" data-part="card" x="609.2051" y="247.1484" width="981.9196" height="63.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
+<rect data-id="session" data-part="card" x="611.2051" y="88.1836" width="981.9196" height="416.5039" rx="5" fill="#B8BEC8"/>
+<rect data-id="session" data-part="card" x="609.2051" y="86.1836" width="981.9196" height="416.5039" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
 <line data-id="session" x1="707.458" y1="296.125" x2="1574.1247" y2="296.125" stroke="#0050EF" stroke-width="3"/>
 <circle data-id="session" cx="707.458" cy="296.125" r="3" fill="#0050EF"/>
 <polygon data-id="session" points="1583.1247,296.125 1574.1247,291.625 1574.1247,300.625" fill="#0050EF"/>
@@ -111,35 +111,6 @@
 <line data-id="timestamp_11" data-part="line" x1="1147.458" y1="397.3086" x2="1147.458" y2="418.7109" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <line data-id="timestamp_12" data-part="line" x1="1347.458" y1="344.8555" x2="1347.458" y2="361.3555" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <line data-id="timestamp_12" data-part="line" x1="1347.458" y1="386.832" x2="1347.458" y2="418.7109" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<rect data-id="session" data-part="card" x="611.2051" y="432.7109" width="981.9196" height="63.3789" rx="5" fill="#B8BEC8"/>
-<rect data-id="session" data-part="card" x="609.2051" y="430.7109" width="981.9196" height="63.3789" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
-<line data-id="session" x1="707.458" y1="479.6875" x2="1574.1247" y2="479.6875" stroke="#0050EF" stroke-width="3"/>
-<circle data-id="session" cx="707.458" cy="479.6875" r="3" fill="#0050EF"/>
-<polygon data-id="session" points="1583.1247,479.6875 1574.1247,475.1875 1574.1247,484.1875" fill="#0050EF"/>
-<line data-id="take_a" x1="707.458" y1="445.7109" x2="902.958" y2="445.7109" stroke="#0050EF" stroke-width="3"/>
-<circle data-id="take_a" cx="707.458" cy="445.7109" r="3" fill="#0050EF"/>
-<polygon data-id="take_a" points="902.958,445.7109 907.458,442.1109 911.958,445.7109 907.458,449.3109" fill="none" stroke="#0050EF" stroke-width="1.5"/>
-<line data-id="take_b" x1="1374.1247" y1="445.7109" x2="1569.6247" y2="445.7109" stroke="#0050EF" stroke-width="3"/>
-<circle data-id="take_b" cx="1374.1247" cy="445.7109" r="3" fill="#0050EF"/>
-<polygon data-id="take_b" points="1569.6247,445.7109 1574.1247,442.1109 1578.6247,445.7109 1574.1247,449.3109" fill="none" stroke="#0050EF" stroke-width="1.5"/>
-<polygon data-id="timestamp_13" points="707.458,447.2109 704.458,460.2109 710.458,460.2109" fill="#000000"/>
-<polygon data-id="timestamp_14" points="907.458,447.2109 904.458,460.2109 910.458,460.2109" fill="#000000"/>
-<polygon data-id="timestamp_15" points="1374.1247,447.2109 1371.1247,460.2109 1377.1247,460.2109" fill="#000000"/>
-<polygon data-id="timestamp_16" points="1574.1247,447.2109 1571.1247,460.2109 1577.1247,460.2109" fill="#000000"/>
-<text data-id="take_a" data-part="name" x="617.2051" y="449.519" text-anchor="start" font-size="11" fill="#000000">Take A, Take B</text>
-<text data-id="session" data-part="name" x="617.2051" y="483.4956" text-anchor="start" font-size="11" fill="#000000">Session</text>
-<text data-id="timestamp_13" data-part="coordinate" x="707.458" y="470.5649" text-anchor="middle" font-size="9" fill="#000000">0″</text>
-<text data-id="timestamp_14" data-part="coordinate" x="907.458" y="470.5649" text-anchor="middle" font-size="9" fill="#000000">30″</text>
-<text data-id="timestamp_15" data-part="coordinate" x="1374.1247" y="470.5649" text-anchor="middle" font-size="9" fill="#000000">0″</text>
-<text data-id="timestamp_16" data-part="coordinate" x="1574.1247" y="470.5649" text-anchor="middle" font-size="9" fill="#000000">30″</text>
-<line data-id="timestamp_13" data-part="line" x1="707.458" y1="430.7109" x2="707.458" y2="447.2109" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_13" data-part="line" x1="707.458" y1="472.6875" x2="707.458" y2="494.0898" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_14" data-part="line" x1="907.458" y1="430.7109" x2="907.458" y2="447.2109" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_14" data-part="line" x1="907.458" y1="472.6875" x2="907.458" y2="494.0898" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_15" data-part="line" x1="1374.1247" y1="430.7109" x2="1374.1247" y2="447.2109" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_15" data-part="line" x1="1374.1247" y1="472.6875" x2="1374.1247" y2="494.0898" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_16" data-part="line" x1="1574.1247" y1="430.7109" x2="1574.1247" y2="447.2109" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
-<line data-id="timestamp_16" data-part="line" x1="1574.1247" y1="472.6875" x2="1574.1247" y2="494.0898" stroke="#1BA1E2" stroke-width="1" stroke-dasharray="3 3"/>
 <rect data-id="score" data-part="card" x="10" y="530.418" width="1556.7371" height="73.8555" rx="5" fill="#B8BEC8"/>
 <rect data-id="score" data-part="card" x="8" y="528.418" width="1556.7371" height="73.8555" rx="5" fill="#FFFFFF" stroke="#C4C9D1" stroke-width="0.75"/>
 <line data-id="score" x1="180.0679" y1="587.8711" x2="1547.458" y2="587.8711" stroke="#00CC00" stroke-width="3"/>
