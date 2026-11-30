@@ -1960,8 +1960,9 @@ class _Check:
             pc.invert(pc.is_in(order, value_set=many.combine_chunks())),
             pc.invert(pc.is_in(order, value_set=member)),
         )
+        flagged = nodes.filter(pc.is_in(claim, value_set=order.filter(across)))
         named: dict[int, list[str]] = {}
-        for row in nodes.select(["claim", "timeline_id"]).to_pylist():
+        for row in flagged.select(["claim", "timeline_id"]).to_pylist():
             if row["timeline_id"] not in named.setdefault(row["claim"], []):
                 named[row["claim"]].append(row["timeline_id"])
         placed = claims.append_column("claim", order)
