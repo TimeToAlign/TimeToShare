@@ -968,10 +968,12 @@ def _table_findings(
     old: Mapping[str, Any],
     new: Mapping[str, Any],
     handled: frozenset[str] = frozenset(),
+    compared: _Compared | None = None,
 ) -> list[Finding]:
-    """The findings of the tables a manifest's resources name in both states,
-    a registry and the tables in ``handled`` (compared once for the package)
-    left out."""
+    """The findings of the table files a manifest's resources name in both
+    states, a registry and the tables in ``handled`` (compared once for the
+    package) left out; ``compared`` keeps the rows of each pair of tables
+    compared, so a table several manifests name is read once."""
     findings: list[Finding] = []
     before, after = _resources(old), _resources(new)
     for id in sorted(before.keys() & after.keys()):
@@ -1001,17 +1003,26 @@ def _table_findings(
                 )
             )
             continue
-        if old_file.read_bytes() == new_file.read_bytes():
+        if _same_bytes(old_file, new_file):
             continue
         kind = after[id].get("type")
-        findings.extend(_rows(old_file, new_file, kind, new_path, bare, str(url)))
+        findings.extend(
+            _rows(old_file, new_file, kind, new_path, bare, str(url), compared)
+        )
     return findings
 
 
 def _rows(
-    old_file: Path, new_file: Path, kind: Any, path: str, id: str, url: str
+    old_file: Path,
+    new_file: Path,
+    kind: Any,
+    path: str,
+    id: str,
+    url: str,
+    compared: _Compared | None = None,
 ) -> list[Finding]:
-    """The findings between two versions of one table."""
+    """The findings between two versions of one table; ``compared`` holds
+    the rows of a pair already compared."""
     if kind not in TABLE_TYPES:
         return [
             Finding(
@@ -1023,9 +1034,10 @@ def _rows(
             )
         ]
     try:
-        import pyarrow.parquet as pq
+        import pyarrow as pa
+        import pyarrow.parquet  # noqa: F401
 
-        from .tables import row_provenance
+        from .tables import row_provenance  # noqa: F401
     except ImportError:
         return [
             Finding(
@@ -1037,59 +1049,153 @@ def _rows(
                 f'"timetoshare[tables]"',
             )
         ]
-    try:
-        old_rows = _keyed(pq.read_table(old_file), row_provenance)
-        new_rows = _keyed(pq.read_table(new_file), row_provenance)
-    except (OSError, ValueError, KeyError) as error:
+    compared = {} if compared is None else compared
+    key = (old_file, new_file, str(kind))
+    if key not in compared:
+        try:
+            compared[key] = _claim_changes(old_file, new_file, kind)
+        except (OSError, ValueError, KeyError, pa.ArrowException) as error:
+            compared[key] = str(error)
+    outcome = compared[key]
+    if isinstance(outcome, str):
         return [
             Finding(
                 "changed_table",
                 UNDETERMINED,
                 path,
                 id,
-                f"{url} changed and cannot be read by rows: {error}",
+                f"{url} changed and cannot be read by rows: {outcome}",
             )
         ]
     findings: list[Finding] = []
-    for row in sorted(old_rows.keys() | new_rows.keys()):
-        if row not in new_rows:
-            findings.append(
-                Finding("removed_row", "major", path, row, f"row {row} of {url}")
-            )
-        elif row not in old_rows:
-            findings.append(
-                Finding("added_row", "minor", path, row, f"row {row} of {url}")
-            )
-        elif _text(old_rows[row]) != _text(new_rows[row]):
-            findings.append(_row_change(old_rows[row], new_rows[row], path, row, url))
+    for change in outcome:
+        if change.kind == "belief":
+            detail = f"the beliefs of row {change.id} of {url}"
+        else:
+            detail = f"row {change.id} of {url}"
+        findings.append(Finding(change.kind, change.step, path, change.id, detail))
     return findings
 
 
-def _keyed(table: Any, row_provenance: Any) -> dict[str, dict[str, Any]]:
-    if "id" not in table.column_names:
-        raise KeyError("the table has no column id")
-    rows = table.to_pylist()
-    if "provenance" in table.column_names:
-        for row, provenance in zip(rows, row_provenance(table), strict=True):
-            row["provenance"] = provenance
-    return {str(row["id"]): row for row in rows}
+_Compared = dict[tuple[Path, Path, str], "list[_RowChange] | str"]
+"""The row changes of each pair of tables compared, or why they cannot be
+read by rows."""
 
 
-def _row_change(
-    old: dict[str, Any], new: dict[str, Any], path: str, id: str, url: str
-) -> Finding:
-    old_rest = {key: value for key, value in old.items() if key != "provenance"}
-    new_rest = {key: value for key, value in new.items() if key != "provenance"}
-    if _text(old_rest) == _text(new_rest):
-        old_entry = old.get("provenance") or {}
-        new_entry = new.get("provenance") or {}
-        if _text({k: v for k, v in old_entry.items() if k != "beliefs"}) == _text(
-            {k: v for k, v in new_entry.items() if k != "beliefs"}
-        ):
-            return Finding(
-                "belief", "patch", path, id, f"the beliefs of row {id} of {url}"
+def _id_keys(ids: Any) -> Any:
+    """Each row's key, its ``id`` as a string as Python's ``str`` spells it
+    (``"None"`` for a null)."""
+    import pyarrow as pa
+    import pyarrow.compute as pc
+
+    if pa.types.is_string(ids.type) or pa.types.is_large_string(ids.type):
+        return pc.fill_null(ids, "None").cast(pa.string())
+    return pa.array([str(value) for value in ids.to_pylist()], pa.string())
+
+
+def _claim_changes(old_file: Path, new_file: Path, kind: str) -> list[_RowChange]:
+    """The rows of two states of a table paired by ``id``, a later row of an
+    ``id`` replacing an earlier one: removed, added, edited, or changed in
+    their provenance's beliefs alone, sorted by ``id``.
+
+    The tables are read column by column: Python reads the IDs of the rows
+    reported and the provenance cells of the edited rows whose other cells
+    are equal, nothing else.
+    """
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+
+    from .tables import read_table, row_provenance
+    from .tables.package import _table_schema, table_files
+
+    def names_of(table: Path) -> list[str]:
+        files = table_files(table)
+        names = _table_schema(files, [pq.read_schema(f) for f in files], kind).names
+        if "id" not in names:
+            raise KeyError("the table has no column id")
+        return names
+
+    def column(table: Path, name: str) -> Any:
+        return (
+            read_table(table, columns=[name], type=kind).column(name).combine_chunks()
+        )
+
+    old_names, new_names = names_of(old_file), names_of(new_file)
+    old_ids, new_ids = column(old_file, "id"), column(new_file, "id")
+    pairs = _paired(_id_keys(old_ids), _id_keys(new_ids), "max")
+    changes = [
+        _RowChange("removed_row", "major", row, ())
+        for row in pairs.filter(pc.is_null(pairs.column("n"))).column("id").to_pylist()
+    ]
+    changes += [
+        _RowChange("added_row", "minor", row, ())
+        for row in pairs.filter(pc.is_null(pairs.column("o"))).column("id").to_pylist()
+    ]
+    both = pairs.filter(
+        pc.and_(pc.is_valid(pairs.column("o")), pc.is_valid(pairs.column("n")))
+    )
+    taken_old = both.column("o").combine_chunks()
+    taken_new = both.column("n").combine_chunks()
+    held = {"old": old_names, "new": new_names}
+    rest = {
+        side: [n for n in names if n != "provenance"] for side, names in held.items()
+    }
+    everywhere = pa.repeat(pa.scalar(True), len(both))
+    nowhere = pa.repeat(pa.scalar(False), len(both))
+    # A row is a set of named cells: two rows naming other cells differ.
+    if set(rest["old"]) != set(rest["new"]):
+        rest_changed = everywhere
+    else:
+        rest_changed = _differs(old_ids.take(taken_old), new_ids.take(taken_new))
+        for name in rest["old"]:
+            if name == "id":
+                continue
+            rest_changed = pc.or_(
+                rest_changed,
+                _differs(
+                    column(old_file, name).take(taken_old),
+                    column(new_file, name).take(taken_new),
+                ),
             )
-    return Finding("edited_row", "minor", path, id, f"row {id} of {url}")
+    del old_ids, new_ids
+    stated = ("provenance" in old_names, "provenance" in new_names)
+    old_provenance = new_provenance = None
+    if all(stated):
+        old_provenance = column(old_file, "provenance").take(taken_old)
+        new_provenance = column(new_file, "provenance").take(taken_new)
+        provenance_changed = _differs(old_provenance, new_provenance)
+    else:
+        provenance_changed = everywhere if any(stated) else nowhere
+    edited = pc.or_(rest_changed, provenance_changed)
+    ids = both.column("id").combine_chunks()
+    for index in pc.indices_nonzero(pc.and_(edited, rest_changed)).to_pylist():
+        changes.append(_RowChange("edited_row", "minor", ids[index].as_py(), ()))
+    # Rows whose other cells are equal: a change of the beliefs alone is a patch.
+    same_rest = pc.indices_nonzero(pc.and_(edited, pc.invert(rest_changed)))
+    cells = []
+    for provenance in (old_provenance, new_provenance):
+        if provenance is None:
+            cells.append([None] * len(same_rest))
+        else:
+            cells.append(
+                row_provenance(pa.table({"provenance": provenance.take(same_rest)}))
+            )
+    for index, old, new in zip(same_rest.to_pylist(), *cells, strict=True):
+        if _beliefs_only(old, new):
+            changes.append(_RowChange("belief", "patch", ids[index].as_py(), ()))
+        else:
+            changes.append(_RowChange("edited_row", "minor", ids[index].as_py(), ()))
+    return sorted(changes, key=lambda change: change.id)
+
+
+def _beliefs_only(old: Any, new: Any) -> bool:
+    """Whether two provenance cells, ``None`` where a row states none, are
+    equal but for their beliefs."""
+    old_entry, new_entry = old or {}, new or {}
+    return _text({k: v for k, v in old_entry.items() if k != "beliefs"}) == _text(
+        {k: v for k, v in new_entry.items() if k != "beliefs"}
+    )
 
 
 # Registries ---------------------------------------------------------------
@@ -1267,7 +1373,9 @@ def _differs(old: Any, new: Any) -> Any:
     import pyarrow.compute as pc
 
     validity = pc.xor(pc.is_valid(old), pc.is_valid(new))
-    if pa.types.is_struct(old.type) and old.type == new.type:
+    if old.type != new.type:
+        return pc.or_(validity, _differs_as_text(old, new))
+    if pa.types.is_struct(old.type):
         differs = validity
         for index in range(old.type.num_fields):
             differs = pc.or_(
@@ -1275,7 +1383,7 @@ def _differs(old: Any, new: Any) -> Any:
                 _differs(pc.struct_field(old, [index]), pc.struct_field(new, [index])),
             )
         return differs
-    if pa.types.is_list(old.type) and old.type == new.type:
+    if pa.types.is_list(old.type):
         lengths = pc.not_equal(pc.list_value_length(old), pc.list_value_length(new))
         differs = pc.or_(validity, pc.fill_null(lengths, False))
         alike = pc.indices_nonzero(pc.invert(differs))
@@ -1290,16 +1398,59 @@ def _differs(old: Any, new: Any) -> Any:
             ),
         )
     try:
-        unequal = pc.fill_null(pc.not_equal(old, new), False)
+        if pa.types.is_floating(old.type):
+            # As written: NaN equals NaN, -0.0 differs from 0.0 (1/x tells them).
+            same = pc.or_(
+                pc.and_(
+                    pc.equal(old, new),
+                    pc.equal(pc.divide(_ONE_FLOAT, old), pc.divide(_ONE_FLOAT, new)),
+                ),
+                pc.and_(pc.is_nan(old), pc.is_nan(new)),
+            )
+            unequal = pc.fill_null(pc.invert(same), False)
+        else:
+            unequal = pc.fill_null(pc.not_equal(old, new), False)
     except (pa.ArrowNotImplementedError, pa.ArrowInvalid, pa.ArrowTypeError):
-        unequal = pa.array(
-            [
-                _text(a) != _text(b)
-                for a, b in zip(old.to_pylist(), new.to_pylist(), strict=True)
-            ],
-            pa.bool_(),
-        )
+        unequal = _differs_as_text(old, new)
     return pc.or_(validity, unequal)
+
+
+def _differs_as_text(old: Any, new: Any) -> Any:
+    """Whether each pair of cells differs as :func:`_text` reads their Python
+    values: for types Arrow cannot compare, or two types."""
+    import pyarrow as pa
+
+    return pa.array(
+        [
+            _text(a) != _text(b)
+            for a, b in zip(old.to_pylist(), new.to_pylist(), strict=True)
+        ],
+        pa.bool_(),
+    )
+
+
+_ONE_FLOAT = 1.0
+
+
+def _paired(old_ids: Any, new_ids: Any, pick: str) -> Any:
+    """The rows of two states of a table paired by their keys: a table of
+    ``id``, ``o`` and ``n``, the row of the key in each state (null where
+    that state lacks it), the first (``pick="min"``) or the last
+    (``"max"``) row of a key; a row of a null key is in no pair."""
+    import pyarrow as pa
+    import pyarrow.compute as pc
+
+    def indexed(ids: Any, name: str) -> Any:
+        keyed = pa.table({"id": ids, name: pa.array(range(len(ids)), pa.int64())})
+        keyed = keyed.filter(pc.is_valid(ids))
+        grouped = keyed.group_by("id", use_threads=False).aggregate([(name, pick)])
+        return pa.table(
+            {"id": grouped.column("id"), name: grouped.column(f"{name}_{pick}")}
+        )
+
+    return indexed(old_ids, "o").join(
+        indexed(new_ids, "n"), "id", join_type="full outer"
+    )
 
 
 @dataclass(frozen=True)
@@ -1323,29 +1474,23 @@ def _row_changes(
         if "id" not in table.column_names:
             raise KeyError("the table has no column id")
 
-    def firsts(table: Any, name: str) -> Any:
-        ids = _strings_of(table, "id")
-        keyed = pa.table({"id": ids, name: pa.array(range(len(table)), pa.int64())})
-        keyed = keyed.filter(pc.is_valid(ids))
-        return keyed.group_by("id", use_threads=False).aggregate([(name, "min")])
-
-    pairs = firsts(old, "o").join(firsts(new, "n"), "id", join_type="full outer")
+    pairs = _paired(_strings_of(old, "id"), _strings_of(new, "id"), "min")
     changes: list[_RowChange] = []
     if old_timelines is None:
         old_timelines = _strings_of(old, "timeline_id")
     if new_timelines is None:
         new_timelines = _strings_of(new, "timeline_id")
-    for row in pairs.filter(pc.is_null(pairs.column("n_min"))).to_pylist():
-        timeline = old_timelines[row["o_min"]].as_py()
+    for row in pairs.filter(pc.is_null(pairs.column("n"))).to_pylist():
+        timeline = old_timelines[row["o"]].as_py()
         changes.append(_RowChange("removed_row", "major", row["id"], (timeline,)))
-    for row in pairs.filter(pc.is_null(pairs.column("o_min"))).to_pylist():
-        timeline = new_timelines[row["n_min"]].as_py()
+    for row in pairs.filter(pc.is_null(pairs.column("o"))).to_pylist():
+        timeline = new_timelines[row["n"]].as_py()
         changes.append(_RowChange("added_row", "minor", row["id"], (timeline,)))
     both = pairs.filter(
-        pc.and_(pc.is_valid(pairs.column("o_min")), pc.is_valid(pairs.column("n_min")))
+        pc.and_(pc.is_valid(pairs.column("o")), pc.is_valid(pairs.column("n")))
     )
-    taken_old = both.column("o_min").combine_chunks()
-    taken_new = both.column("n_min").combine_chunks()
+    taken_old = both.column("o").combine_chunks()
+    taken_new = both.column("n").combine_chunks()
     changed = pa.repeat(pa.scalar(False), len(both))
     names = [n for n in old.column_names if n != "id"]
     names += [n for n in new.column_names if n != "id" and n not in names]
@@ -1505,6 +1650,7 @@ def tree_step(old_root: Path, new_root: Path) -> StepReport:
         _manifests(new_root, read),
     )
     findings, handled = _package_findings(old_root, new_root, before, after, read)
+    compared: _Compared = {}
     for key in sorted(before.keys() | after.keys()):
         for side, held, unreadable in (
             ("later", after, new_unreadable),
@@ -1559,7 +1705,7 @@ def tree_step(old_root: Path, new_root: Path) -> StepReport:
         if not any(f.step == UNDETERMINED for f in found):
             findings.extend(
                 _table_findings(
-                    old_root, new_root, old_path, new_path, old, new, handled
+                    old_root, new_root, old_path, new_path, old, new, handled, compared
                 )
             )
     return StepReport.of(findings)
