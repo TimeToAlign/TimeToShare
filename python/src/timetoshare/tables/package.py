@@ -654,9 +654,12 @@ def package_problems(path: str | os.PathLike[str]) -> list[PackageProblem]:
       that the registry lacks, by location and ID (a missing row). A
       manifest or table that could not be read gives no row and has none
       compared;
-    - ``claim_across_manifests``: a MatchClaim whose timelines are all held
-      by manifests of the package, but which belongs to none of them
-      (:meth:`_Check._claim_manifests`).
+    - ``claim_across_manifests``: a MatchClaim whose nodes lie on two
+      timelines, both held by manifests of the package, but which belongs
+      to none of them (:meth:`_Check._claim_manifests`). The rule covers
+      claims on two timelines; claims on more are not yet assigned to
+      manifests by the check, which reports neither this nor the table
+      check's ``unknown_timeline`` for their nodes outside a manifest.
 
     These read the identifying columns of each table, column by column, and
     no other. Last, the table checks: of the registry
@@ -1908,7 +1911,10 @@ class _Check:
         The current rule, kept here alone so that it changes in one place: a
         MatchClaim belongs to each manifest holding every timeline its nodes
         name (for a claim of two nodes, both of its timelines); a node whose
-        timeline is null names none."""
+        timeline is null names none. The rule covers MatchClaims whose nodes
+        lie on two timelines (or one); a MatchClaim on three or more distinct
+        timelines is not yet assigned by the check, which reports nothing of
+        its membership (:meth:`_across`)."""
         named = nodes.filter(pc.is_valid(nodes.column("timeline_id")))
         pairs = named.group_by(["claim", "timeline_id"]).aggregate([])
         wanted = pairs.group_by("claim").aggregate([("timeline_id", "count")])
@@ -1928,18 +1934,30 @@ class _Check:
         return holding.filter(whole).select(["claim", "manifest"])
 
     def _across(self, claims: pa.Table, nodes: pa.Table) -> None:
-        """A MatchClaim whose nodes' timelines are all held by manifests of
-        the package, but which belongs to none of them
-        (:meth:`_claim_manifests`)."""
+        """A MatchClaim whose nodes lie on two timelines, both held by
+        manifests of the package, but which belongs to none of them
+        (:meth:`_claim_manifests`); one on three or more distinct timelines
+        is not yet assigned, and none is reported."""
         timelines = _array(nodes, "timeline_id")
         unheld = pc.invert(pc.is_valid(self._owners(timelines)))
         claim = _array(nodes, "claim")
         loose = claim.filter(_held(pc.or_(unheld, pc.is_null(timelines))))
+        counted = (
+            nodes.filter(pc.is_valid(timelines))
+            .group_by(["claim", "timeline_id"])
+            .aggregate([])
+            .group_by("claim")
+            .aggregate([("timeline_id", "count")])
+        )
+        many = counted.filter(
+            pc.greater_equal(counted["timeline_id_count"], _int(3))
+        ).column("claim")
         order = _arange(len(claims))
         member = self._claim_manifests(nodes).column("claim").combine_chunks()
         across = _all(
             pc.is_in(order, value_set=claim),
             pc.invert(pc.is_in(order, value_set=loose)),
+            pc.invert(pc.is_in(order, value_set=many.combine_chunks())),
             pc.invert(pc.is_in(order, value_set=member)),
         )
         named: dict[int, list[str]] = {}

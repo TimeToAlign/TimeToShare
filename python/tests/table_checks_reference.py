@@ -220,13 +220,16 @@ def _claim_problems(
         )
     absent: set[str] = set()
     seen: dict[tuple, int] = {}
+    # A MatchClaim on three or more timelines is not yet assigned to manifests.
+    assigned = len({node["timeline_id"] for node in nodes} - {None}) < 3
     for number, node in enumerate(nodes):
         timeline, event = node["timeline_id"], node["event_id"]
         start, end = node["start"], node["end"]
         nomatch = event == NOMATCH_SENTINEL
-        problem = axes.timeline(index, ("nodes", number, "timeline_id"), timeline)
-        if problem:
-            yield problem
+        if assigned:
+            problem = axes.timeline(index, ("nodes", number, "timeline_id"), timeline)
+            if problem:
+                yield problem
         if event not in (CHUNK_SENTINEL, NOMATCH_SENTINEL):
             problem = _id_problem(event, "the event ID")
             if problem:
