@@ -93,8 +93,8 @@ const EDITS: Readonly<Record<string, number>> = {
   "bundles/corpus_mpm.minimal": 103,
   "bundles/corpus_parangonada": 319,
   "bundles/corpus_parangonada.minimal": 202,
-  "bundles/corpus_tilia": 111,
-  "bundles/corpus_tilia.minimal": 54,
+  "bundles/corpus_tilia": 117,
+  "bundles/corpus_tilia.minimal": 60,
   child_flow_control: 88,
   "child_flow_control.minimal": 58,
   child_jumps: 96,
@@ -161,8 +161,8 @@ const EDITS: Readonly<Record<string, number>> = {
   "flow/volta_passes.minimal": 53,
   flow_control: 102,
   "flow_control.minimal": 74,
-  "groups/corpus_tilia": 111,
-  "groups/corpus_tilia.minimal": 54,
+  "groups/corpus_tilia": 117,
+  "groups/corpus_tilia.minimal": 60,
   "groups/group_child_member": 114,
   "groups/group_child_member.minimal": 77,
   "groups/group_child_member_stamps": 156,
@@ -540,10 +540,14 @@ describe("a completer that remembers", () => {
     expectAgreement(createCompleter(), value);
   });
 
-  it("covers the bundle of metric maps and its minimal twin", () => {
+  it("covers the bundle of metric maps, the TiLiA corpus manifests and their minimal twins", () => {
     expect(metricFixtures).toEqual([
       "bundles/bundle_metric_maps",
       "bundles/bundle_metric_maps.minimal",
+      "bundles/corpus_tilia",
+      "bundles/corpus_tilia.minimal",
+      "groups/corpus_tilia",
+      "groups/corpus_tilia.minimal",
     ]);
   });
 

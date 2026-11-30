@@ -599,8 +599,9 @@ which keeps the order of keys and of items and the kind of every number
   names (an oscillator's `from`, a tempo entry's `at`, a tempo map's
   `times`), and only there: its other numbers (`bpm`, `grouping`, `pulse`,
   an address's `measure`) keep their spelling. Every fixture holding
-  `metric_maps` (the bundle of metric maps and its minimal twin, the list
-  asserted exactly) is read by a fresh completer, then edited in two ways,
+  `metric_maps` (the bundle of metric maps, the two TiLiA corpus
+  manifests and the minimal twins of all three, the list asserted
+  exactly) is read by a fresh completer, then edited in two ways,
   each edit's outcome the oracle's:
   - *inside a metric map*: every number and Fraction pair in it, one at a
     time, spelled otherwise (`unspelled` at that path), given as the
