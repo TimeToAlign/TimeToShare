@@ -4316,13 +4316,14 @@ a root it hangs on: each of its ancestor cards (Which, above) is either
 the once card it lies on or a **kept card**. A column's anchor on a
 shared root (Columns, below) lies on that root's once card; every other
 ancestor card is kept, behind its own frame, laid out, placed and drawn
-as in a block not arranged (Which, Geometry, above), or at one scale
-in a block arranged `vertical` (One scale, below), and moves with its
+as in a block not arranged (Which, Geometry, above), and moves with its
 frame: the card of a root that one group hangs on, which is no shared
 root, and the card of a shared root behind each group of a column other
 than the column's anchor there, so that a group standing below that
 anchor, where its own stretch lies on the root, lies over its own faded
-card of the root, at its own offset.
+card of the root, at its own offset. A root of the common unit in a block
+arranged `vertical` is never drawn once and lies behind every group
+hanging on it (One scale, below).
 
 *Words.* A group **hangs on** a root `R` when it has an ancestor card of
 `R` (Which, above): when one of its members lies below `R`, a child, a
@@ -4749,70 +4750,107 @@ of Theme B's frame, and an end gap leaves out 24 to 32, from `xr` to
 `XO(24)` = 200 > 32).
 
 **One scale.** In a block whose stated arrangement is drawn `vertical`,
-`vertical` itself or a refused `horizontal` (section 8.6), the roots
-drawn as ancestor cards stand in true proportion. Each unit (section
-3.1) that some shared root of the block has is a **shared unit**, and
-every ancestor card of a root of a shared unit, the once card of a
-shared root and every kept card alike, is drawn at that unit's **shared
-scale** instead of its frame's: with `L` the block's graphical length
-(section 8.2) and `λmax` the largest length, or reach where the length
-is `null`, among the roots of that unit with an ancestor card in the
-block, a stretch `t` of a root's axis is `L × (t / λmax)` long in place
-coordinates, the proportion formed as section 3.2 forms it. So the
-longest such root is `L` long and the drawn lengths of any two stand in
-the ratio of their lengths.
+`vertical` itself or a refused `horizontal` (section 8.6), every timeline
+of the **common unit**, `seconds`, the physical continuous unit (section
+3.1), that is drawn there stands in true proportion: each root of that
+unit drawn as an ancestor card and the members of every frame hanging on
+one. The common unit is the one unit this rule names; a root of another
+unit keeps the rules above (Drawn once).
 
-1. **Alone.** `R` is laid out alone as Geometry step 1 lays it out, at
-   the graphical length `LA = L × (λR / λmax) / sG`, `sG` the scale of
-   the group `G` whose frame it stands over, without any gap: such a
-   card draws no card elision, carries no gap of its frame and derives
-   none, in every mode, and has no seam, no start gap and no end gap.
-   `s0'` is the start of `R`'s line in that layout.
-2. **One start.** Every such root's line starts at one abscissa `X0`
-   in place coordinates, the least at which no such card's left edge
-   `X0 − sG × s0'` and no frame placed by a root (step 3) lies left of
-   `P`. A position `t` of `R`'s axis lies at `X0 + L × ((t − z) / λmax)`,
-   `z` the start of `R`, all along its line.
-3. **Groups.** A group hanging on a root of a shared unit stands where
-   its first anchor's start lies on that root: its first anchor on a
-   shared root in core's order of the anchors (Words, above), else its
-   first ancestor card of a root of a shared unit. With `a` that
-   anchor's start, the group lies at `x = X0 + L × ((a − z) / λmax) − sG
-   × x0`, `x0` the start of the block's member drawings, so that the
-   anchor's own line starts under `a` on the root's card. An item of a
-   stack placed by no root stands at the x of the first of its stack's
-   items that is (Horizontally first, above), every other item at `P`.
-   Horizontally first and the runs of a once card are not used: each
-   root lies on one run, and where a group hangs on two roots only its
-   first anchor lies under its position on its root.
-4. **Above the frame.** A group's cards at the shared scale stand above
-   its frame, one under another in the order of its ancestor cards
-   (Which, above), the lowest with its bottom the block's spacing `S`
-   above the frame's top and each other one `S` above the next, in place
-   coordinates. A kept card moves with its frame. A once card takes its
-   line as Vertically (above) gives it, `yM` being the ordinate of `R`'s
-   line in its card so placed above the anchor's frame, in that frame's
-   item coordinates; the column's anchors follow the cards' order, so no
-   gap grows (Vertically, step 3). The items stand so low that the cards
-   above each clear the items above it (No room, step 3).
+*The scale.* For each root `R` of the common unit with an ancestor card in
+the block, `CR` is the length of the union of the stretches on `R`'s axis
+of the members its ancestor cards are aligned to (Which, above), from each
+member's start to its end (sections 3.1 and 3.4), overlapping or touching
+stretches counted once, combined as section 3.1 combines values. `Umax` is
+the largest `CR`, or, where every `CR` is 0, the largest length (its reach
+where the length is `null`) of those roots. A stretch `t` of the common
+unit is then `along(t) = L × (t / Umax)` long in place coordinates, `L` the
+block's graphical length (section 8.2) and the proportion formed as
+section 3.2 forms one: the root whose frames cover the longest stretch
+shows that stretch at the length `L` when it is cut (below), and one second
+has one length in every drawing of the block, whole or cut. A block with
+no such root, or whose roots are all without length, is drawn as above.
 
-The ancestor cards of the roots of every other unit are drawn as before,
-behind their frames at their frames' scales. The arrangement `null`
-(Connected structures, above) is not drawn at one scale, not even in a
-structure it draws one under another.
+1. **Frames.** A group hanging on a root of the common unit is laid out
+   at the graphical length `along(λ) / sG`, `λ` the length (or reach) of
+   its **first anchor** and `sG` its scale, whatever its place states:
+   its first anchor is its anchor on a shared root that comes first in
+   core's order of the anchors (Words, above) and lies below a root of the
+   common unit, else the member its first ancestor card of such a root is
+   aligned to. So that member's line, and every member line of the frame,
+   shows one second at the length `along(1)`.
+2. **Cuts.** Each root `R` of the common unit is drawn whole where its
+   `elision-mode` (section 8.9, the mode of its first ancestor card in the
+   order of Which) is `custom` or `full`, and cut where it is `auto` or
+   `proportional`: each stretch of `R` that the union of the stretches of
+   `CR` leaves free, before the first (from `R`'s start), between two and
+   after the last (to `R`'s end), is left out from `s` to `e`, `s` the
+   largest whole unit (section 8.9, Derived elisions, step 1) no less than
+   the free stretch's start with `along(s − start) ≤ 8`, or the start where
+   none is or where it is `R`'s own start, and `e` the smallest whole unit
+   no more than its end with `along(end − e) ≤ 8`, or the end where none is
+   or where it is `R`'s own end, when `s < e` and `along(e − s) > 32`; the
+   gap is drawn the standard gap of 32 wide. It is an elision the card
+   derives on `R` (section 8.9), with the address `{"id": R, "part":
+   ["elision"]}` (section 2.2) and the elided coordinates `s` and `e`,
+   drawn as every gap is (section 6.6), its `display` the card's
+   `elision-display`. Such a card draws no stored card elision, carries no
+   gap of its frame and derives no other elision, in every mode, and has
+   no seam, no start gap and no end gap. A position `t` of `R`'s axis lies
+   at `X(t) = along(t − z)` less the sum of `along(e − s) − 32` over the
+   gaps with `e ≤ t`, `z` the start of `R`, and inside a gap at `X(s) + 32
+   × ((t − s) / (e − s))`.
+3. **One start.** Every such root's line starts at one abscissa `X0` in
+   place coordinates, and each group hanging on one stands at `x = X0 +
+   X(a) − sG × x0`, `a` the start of its first anchor on its root and `x0`
+   the start of the block's member drawings, so that that anchor's line
+   starts over `X0 + X(a)`. An item of a stack placed by no root stands at
+   the x of the first of its stack's items that is (Horizontally first,
+   above), every other item at `P`. `X0` is the least abscissa at which no
+   such card's left edge and no frame so placed lies left of `P`.
+4. **Behind its frame.** Each root of the common unit is drawn behind
+   every group hanging on it, in that group's ancestor card (Which,
+   Geometry), and never once: laid out alone as Geometry step 1 lays it
+   out, at the graphical length `along(λR) / sG` on the axis of its cuts,
+   and placed as step 2 places it, its line at the ordinate `yA` of `R`'s
+   ancestor line in the anchor's card, but with its start at `X0` instead
+   of `xs + DL`. So each frame lies over its own stretch of the root, the
+   root faded behind it and running on to either side of it at the same
+   scale, and the frames of one root, one column, stand one under another
+   at their offsets. Horizontally first, the once card and its runs are
+   not used for such a root; where a group hangs on two such roots, only
+   its first anchor lies over its position on its root.
 
-*Worked example.* Four recordings of one performance, 666, 154, 1007
-and 751 seconds long, each holding one excerpt per theme, each theme's
-group listing its excerpt: the first, third and fourth recordings are
-shared roots, two or three groups hanging on each, and the second holds
-one group's excerpt alone, 3.4 seconds long at 0.2 seconds. Arranged
-`vertical` with `L` = 400, `λmax` = 1007, so every recording is drawn at
-400 / 1007 canvas units per second: 264.5482, 61.1718, 400 and 298.3118
-long, each line starting at one `X0`, and the second recording's group
-stands with its excerpt's line starting 400 × 0.2 / 1007 = 0.0794 right
-of `X0`, below that recording's card. At its frame's scale, as in a
-block not arranged, the second recording would be 400 × 154 / 3.4 =
-18 117.6 long beside its frame of 400.
+The arrangement `null` (Connected structures, above) is not drawn at one
+scale, not even in a structure it draws one under another.
+
+*Worked example.* The four recordings of the first to fourth movements of
+Op. 106 in one performance, 666.0, 154.0, 1007.0 and 751.0 seconds long,
+hold eight theme excerpts, each the first member of a group of its own
+(the first recording 0.1–5.0, 6.7–12.8 and 126.0–134.3, the second 0.2–3.6,
+the third 6.1–25.5 and 146.1–161.8, the fourth 132.3–136.7 and
+492.3–500.0), each group stacked with three groups of the excerpt's score
+and MIDI files. The frames cover 19.3, 3.4, 35.1 and 12.1 seconds of the
+four recordings, so `Umax` = 35.1 and one second is 400 / 35.1 =
+11.396011396 canvas units long at `L` = 400; each group is laid out at its
+excerpt's length at that scale, from 38.75 (3.4 seconds) to 221.08 (19.4
+seconds) instead of 400.
+
+- Drawn whole (`custom`, the initial mode), the recordings are 7589.74,
+  1754.99, 11475.78 and 8558.40 long from one `X0`, and the group of the
+  third movement's second excerpt stands with that excerpt's line
+  starting 146.1 × 11.396 = 1664.96 right of `X0`, over its stretch of
+  the recording, which runs on behind and beyond it.
+- Cut (the rule `{"select": {"element": "ancestor_card"}, "set":
+  {"elision-mode": "auto"}}`), the first recording keeps 0.0–13 (the 1.7
+  seconds between its first two excerpts, 19.37 long, are not worth a
+  gap), a gap leaves out 13–126, it keeps 126–135 and a gap leaves out
+  135–666; its line is 22 × 11.396 + 2 × 32 = 314.71 long. The second keeps
+  0.0–4 and leaves out 4–154 (77.58 long), the third leaves out 0–6, 26–146
+  and 162–1007 (506.26 long), the fourth 0–132, 137–492 and 500–751
+  (244.15 long). Every excerpt keeps its length at the one scale, so the
+  visible stretches of the four recordings compare as the drawn-whole
+  ones do.
 
 ### 8.9 Elisions
 
@@ -4853,10 +4891,13 @@ the mode of all of them, beside the `display` that hides them:
 
 So by default a card draws the elisions stored for it and shortens
 nothing on its own; a rule setting `proportional` or `auto` lets it
-derive elisions. `elision-mode` never reaches a shared root: drawn
-once in an arranged block, it derives no elisions and is cut by its
+derive elisions. `elision-mode` never reaches a shared root drawn
+once in an arranged block: it derives no elisions and is cut by its
 arrangement instead, between its columns and shortly beyond the outer
-ones (section 8.8, Drawn once).
+ones (section 8.8, Drawn once). A root of the common unit drawn at one
+scale reads it otherwise: `auto` and `proportional` cut it between and
+beyond its frames' stretches, `custom` and `full` draw it whole (section
+8.8, One scale).
 
 Group elisions are never counted and never switched by a card's mode: an
 ancestor card draws the gaps carried into it in every mode, so a group
