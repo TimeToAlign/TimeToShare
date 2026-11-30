@@ -1703,7 +1703,7 @@ rows whose `kind` is one of the registry's `non_event_kinds`, a filter
 on the registry's rows, not a part or a file of their own. A package has
 one registry holding every row, its event rows and its non-event rows,
 named in `package.yaml` by its table entry of type `Registry` (by
-convention `registry.parquet` at the package root) and in each manifest
+convention `tables/registry.parquet`) and in each manifest
 by a resource of that type ([Resources](#resources)). The registry is
 one Parquet file, or a folder, its `url` ending in `/`, whose Parquet
 files are its **parts**, read as one table as every folder is: every
