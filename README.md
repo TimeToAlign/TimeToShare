@@ -1204,8 +1204,9 @@ any depth; an ancestor card and a once card count for no item. Two items
 are **linked** when one MatchClaim has nodes on timelines drawn in both; each connected component of linked items,
 two or more of them, is one stack, the items that hang on a root (the
 drawing specification, section 8.8) first, then the rest, each part in
-drawing order, and the stacks stand in the drawing order of their first
-items. A tool records them once, when the MatchClaims are first
+drawing order, and the stacks stand in the order of their earliest items
+in the drawing order, the place where the drawing gathers each stack (the
+drawing specification, section 8.1). A tool records them once, when the MatchClaims are first
 loaded, and keeps them as written after that, so the drawing never reads
 the MatchClaim table: it reads the manifest alone.
 
