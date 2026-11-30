@@ -1110,17 +1110,25 @@ def _claim_problems(
 
 
 def _belonging(nodes: _Nodes, manifest: _Manifest) -> pa.Array:
-    """Where a node's MatchClaim belongs to the manifest: the manifest holds
-    at least two of its distinct timelines, or the one timeline all its
-    nodes lie on; a null timeline names none. The other nodes of such a
-    MatchClaim may lie on timelines other manifests of a package hold."""
+    """Where a node's MatchClaim belongs to the manifest
+    (:func:`_member_rows`). The other nodes of such a MatchClaim may lie on
+    timelines other manifests of a package hold."""
+    rows = _member_rows(nodes.row, nodes.timeline, manifest.ids)
+    return pc.is_in(nodes.row, value_set=rows)
+
+
+def _member_rows(rows: pa.Array, timelines: pa.Array, listed: pa.Array) -> pa.Array:
+    """The rows whose MatchClaim belongs to a manifest holding the ``listed``
+    timelines, given each node's ``row`` and ``timeline``: the manifest
+    holds at least two of its distinct timelines, or the one timeline all
+    its nodes lie on; a null timeline names none."""
     named = pa.table(
         {
-            "row": nodes.row,
-            "timeline": nodes.timeline,
-            "held": pc.is_in(nodes.timeline, value_set=manifest.ids).cast(pa.int64()),
+            "row": rows,
+            "timeline": timelines,
+            "held": pc.is_in(timelines, value_set=listed).cast(pa.int64()),
         }
-    ).filter(pc.is_valid(nodes.timeline))
+    ).filter(pc.is_valid(timelines))
     distinct = named.group_by(["row", "timeline", "held"]).aggregate([])
     counted = distinct.group_by("row").aggregate(
         [("timeline", "count"), ("held", "sum")]
@@ -1130,8 +1138,7 @@ def _belonging(nodes: _Nodes, manifest: _Manifest) -> pa.Array:
         pc.greater_equal(held, _int(2)),
         _all(pc.equal(counted["timeline_count"], _int(1)), pc.equal(held, _int(1))),
     )
-    rows = counted.column("row").filter(member)
-    return pc.is_in(nodes.row, value_set=rows.combine_chunks())
+    return counted.column("row").filter(member).combine_chunks()
 
 
 def _node_cell_codes(cells: pa.Array, alike: pa.Array) -> pa.Array:

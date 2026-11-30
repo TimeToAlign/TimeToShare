@@ -3249,7 +3249,8 @@ extraction's are without fontTools. What proves them:
 - **Given a manifest, every row is the manifest's.** A file may hold the
   rows of several manifests of a package. A manifest reads its rows by
   filtering first (`read_table` with the timelines its resource lists,
-  a MatchClaim kept where any of its nodes' timelines is listed); the checks
+  a MatchClaim kept whole where it belongs to the manifest: two of its
+  timelines listed, or the one timeline all its nodes lie on); the checks
   themselves pass no row over, so a lone manifest is a package of one.
   Each timeline a row names that the manifest does not hold is
   `unknown_timeline` at that row and column, except on a MatchClaim that
@@ -3528,9 +3529,12 @@ What proves them (`test_packages.py`, needs pyarrow):
   the provenance its row states in its `provenance` cell, `{method: imported,
   service: https://example.org/aligner, date: 2026-11-20}`, the other
   members null, and each file of the fixture states in its metadata its
-  type and version and no other `timetoshare:` key. A MatchClaim with either timeline listed is kept: given
-  `["dpt_1"]` alone, Bach's MatchClaims are still `claim_1`, `claim_2`,
-  `claim_5`. Without `timelines` every row is read (five MatchClaims, four
+  type and version and no other `timetoshare:` key. A MatchClaim is kept where it belongs to a manifest holding the
+  timelines given: given `["dpt_1"]` alone, no MatchClaim on `clt_1` and
+  `dpt_1` is kept; given `["clt_1", "dpt_1", "dpt_2"]`, Bach's
+  MatchClaims `claim_1`, `claim_2`, `claim_5` are, and not Handel's on
+  `clt_2` and `dpt_2`; a MatchClaim whose two nodes lie on `dpt_1` alone
+  is kept given `["dpt_1"]` and not given `["dpt_2"]`. Without `timelines` every row is read (five MatchClaims, four
   pre-parsed score notes, three pre-parsed MIDI notes, 33 registry rows), and given `[]` none. `ids`
   keeps the rows of those IDs: `resource_1`, `note_5`, `projection_5` and
   `ghost` give the two non-event rows of `resource_1` (Bach's and

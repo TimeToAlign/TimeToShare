@@ -20,6 +20,7 @@ import pytest
 
 pa = pytest.importorskip("pyarrow")
 pq = pytest.importorskip("pyarrow.parquet")
+pc = pytest.importorskip("pyarrow.compute")
 
 from timetoshare import (  # noqa: E402
     SchemaValidationError,
@@ -376,9 +377,30 @@ def test_a_folder_reads_the_provenance_each_row_states() -> None:
     )
 
 
-def test_a_match_claim_with_either_timeline_listed_is_kept() -> None:
-    table = read_table(SHARED / "tables" / "MatchClaim", timelines=["dpt_1"])
-    assert sorted(table.column("id").to_pylist()) == ["claim_1", "claim_2", "claim_5"]
+def test_a_match_claim_is_kept_where_two_of_its_timelines_are_listed() -> None:
+    # claim_1, claim_2 and claim_5 lie on clt_1 and dpt_1, claim_3 and
+    # claim_4 on clt_2 and dpt_2: one listed timeline of a claim on two does
+    # not make it belong to a manifest.
+    folder = SHARED / "tables" / "MatchClaim"
+    assert read_table(folder, timelines=["dpt_1"]).column("id").to_pylist() == []
+    both = read_table(folder, timelines=["clt_1", "dpt_1", "dpt_2"])
+    assert sorted(both.column("id").to_pylist()) == ["claim_1", "claim_2", "claim_5"]
+
+
+def test_a_match_claim_on_one_timeline_is_kept_where_it_is_listed(
+    tmp_path: Path,
+) -> None:
+    whole = read_table(SHARED / "tables" / "MatchClaim")
+    rows = whole.filter(pc.equal(whole["id"], "claim_1")).to_pylist()
+    for node in rows[0]["nodes"]:
+        node["timeline_id"] = "dpt_1"
+    rows[0]["nodes"][1]["event_id"] = "note_other"
+    pq.write_table(
+        pa.Table.from_pylist(rows, schema=whole.schema), tmp_path / "c.parquet"
+    )
+    kept = read_table(tmp_path / "c.parquet", timelines=["dpt_1"])
+    assert kept.column("id").to_pylist() == ["claim_1"]
+    assert len(read_table(tmp_path / "c.parquet", timelines=["dpt_2"])) == 0
 
 
 def test_without_timelines_every_row_and_with_none_no_row() -> None:
@@ -699,36 +721,43 @@ def test_each_accepted_package(case: str) -> None:
 
 def test_a_claim_belongs_to_a_manifest_holding_two_of_its_timelines() -> None:
     # claim_6 lies on clt_1 and dpt_1 (Bach's) and dpt_2 (Handel's). Read for
-    # each manifest, it is read for both, as dpt_2 is Handel's; it belongs to
-    # Bach's manifest, its node on dpt_2 no problem there, and not to
-    # Handel's, which holds one of its timelines: there its two other nodes
+    # Bach's manifest it is kept whole, its node on dpt_2 included, and is
+    # no problem there; read for Handel's, which holds one of its timelines,
+    # it is not kept. Checked against Handel's manifest, its two other nodes
     # name timelines Handel's manifest lacks.
     directory = package_fixture_path("acceptances", "claim_on_three_timelines")
-    found = {}
+    tables = directory / "tables/MatchClaim"
+    read = {}
     for name in ("bach.tts.yaml", "handel.tts.yaml"):
-        manifest = _read(directory / name)
-        timelines = with_bare_ids(manifest)["resources"][0]["timelines"]
-        table = read_table(directory / "tables/MatchClaim", timelines=timelines)
-        assert "claim_6" in table.column("id").to_pylist()
-        found[name] = [
-            (problem.code, problem.column, problem.message)
-            for problem in match_claim_problems(table, manifest)
-        ]
-    assert found == {
-        "bach.tts.yaml": [],
-        "handel.tts.yaml": [
-            (
-                "unknown_timeline",
-                ("nodes", 0, "timeline_id"),
-                "the manifest has no timeline 'clt_1'",
-            ),
-            (
-                "unknown_timeline",
-                ("nodes", 2, "timeline_id"),
-                "the manifest has no timeline 'dpt_1'",
-            ),
-        ],
-    }
+        timelines = with_bare_ids(_read(directory / name))["resources"][0]["timelines"]
+        read[name] = read_table(tables, timelines=timelines)
+    held = read["bach.tts.yaml"]
+    bach = held.filter(pc.equal(held["id"], "claim_6"))
+    assert [node["timeline_id"] for node in bach.column("nodes")[0].as_py()] == [
+        "clt_1",
+        "dpt_2",
+        "dpt_1",
+    ]
+    assert match_claim_problems(bach, _read(directory / "bach.tts.yaml")) == []
+    assert "claim_6" not in read["handel.tts.yaml"].column("id").to_pylist()
+    whole = read_table(tables)
+    claim = whole.filter(pc.equal(whole["id"], "claim_6"))
+    found = [
+        (problem.code, problem.column, problem.message)
+        for problem in match_claim_problems(claim, _read(directory / "handel.tts.yaml"))
+    ]
+    assert found == [
+        (
+            "unknown_timeline",
+            ("nodes", 0, "timeline_id"),
+            "the manifest has no timeline 'clt_1'",
+        ),
+        (
+            "unknown_timeline",
+            ("nodes", 2, "timeline_id"),
+            "the manifest has no timeline 'dpt_1'",
+        ),
+    ]
 
 
 def test_an_external_table_entry_changes_no_read() -> None:

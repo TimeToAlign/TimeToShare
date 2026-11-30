@@ -72,6 +72,7 @@ from .checks import (
     _int,
     _MatchClaimCheck,
     _member,
+    _member_rows,
     _ParseCheck,
     _RegistryCheck,
     _schema_problems,
@@ -315,19 +316,25 @@ def _row_timelines(kind: str, table: pa.Table) -> pa.Table:
     return held.filter(pc.is_valid(held.column("timeline")))
 
 
-def _holding(kind: str, table: pa.Table, listed: pa.Array) -> pa.Array:
-    """Where a row of ``kind`` names one of the ``listed`` timelines."""
-    named = _row_timelines(kind, table)
-    rows = named.filter(pc.is_in(named.column("timeline"), value_set=listed))
-    return pc.is_in(_arange(len(table)), value_set=rows.column("row").combine_chunks())
+def _belonging_claims(table: pa.Table, listed: pa.Array) -> pa.Array:
+    """Where a MatchClaim row belongs to a manifest holding the ``listed``
+    timelines: it holds at least two of them, or all its nodes lie on one
+    listed timeline (:func:`_member_rows`)."""
+    held = node_rows(table)
+    rows = _member_rows(
+        held.column("row").combine_chunks(),
+        held.column("timeline_id").combine_chunks(),
+        listed,
+    )
+    return pc.is_in(_arange(len(table)), value_set=rows)
 
 
 def _rows_of(
     kind: str, timelines: Iterable[str] | None, ids: Iterable[str] | None = None
 ) -> ds.Expression | None:
     """The filter keeping the rows of ``timelines`` (an event row's own
-    timeline; a MatchClaim's are kept after reading, :func:`_holding`) and
-    of ``ids``, both where both are given."""
+    timeline; a MatchClaim's are kept after reading,
+    :func:`_belonging_claims`) and of ``ids``, both where both are given."""
     expression = None
     if timelines is not None and kind != "MatchClaim":
         listed = pa.array(list(timelines), pa.string())
@@ -390,7 +397,7 @@ def _read(
     ]
     if claims:
         listed = pa.array(list(timelines or ()), pa.string())
-        parts = [part.filter(_holding(kind, part, listed)) for part in parts]
+        parts = [part.filter(_belonging_claims(part, listed)) for part in parts]
         if reading is not names:
             parts = [part.select(names) for part in parts]
     if parts:
@@ -460,8 +467,10 @@ def read_table(
     ``pyarrow.dataset``, their schemas unified by name, a column a file
     lacks read as null. ``timelines`` (bare IDs) keeps the rows of those
     timelines: a registry row whose ``timeline_id`` is listed (in the
-    reader), a MatchClaim any of whose nodes' timelines is (after reading
-    each file), so that a check sees a MatchClaim reaching outside them.
+    reader), a MatchClaim that belongs to a manifest holding them (after
+    reading each file): it holds at least two of the listed timelines, or
+    all its nodes lie on one listed timeline. Such a MatchClaim is kept
+    whole, with its nodes on timelines not listed.
     ``ids`` (bare IDs) keeps, in the reader, the rows whose ``id`` is
     listed: a registry's rows of an ID, a pre-parsed table's content of some
     events; given both, a row is kept
