@@ -2306,7 +2306,7 @@ tables:
   -
     media_type: application/vnd.apache.parquet
     type: Registry
-    url: registry.parquet
+    url: tables/registry.parquet
   -
     media_type: application/vnd.apache.parquet
     type: Parse
