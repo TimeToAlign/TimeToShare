@@ -4735,8 +4735,13 @@ stretches 0–16 and 8–24 overlap on `score`, the one shared root, so
 at its top and on `score`'s line. Both frames have the length 400, the
 scale 1 and one `x0`, so Theme A's run is 25 canvas units per quarter
 and Theme B stands at 200 in the column, where that run puts 8, its
-member's line under `score`'s from 8 to 24 exactly, and its frame the
-block's spacing 8 below Theme A's. The column's stretch is 0–24: `score`
+member's line under `score`'s from 8 to 24 exactly. Theme B stands
+below the column's anchor, so it keeps its own ancestor card of `score`
+behind its frame (Drawn once), aligned to `theme_b` as Theme A's once
+card to `theme_a`, starting where the once card starts; that card rises
+above Theme B's frame as far as the once card above Theme A's, so its
+top lies the block's spacing 8 below Theme A's frame and Theme B lies
+that much lower. The column's stretch is 0–24: `score`
 runs on Theme A's run from its start to `xr` = `XO(24)`, the right edge
 of Theme B's frame, and an end gap leaves out 24 to 32, from `xr` to
 `xr` + 32 (`XO(25)` lies 25 right of `xr`, more than 8, and `XO(32)` −
