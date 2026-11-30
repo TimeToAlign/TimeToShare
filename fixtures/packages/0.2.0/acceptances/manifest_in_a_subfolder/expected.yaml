@@ -1,0 +1,69 @@
+problems: []
+reason: "Bach's manifest lies in manifests/baroque/ and names its tables up to the package root, ../../tables/MatchClaim/ and ../../registry.parquet: a URL leading up to the package root stays inside the package, and its IDs resolve through the manifest at its new path."
+resolutions:
+  -
+    found:
+      -
+        kind: Timeline
+        location: manifests/baroque/bach.tts.yaml
+        manifest: manifests/baroque/bach.tts.yaml
+        row:
+          duration: null
+          id: dpt_1
+          kind: Timeline
+          location: manifests/baroque/bach.tts.yaml
+          locator: null
+          number_type: null
+          parse_id: null
+          projection_of: null
+          start: null
+          timeline_id: null
+          unit: null
+    id: dpt_1
+    path: manifests/baroque/bach.tts.yaml
+  -
+    found:
+      -
+        kind: ScoreNote
+        location: tables/ScoreNote/
+        manifest: manifests/baroque/bach.tts.yaml
+        row:
+          duration:
+            denominator: 1
+            numerator: 1
+            value: null
+          id: note_1
+          kind: ScoreNote
+          location: tables/ScoreNote/
+          locator: null
+          number_type: fraction
+          parse_id: parse_3
+          projection_of: null
+          start:
+            denominator: 1
+            numerator: 0
+            value: null
+          timeline_id: clt_1
+          unit: quarters
+    id: note_1
+    path: manifests/baroque/bach.tts.yaml
+  -
+    found:
+      -
+        kind: MatchClaim
+        location: tables/MatchClaim/
+        manifest: manifests/baroque/bach.tts.yaml
+        row:
+          duration: null
+          id: claim_1
+          kind: MatchClaim
+          location: tables/MatchClaim/
+          locator: null
+          number_type: null
+          parse_id: null
+          projection_of: null
+          start: null
+          timeline_id: null
+          unit: null
+    id: claim_1
+    path: manifests/baroque/bach.tts.yaml

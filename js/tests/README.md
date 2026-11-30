@@ -1252,8 +1252,8 @@ The Python README's section "Packages" is proved here for what the npm
 package reads, `package.yaml`; it reads no tables (`package.test.ts`).
 `validatePackage` accepts the `package.yaml` of the shared package, of
 every accepted package (exactly `external_location`,
-`external_table_entry`, `re_parsable_event`, `recording_resource` and
-`timeline_in_two_manifests`, the directory names in code-point order;
+`external_table_entry`, `manifest_in_a_subfolder`, `re_parsable_event`,
+`recording_resource` and `timeline_in_two_manifests`, the directory names in code-point order;
 an external table entry is no fault of `package.yaml`) and of every
 rejected package (the 36
 directory names, in code-point

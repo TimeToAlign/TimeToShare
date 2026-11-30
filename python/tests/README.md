@@ -3658,7 +3658,17 @@ What proves them (`test_packages.py`, needs pyarrow):
   its type (no `duplicate_table`); its `expected.yaml` states the rows
   each resource reads, the shared package's `read` unchanged, and
   `read_table` over each resource of the acceptance returns exactly those
-  IDs, so the external entry adds no row and takes none away.
+  IDs, so the external entry adds no row and takes none away;
+  `manifest_in_a_subfolder`, the shared package with Bach's manifest at
+  `manifests/baroque/bach.tts.yaml`, listed so by `package.yaml`, its
+  resources naming `../../tables/MatchClaim/` and `../../registry.parquet`
+  and the registry's rows at its location following it: a URL leading up
+  to the package root, but not above it, stays inside the package, so the
+  check finds no problem, and its `expected.yaml` resolves `dpt_1`,
+  `note_1` and `claim_1` through the manifest at its new path, which
+  `resolve` gives (above). A check resolving the resources against the
+  package root instead of the manifest's folder, or refusing `../`, would
+  report `unknown_table` at both resources here.
   Each package under
   `fixtures/packages/0.2.0/rejections/` breaks one rule, and
   `package_problems` of its `package.yaml` returns exactly the problems its

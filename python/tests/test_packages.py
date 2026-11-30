@@ -455,6 +455,7 @@ def test_each_resolution_states_a_row_of_the_registry() -> None:
     assert [directory.name for directory, _ in cases] == [
         "shared",
         "external_location",
+        "manifest_in_a_subfolder",
         "re_parsable_event",
         "registry_in_parts",
         "timeline_in_two_manifests",
@@ -705,6 +706,7 @@ def test_every_acceptance_is_stated() -> None:
         "claim_on_three_timelines",
         "external_location",
         "external_table_entry",
+        "manifest_in_a_subfolder",
         "re_parsable_event",
         "recording_resource",
         "registry_in_parts",

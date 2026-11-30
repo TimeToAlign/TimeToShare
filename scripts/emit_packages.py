@@ -47,7 +47,9 @@ manifests in ``manifests/`` (``manifests/bach.tts.yaml``,
 ``manifests/handel.tts.yaml``), every table in ``tables/``, the registry
 the file ``tables/registry.parquet`` and the MatchClaims the file
 ``tables/MatchClaim.parquet``, which each manifest's resources name as
-``../tables/...``. Each manifest's root is thus the folder above
+``../tables/...``, and the source file of the first parse and its log
+in ``build/`` (``build/alignment.csv``, ``build/alignment.log``), which
+its Parse row names. Each manifest's root is thus the folder above
 ``manifests/``, and the registry's locations are written from it. Beside
 the shared rows lie two stray rows of a timeline no manifest holds,
 ``dpt_9``: the onset ``onset_9`` in the registry and the MatchClaim
@@ -833,6 +835,10 @@ UNLISTED_PROBLEMS: list[dict[str, Any]] = [
 the last of the 35 registry rows, and the stray MatchClaim's node on
 ``dpt_9``, the last of the six MatchClaims."""
 
+UNLISTED_SOURCE = "build/alignment.csv"
+UNLISTED_LOG = "build/alignment.log"
+"""The source file of the first parse and its log in ``unlisted/``, in
+``build/`` with the other files a dataset's build reads."""
 UNLISTED_LOCATIONS = {
     BACH_FILE: UNLISTED_BACH,
     HANDEL_FILE: UNLISTED_HANDEL,
@@ -844,8 +850,9 @@ in ``unlisted/``."""
 
 def _unlisted() -> Package:
     """``unlisted/``: the shared package's manifests in ``manifests/``, its
-    registry and MatchClaims as single files in ``tables/``, and the two
-    stray rows of ``dpt_9``."""
+    registry and MatchClaims as single files in ``tables/``, the source and
+    log of the first parse in ``build/``, and the two stray rows of
+    ``dpt_9``."""
     package = Package()
     package.package = copy.deepcopy(UNLISTED_PACKAGE)
     for name, moved in ((BACH_FILE, UNLISTED_BACH), (HANDEL_FILE, UNLISTED_HANDEL)):
@@ -882,6 +889,10 @@ def _unlisted() -> Package:
     )
     package.tables[UNLISTED_CLAIMS] = (claims, MATCH_CLAIM_SCHEMA)
     package.metadata[UNLISTED_CLAIMS] = package.metadata.pop(CLAIM_FILE)
+    (bach_parse, *_) = package.tables[PARSES][0]
+    bach_parse["source"] = UNLISTED_SOURCE
+    bach_parse["log_url"] = UNLISTED_LOG
+    package.texts = {UNLISTED_SOURCE: SOURCE_TEXT, UNLISTED_LOG: LOG_TEXT}
     return package
 
 
@@ -980,6 +991,25 @@ def _registry_in_parts(package: Package) -> None:
         manifest["resources"][1]["url"] = REGISTRY_PARTS
 
 
+SUBFOLDER_BACH = "manifests/baroque/bach.tts.yaml"
+"""Bach's manifest in a subfolder of ``manifests/``, two levels below the
+package root."""
+
+
+def _manifest_in_a_subfolder(package: Package) -> None:
+    """Bach's manifest moved to ``manifests/baroque/``, its resources naming
+    the tables up to the package root (``../../``), ``package.yaml`` and the
+    registry's rows at its location following it."""
+    manifest = package.manifests.pop(BACH_FILE)
+    for resource in manifest["resources"]:
+        resource["url"] = f"../../{resource['url']}"
+    package.manifests[SUBFOLDER_BACH] = manifest
+    package.package["manifests"][0]["url"] = SUBFOLDER_BACH
+    for row in package.registry[: len(NON_EVENTS)]:
+        if row["location"] == BACH_FILE:
+            row["location"] = SUBFOLDER_BACH
+
+
 def _external_table_entry(package: Package) -> None:
     package.package["tables"].append(
         {"type": "ScoreNote", "url": EXTERNAL_TABLE, "media_type": PARQUET}
@@ -1033,6 +1063,47 @@ ACCEPTANCES: dict[
         "resolves as there.",
         RESOLUTIONS,
         READ,
+    ),
+    "manifest_in_a_subfolder": (
+        _manifest_in_a_subfolder,
+        "Bach's manifest lies in manifests/baroque/ and names its tables up to "
+        "the package root, ../../tables/MatchClaim/ and ../../registry.parquet: "
+        "a URL leading up to the package root stays inside the package, and its "
+        "IDs resolve through the manifest at its new path.",
+        [
+            {
+                "path": SUBFOLDER_BACH,
+                "id": "dpt_1",
+                "found": [
+                    resolution(
+                        "Timeline",
+                        SUBFOLDER_BACH,
+                        SUBFOLDER_BACH,
+                        non_event("dpt_1", "Timeline", SUBFOLDER_BACH),
+                    )
+                ],
+            },
+            {
+                "path": SUBFOLDER_BACH,
+                "id": "note_1",
+                "found": [
+                    resolution("ScoreNote", SCORE_NOTES, SUBFOLDER_BACH, BACH_NOTES[0])
+                ],
+            },
+            {
+                "path": SUBFOLDER_BACH,
+                "id": "claim_1",
+                "found": [
+                    resolution(
+                        "MatchClaim",
+                        MATCH_CLAIMS,
+                        SUBFOLDER_BACH,
+                        non_event("claim_1", "MatchClaim", MATCH_CLAIMS),
+                    )
+                ],
+            },
+        ],
+        None,
     ),
     "recording_resource": (
         _recording_resource,

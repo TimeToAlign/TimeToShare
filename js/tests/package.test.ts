@@ -68,6 +68,7 @@ describe("validatePackage", () => {
       "claim_on_three_timelines",
       "external_location",
       "external_table_entry",
+      "manifest_in_a_subfolder",
       "re_parsable_event",
       "recording_resource",
       "registry_in_parts",

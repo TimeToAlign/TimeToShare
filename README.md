@@ -2795,13 +2795,14 @@ Python's `repr` writes it: a string in single quotes, a missing value
 manifests sharing one registry file, `registry.parquet`, a Parse
 table, pre-parsed tables of score notes and of MIDI notes and a folder of MatchClaims, beside an `expected.yaml` naming the rows each resource
 reads and what IDs resolve to; `unlisted/`, the same manifests in
-`manifests/` and their tables in `tables/` without a `package.yaml`, with
-two stray rows of a timeline no manifest holds, which each manifest
+`manifests/` and their tables in `tables/` without a `package.yaml`, the
+source file of a parse in `build/`, with two stray rows of a timeline no manifest holds, which each manifest
 checked alone passes over, beside an `expected.yaml` giving the
 `package.yaml` above and the two `unknown_timeline` problems the package
 check reports once it is added; `acceptances/<case>/`, the shared package
 with one change each that the package check accepts, such as a manifest
-naming a recording, and `rejections/<case>/`, the shared package broken
+naming a recording or a manifest in `manifests/baroque/` naming its
+tables up to the package root (`../../registry.parquet`), and `rejections/<case>/`, the shared package broken
 by one change each, beside the problems the package check reports
 ([Fixtures](#fixtures)); Python's `package_fixture_path(*parts)` gives
 their paths.

@@ -655,8 +655,11 @@ registry's locations are written (`manifests/bach.tts.yaml`,
 `tables/MatchClaim.parquet`). Beside the rows of `shared/` lie two stray
 rows on `dpt_9`, which no manifest holds: the onset `onset_9`, the last
 registry row, and the MatchClaim `claim_7` between Bach's `note_1` and
-that onset, the last MatchClaim, with its non-event row. Each manifest
-checked alone passes them over. `expected.yaml` gives under `package` the
+that onset, the last MatchClaim, with its non-event row. The source file
+of the first parse and its log lie in `build/` (`build/alignment.csv`,
+`build/alignment.log`, which its Parse row names as `source` and
+`log_url`), where the recommended layout keeps the files a dataset's
+build reads. Each manifest checked alone passes the stray rows over. `expected.yaml` gives under `package` the
 `package.yaml` that lists the folder's manifests and tables, and under
 `problems` exactly what the package check reports once it is added:
 `unknown_timeline` at registry row 34, `timeline_id`, and at MatchClaim
@@ -675,6 +678,7 @@ resolutions of some IDs:
 | `timeline_in_two_manifests` | Handel's manifest holds a timeline `dpt_1`, as Bach's does, and keeps its event rows too; `dpt_1` resolves through each manifest to its own element, and through the package root to both, and Bach's `projection_1` resolves through Handel's manifest |
 | `re_parsable_event` | an onset of Bach's parse, `onset_9`, has no pre-parsed content: its `location` is null, its content re-parsable from the parse's source file; it resolves through Bach's manifest with the location `None` |
 | `registry_in_parts` | the registry is the folder `registry/` of two parts, named so by `package.yaml` and both manifests: `part_a.parquet` holds the non-event rows, `part_b.parquet` the event rows; read as one table, every resource reads the rows it reads in the shared package, and every ID resolves as there |
+| `manifest_in_a_subfolder` | Bach's manifest lies at `manifests/baroque/bach.tts.yaml`, two folders below the package root, which `package.yaml` lists, and names its tables up to the root: `../../tables/MatchClaim/` and `../../registry.parquet`; the registry's rows at its location follow it; `dpt_1`, `note_1` and `claim_1` resolve through it at its new path |
 | `external_table_entry` | `package.yaml` lists, beside the local table of score notes, an external table of score notes, `https://example.org/tables/score_notes.parquet`, which the package check does not follow; the rows read are the shared package's |
 
 `rejections/<case>/` are the shared package with one change each, beside
