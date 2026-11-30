@@ -491,7 +491,7 @@ export class Proof {
 
   /**
    * The rules reading the elements beyond the timelines: their own-axis
-   * values, the group members and graphical orders, the named timestamps,
+   * values, the group members, graphical orders and stacks, the named timestamps,
    * the elisions, the MatchStamps, the resources, the FlowMaps, the virtual
    * timelines and the property `flow`.
    */
@@ -511,7 +511,8 @@ export class Proof {
     }
     const axes = virtual.length === 0 ? timelines : new Map(timelines);
     for (const entry of virtual) axes.set(text(entry, "id"), entry);
-    if (entries(manifest, "groups").length > 0 || Object.keys(order).length > 0) {
+    const stacked = Array.isArray(graphical.stacks) && graphical.stacks.length > 0;
+    if (entries(manifest, "groups").length > 0 || Object.keys(order).length > 0 || stacked) {
       if (!clean(membershipProblems(manifest, parentsOf(roots)))) return false;
     }
     return (

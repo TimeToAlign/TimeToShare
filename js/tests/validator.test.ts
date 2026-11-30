@@ -437,6 +437,31 @@ describe("a validator that remembers", () => {
     }
   });
 
+  it("refuses a stack of a manifest without groups and orders as validate does", () => {
+    const validator = acquainted();
+    const stacked = (stacks: string[][]): JsonObject => ({
+      timetoshare: "0.2.0",
+      timelines: ["#first", "#second"].map((id) => ({
+        id,
+        unit: "quarters",
+        number_type: "fraction",
+        length: [4, 1],
+      })),
+      graphical: { stacks },
+    });
+    expect(outcome(() => validator.validate(stacked([["#first", "#second"]])))).toBe("accepted");
+    for (const stacks of [
+      [["#first", "#ghost"]],
+      [
+        ["#first", "#second"],
+        ["#second", "#first"],
+      ],
+    ]) {
+      expect(outcome(() => validate(stacked(stacks)))).toContain('"stack_item"');
+      expectAgreement(validator, stacked(stacks));
+    }
+  });
+
   it("reports the cases of several problems as validate does", () => {
     const cases = loads(
       readFileSync(
@@ -498,7 +523,7 @@ describe("a validator that remembers", () => {
       "added again": [266, 0],
       promoted: [264, 174],
       swapped: [401, 332],
-      "manifest-level": [1842, 1270],
+      "manifest-level": [1846, 1274],
     });
   });
 

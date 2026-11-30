@@ -1040,7 +1040,7 @@ def identity_problems(value: Mapping[str, Any]) -> list[SchemaValidationError]:
     trees, the group IDs, the MeasureMap IDs, the named timestamps' IDs, the
     elisions' IDs, the named MatchStamps' IDs each followed by its alignment
     anchors' IDs, the resources' IDs, and last the manifest ID); then group
-    members, graphical orders, named timestamps, elisions, named MatchStamps
+    members, graphical orders, stacks, named timestamps, elisions, named MatchStamps
     and resources. ``value`` is in the file form; the rules read its IDs bare.
 
     Raises:

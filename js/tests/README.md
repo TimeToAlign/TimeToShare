@@ -509,6 +509,12 @@ it, so the validator refuses a schema document that could:
 - **Every shared rejection case**, read through the suite's reader, checked
   by a validator that has accepted every fixture: the outcome of
   `validate`, `version_unknown` included.
+- **Stacks without groups.** A manifest of the roots `first` and
+  `second`, without groups and without `graphical.order`, stating the stack
+  `[first, second]` is accepted; with a stack naming `ghost`, or with
+  `first` and `second` in two stacks, `validate` refuses it with
+  `stack_item`, and the validator gives the same outcome: the stacks are
+  checked though nothing else of the membership rules is there to check.
 - **Every case of several problems**, its members set on its fixture by
   copying the path to each member (every other part the fixture's own
   object), checked by a validator that has accepted the fixture: the
@@ -535,7 +541,7 @@ it, so the validator refuses a schema document that could:
   value. Each edit's outcome is `validate`'s, and the fixture is accepted
   again. Per class, the edits checked and those `validate` accepts are
   exact: moved 266 (46 accepted), added again 266 (0: the ID repeats),
-  promoted 264 (174), swapped 401 (332), manifest-level 1,842 (1,270).
+  promoted 264 (174), swapped 401 (332), manifest-level 1,846 (1,274).
 - **The tree proved is read again.** A validator accepts
   `unknown_length_child`; a region of its root's child is then changed in
   place (`start: later`), and a manifest given whose root is a copy, its

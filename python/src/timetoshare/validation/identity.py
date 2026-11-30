@@ -156,7 +156,7 @@ def identity_problems(
     anchors' IDs, the resources', the FlowMaps' and the virtual timelines'
     IDs, the metric maps' each followed by those of its readings,
     oscillators and tempo maps, and last the manifest ID); then group
-    members, graphical orders, named timestamps, elisions, named
+    members, graphical orders, stacks, named timestamps, elisions, named
     MatchStamps, resources, FlowMaps, virtual timelines, the property
     ``flow`` and the metric maps.
     """
