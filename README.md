@@ -1883,8 +1883,8 @@ about the source travels with the events it made: as text in `log`, as
 a file named by `log_url`, both or neither. The log is no part of what
 makes a parse reproducible, and no digest of it is kept. A table needs
 neither column: a writer that keeps no log may leave both out, or
-either, and a table written without them is read as one whose cells in
-them are null. Where a table holds `log` or `log_url`, the column is a
+either, and a table that leaves a column out states no log in that form
+for any of its parses. Where a table holds `log` or `log_url`, the column is a
 string column. As with `source`, the package check does not follow
 `log_url`: it is not checked to name a file of the package. As in the
 other tables, the columns may stand in any order and further columns
