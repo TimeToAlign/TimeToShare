@@ -4753,8 +4753,8 @@ of Theme B's frame, and an end gap leaves out 24 to 32, from `xr` to
 `vertical` itself or a refused `horizontal` (section 8.6), every timeline
 of the **common unit**, `seconds`, the physical continuous unit (section
 3.1), that is drawn there stands in true proportion: each root of that
-unit drawn as an ancestor card and the members of every frame hanging on
-one. The common unit is the one unit this rule names; a root of another
+unit drawn as an ancestor card and every member of that unit in every
+frame of the block. The common unit is the one unit this rule names; a root of another
 unit keeps the rules above (Drawn once).
 
 *The scale.* For each root `R` of the common unit with an ancestor card in
@@ -4769,7 +4769,9 @@ block's graphical length (section 8.2) and the proportion formed as
 section 3.2 forms one: the root whose frames cover the longest stretch
 shows that stretch at the length `L` when it is cut (below), and one second
 has one length in every drawing of the block, whole or cut. A block with
-no such root, or whose roots are all without length, is drawn as above.
+no such root, or whose roots and covered stretches are all of length 0
+(a root without length counts its reach), is drawn as above, its frames
+included.
 
 1. **Frames.** A group hanging on a root of the common unit is laid out
    at the graphical length `along(λ) / sG`, `λ` the length (or reach) of
@@ -4777,13 +4779,31 @@ no such root, or whose roots are all without length, is drawn as above.
    its first anchor is its anchor on a shared root that comes first in
    core's order of the anchors (Words, above) and lies below a root of the
    common unit, else the member its first ancestor card of such a root is
-   aligned to. So that member's line, and every member line of the frame,
-   shows one second at the length `along(1)`.
-2. **Cuts.** Each root `R` of the common unit is drawn whole where its
-   `elision-mode` (section 8.9, the mode of its first ancestor card in the
-   order of Which) is `custom` or `full`, and cut where it is `auto` or
-   `proportional`: each stretch of `R` that the union of the stretches of
-   `CR` leaves free, before the first (from `R`'s start), between two and
+   aligned to. Every other frame of the block with a member of the common
+   unit, one hanging on no such root (a group stacked under a column, for
+   instance), is laid out at `along(λF) / sG`, `λF` the length (or reach)
+   of its longest member of that unit. So the line of that anchor or that
+   member, and of every member of the common unit as long as it, shows
+   one second at the length `along(1)`; a member of another unit, or of
+   another length, spans the frame's members as section 8.2 says. A frame
+   with group elisions (section 8.9) is laid out at the same length and
+   drawn shorter by `DG` (section 8.2): its visible stretches keep
+   `along(1)` a second, and what lies after one of its gaps lies that
+   gap's shrink left of its stretch on the root behind it, which carries
+   no gap of its frame (step 2).
+2. **Cuts.** Each root `R` of the common unit is cut by its
+   `elision-mode` as section 8.9 reads it, the mode of its first ancestor
+   card in the order of Which: one root drawn behind several frames is cut
+   alike behind each, so that card's mode decides for every card of `R`,
+   the elisions each card records included. `full` draws
+   `R` whole. `custom` cuts it at its stored card elisions, the pieces
+   section 8.9 (Pieces) draws, outside the stretches of `CR`, each drawn
+   at the width its `width` sets (the standard gap of 32 without one), and
+   draws it whole where none is stored. `auto` is `custom` where at least
+   one stored card elision lies on `R` or a descendant, and `proportional`
+   otherwise. `proportional` derives the cuts, whatever its
+   `elision-proportion`: each stretch of `R` that the union of the
+   stretches of `CR` leaves free, before the first (from `R`'s start), between two and
    after the last (to `R`'s end), is left out from `s` to `e`, `s` the
    largest whole unit (section 8.9, Derived elisions, step 1) no less than
    the free stretch's start with `along(s − start) ≤ 8`, or the start where
@@ -4794,12 +4814,16 @@ no such root, or whose roots are all without length, is drawn as above.
    derives on `R` (section 8.9), with the address `{"id": R, "part":
    ["elision"]}` (section 2.2) and the elided coordinates `s` and `e`,
    drawn as every gap is (section 6.6), its `display` the card's
-   `elision-display`. Such a card draws no stored card elision, carries no
-   gap of its frame and derives no other elision, in every mode, and has
-   no seam, no start gap and no end gap. A position `t` of `R`'s axis lies
-   at `X(t) = along(t − z)` less the sum of `along(e − s) − 32` over the
-   gaps with `e ≤ t`, `z` the start of `R`, and inside a gap at `X(s) + 32
-   × ((t − s) / (e − s))`.
+   `elision-display`. A stored cut keeps its stored elision's address and
+   `display`. Such a card carries no gap of its frame and derives no
+   other elision, in every mode, and has no seam, no start gap and no end
+   gap. The cuts keep the one scale: a position `t` of `R`'s axis lies
+   at `X(t) = along(t − z)` less the sum of `along(e − s) − g` over the
+   gaps with `e ≤ t`, `g` the gap's drawn width and `z` the start of `R`,
+   and inside a gap at `X(s) + g × ((t − s) / (e − s))`. So storing the
+   cuts `auto` derives as card elisions and setting `custom` leaves the
+   drawing as it was, and deleting a stored elision shows its stretch
+   again.
 3. **One start.** Every such root's line starts at one abscissa `X0` in
    place coordinates, and each group hanging on one stands at `x = X0 +
    X(a) − sG × x0`, `a` the start of its first anchor on its root and `x0`
@@ -4834,7 +4858,10 @@ and MIDI files. The frames cover 19.3, 3.4, 35.1 and 12.1 seconds of the
 four recordings, so `Umax` = 35.1 and one second is 400 / 35.1 =
 11.396011396 canvas units long at `L` = 400; each group is laid out at its
 excerpt's length at that scale, from 38.75 (3.4 seconds) to 221.08 (19.4
-seconds) instead of 400.
+seconds) instead of 400. The groups stacked under each excerpt hold the
+excerpt's score and MIDI files; each one with a member in seconds is laid
+out at that member's length at the same scale, so one second is 11.396
+long there too.
 
 - Drawn whole (`custom`, the initial mode), the recordings are 7589.74,
   1754.99, 11475.78 and 8558.40 long from one `X0`, and the group of the
@@ -4895,9 +4922,9 @@ derive elisions. `elision-mode` never reaches a shared root drawn
 once in an arranged block: it derives no elisions and is cut by its
 arrangement instead, between its columns and shortly beyond the outer
 ones (section 8.8, Drawn once). A root of the common unit drawn at one
-scale reads it otherwise: `auto` and `proportional` cut it between and
-beyond its frames' stretches, `custom` and `full` draw it whole (section
-8.8, One scale).
+scale reads it as this table does, its stored or derived gaps placed at
+the one scale and kept off its frames' stretches (section 8.8, One scale,
+step 2).
 
 Group elisions are never counted and never switched by a card's mode: an
 ancestor card draws the gaps carried into it in every mode, so a group
