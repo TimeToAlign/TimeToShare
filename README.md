@@ -2013,8 +2013,8 @@ gives their codes and messages):
   whole); each node is an event or CHUNK, never NOMATCH.
 - A MatchClaim that is not synchronous is conceptual or a NOMATCH: one
   or more NOMATCH nodes, at most one on each timeline, and at least one
-  node holding an event. Its event nodes may hold coordinates; a NOMATCH
-  node holds none.
+  node holding an event or a CHUNK coordinate. Its event nodes may hold
+  coordinates; a NOMATCH node holds none.
 - A NOMATCH node has no name: its `event_name` is null. A CHUNK node may
   carry one, the name of the position it states.
 - An `end` comes only with a `start`.
